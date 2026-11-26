@@ -668,3 +668,35 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Alternatives:** One TypeScript file holding every kind's prompt in a map keyed by kind.
 
 **Why:** The word lists are already read from the file tree, and neither way is much worse than the other. Reading a file is fast enough at start-up, and files are a common, well-tried way to keep such data, as in Unix.
+
+## D70 — The web server's NetworkPolicy: open in on its port, out only to DNS and Valkey
+
+**Decision:** Any pod or address may connect to the web pods on the web server's port. The web pods may connect out only to DNS and to Valkey.
+
+**Alternatives:** No NetworkPolicy for web; incoming traffic limited to the cluster's node (enough for Tilt's port forward today); outgoing traffic left open.
+
+**Why:** The web server needs no other outgoing access, so closing it costs nothing and limits what a compromised web pod could reach. Incoming traffic stays open because the gateway that brings visitors in (Phase 2) will connect through it.
+
+## D71 — Web rollouts start a new pod before stopping an old one
+
+**Decision:** The web Deployment's rolling update starts one extra pod before it stops an old one (`maxSurge: 1`, `maxUnavailable: 0`).
+
+**Alternatives:** Kubernetes' default (25% of the pods may be unavailable and 25% extra may start, which rounds to 0 unavailable and 1 extra with two replicas, but only by rounding); the Recreate strategy, which stops every pod first.
+
+**Why:** Two pods keep serving throughout a rollout, so viewers see only a reconnect. Stating the values explicitly keeps that true even if the replica count changes.
+
+## D72 — On shutdown, the web server leaves readiness first, then closes its SSE connections
+
+**Decision:** On SIGTERM, a web pod starts failing its readiness check, waits a few seconds so the Service stops sending it new connections, then closes its open SSE connections and exits.
+
+**Alternatives:** Keeping the connections open until Kubernetes kills the pod at the end of its grace period; closing them at once, before the Service has stopped routing new connections to the pod.
+
+**Why:** Browsers reconnect by themselves and resume from their cursor (S4.12), so closing the connections moves viewers to the other pod after a short pause, instead of leaving them on a pod that is about to disappear.
+
+## D73 — The web server first, with a bare test page; the React front end as its own component
+
+**Decision:** The web component is built first as the server alone: the endpoints of architecture §5 and a bare test page that shows the raw events and sends presence. The React front end (architecture §10) follows as its own component.
+
+**Alternatives:** The server and the React front end together, as one component.
+
+**Why:** It keeps each review round small, and the test page is enough to watch Sessions and start iterating on the prompts.
