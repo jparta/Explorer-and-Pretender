@@ -1,0 +1,186 @@
+# Web server
+
+The web server streams each Session's events and every slot's state to browsers over SSE, and records which viewers are present ([architecture §1 Overview](../architecture.md#1-overview)). It only reads Sessions and slot states; the only keys it writes are the presence keys. Two pods run side by side (D25), and neither keeps anything that can't be rebuilt from Valkey, so a browser can reconnect to either.
+
+This component is the server alone, with a *test page*: a bare page that prints the raw events and reports which slot is in focus, for watching Sessions until the React front end ([architecture §10 Front end](../architecture.md#10-front-end)) replaces it (D73).
+
+The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](../architecture.md#5-http-endpoints)), and the keys in its Valkey contract ([§3 Valkey contract](../architecture.md#3-valkey-contract)). This doc covers how the web server does its part.
+
+## Decisions
+
+| Decision | What it says |
+|---|---|
+| D14 | Hono for the endpoints and SSE |
+| D21 | Presence as a heartbeat request, kept as expiring keys |
+| D25 | Two replicas |
+| D26, D30 | 128 MiB of memory, request equal to limit; a CPU request of 50m and no limit |
+| D29, D76 | Readiness on `/readyz` (Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), on Kubernetes' defaults |
+| D46 | Its own Valkey user, `web`, whose permissions cover exactly the commands and keys this doc uses (checked against `deploy/base/valkey/users.acl`) |
+| D70 | NetworkPolicy: anyone may connect in on its port; it connects out only to DNS and Valkey |
+| D71 | Rollouts start a new pod before stopping an old one |
+| D74 | On shutdown, wait 5 s, then close the SSE connections (amends D72) |
+| D75 | The Alpine variant of Bun's image, like the runner's |
+| D73 | The server first, with the test page; the React front end afterwards |
+
+The rest of this doc is my own choices, each with its reason, for you to read through and object to.
+
+## 1. What runs
+
+| Object | Name | What it is for |
+|---|---|---|
+| Deployment | `web` | Two pods (D25), rolled out one extra pod at a time (D71), from the Alpine variant of Bun's image (D75) |
+| Service | `web` | One stable name and address in front of both pods, which spreads new connections across the ready ones; Tilt forwards it to `localhost` |
+| ConfigMap | `settings-<hash>` | The settings several components read ([shared component doc §4 Settings](shared.md#4-settings)) |
+| ConfigMap | `web-config-<hash>` | The web server's own settings ([§5 Settings](#5-settings)) |
+| Secret | `valkey-passwords` | Only its `web` entry is mounted ([Valkey component doc §6.1 Where the passwords come from](valkey.md#61-where-the-passwords-come-from)) |
+| NetworkPolicy | `web` | Anyone may connect in on the web port; it may connect out only to DNS and Valkey (D70) |
+
+The code goes in `apps/web/server/`, the test page in `apps/web/test-page/` (removed once the React front end in `apps/web/client/` replaces it), and the manifests in `deploy/base/web/`.
+
+## 2. How it works
+
+Three parts work together inside each pod:
+
+- **the reader loop,** one per pod: it follows Valkey's streams and passes every new entry on;
+- **a connection handler** for each browser's `GET /events`: it sends that browser what it missed, then the reader loop's new entries;
+- **the presence handler** for `POST /presence`: it refreshes the presence keys.
+
+### 2.1 Two Valkey connections per pod
+
+A blocking read holds up its whole connection. In a spike against a real Valkey, a `PING` sent on the same client during a 1.5 s `XREAD BLOCK` waited the full 1.5 s, while a `PING` on a second client answered in 1 ms. So each pod opens two connections:
+
+- **the reader connection,** used only by the reader loop's blocking reads ([§2.2 The reader loop](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers));
+- **the commands connection,** for every command that must answer at once:
+  - the connection handlers' catch-up reads (`XREVRANGE`, `XRANGE`), which fetch what a browser missed;
+  - the presence handler's two `SET`s;
+  - the readiness check's `PING` ([§4 Health checks](#4-health-checks-d29-d76)).
+
+  Had these shared the reader connection, each would wait behind a blocking read for up to its full 5 s; the readiness check would then fail although Valkey is fine.
+
+Both log in as the `web` user and use the same client settings as the runner's: they keep reconnecting for as long as Valkey is away, and commands not yet sent wait in the client's offline queue meanwhile ([runner component doc §2.5 When Valkey is away](runner.md#25-when-valkey-is-away)).
+
+### 2.2 The reader loop: one per pod, shared by all its browsers
+
+Each pod runs one loop that follows Valkey and passes every new entry to the pod's connection handlers. With one reader loop per pod, Valkey sees two readers however many viewers there are.
+
+**One read covers every stream the pod follows.** `XREAD BLOCK` takes a list of streams, each with the ID of the last entry already seen, and answers as soon as any of them has a newer entry. The loop follows the `slots` stream plus the stream of each Session that a slot's state currently names:
+
+```
+XREAD BLOCK 5000 STREAMS slots session:9f2c session:a71b <last id> <last id> <last id>
+```
+
+The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream, remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; the timeout also means that a shutdown never waits long for the loop.
+
+At start-up, the loop begins each stream at its current last entry, so it passes on only what's new; anything older reaches a browser through its connection handler's catch-up read ([§2.3 A browser's connection](#23-a-browsers-connection-get-events)).
+
+**Following new Sessions.** The list of streams can't change while a read is waiting, and it doesn't need to: when a Session starts, the runner writes its stream's `session-start` first and the slot states after ([architecture §6.2 One Session, step by step](../architecture.md#62-one-session-step-by-step)). The new `slots` entry wakes the read. The loop then compares the new slot states with its list of streams:
+
+- a slot names a Session the loop doesn't follow yet: the loop adds that Session's stream, starting from the ID `0-0`, which means "from the beginning". By then the `session-start` is already in the stream, written just before the slot state; starting from the latest entry would skip it.
+- a stream belongs to a Session that no slot names any more, because its slot is now idle, sleeping, or showing a newer Session: the loop removes the stream from its list once it has passed on that Session's `session-end`. A Session in its intermission is still named by its slot, so it stays until then.
+
+**When Valkey restarts.** The waiting `XREAD` fails with "Connection closed" (seen in the spike). That's how Bun's client treats every command already sent when the connection drops: only commands not yet sent wait in the offline queue. The client reconnects within about 50 ms, so the loop catches the error and sends the read again with the IDs it remembers, so nothing is missed. Any other error is logged with its stack and retried after a short pause.
+
+### 2.3 A browser's connection: `GET /events`
+
+When a browser opens `GET /events`, a connection handler starts for it. The handler has to send three things in order: every slot's state, what this browser missed (the *catch-up*), and from then on whatever the reader loop passes on (the *live* entries). The difficulty is the moment in between: entries keep arriving while the catch-up read runs.
+
+The handler works in four steps:
+
+1. **It subscribes to the reader loop:** it adds itself to the loop's list of listeners, so the loop passes it every new entry from now on. It doesn't send these to the browser yet; it keeps them in a list of its own, the *held* entries.
+2. **It sends every slot's state:** the `slots` stream's last entry, read with `XREVRANGE slots + - COUNT 1` on the commands connection.
+3. **It catches each slot up,** with `XRANGE` on the commands connection, from the cursor the browser sent back in its `Last-Event-ID` header, if any. What it sends follows the three cases of [architecture §5.1 The SSE stream](../architecture.md#51-the-sse-stream).
+4. **It sends the held entries, then each new one as it arrives.**
+
+An entry that arrives in Valkey after the handler subscribed but before its catch-up read finished is in *both* lists: the catch-up read returns it, and the reader loop passed it on too. Those are the possible repeats. The handler skips them by comparing stream IDs: within one stream, IDs only grow, so it keeps the ID of the last entry it sent from each stream (`slots` and each Session's), and skips any entry whose ID isn't newer. Nothing can be missing either: every entry written after the handler subscribed reaches it through the reader loop.
+
+**The cursor** in each message's `id:` field names, per slot, the Session shown and the last entry sent, for example `0:9f2c@1763045000000-0;1:a71b@1763045012345-3;2:-`. A cursor the handler can't parse is treated as none, so the browser gets what a new viewer gets, and the handler logs a warning. Refusing the connection instead would leave the browser stuck: `EventSource` stops reconnecting after an error response, and it would send the same cursor again anyway.
+
+**Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The test page only prints it; the React front end will also check it against the shared schema.
+
+**Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, every few seconds. The exact timeout and interval get checked in the code round.
+
+**A browser that leaves.** When the browser closes the page or loses its network, the `GET /events` request's abort signal fires (seen in the spike); the handler then unsubscribes from the reader loop and stops.
+
+The handler uses Hono's `streamSSE` helper (D14), which writes the `id:` and `data:` fields and reports a closed connection.
+
+### 2.4 Presence: `POST /presence`
+
+The body is `{ focusedSlot: number }` ([architecture §5 HTTP endpoints](../architecture.md#5-http-endpoints)). The presence handler checks it against a schema, and checks that `focusedSlot` is a slot index below the slot count, the length of the latest slot states the reader loop has seen. The slot count changes only when the runner restarts with a new count, and the reader loop sees the runner's new slot states within milliseconds. Until the page has received them too, it may send an index that no longer exists; that request gets a `400`, and the page's next heartbeat uses the new list.
+
+It then sets two keys, each with its expiry:
+
+- `presence`, expiring after `PRESENCE_TIMEOUT_SECONDS` (a setting shared with the runner);
+- `watching:{focusedSlot}`, expiring after `WATCHING_EXPIRE_SECONDS` (a constant in the shared package).
+
+It answers `204 No Content`, or `400 Bad Request` naming what's wrong with the body. Right after start-up, before the reader loop has seen any slot states, the slot count isn't known yet; it then answers `503 Service Unavailable`, and the page's next heartbeat tries again. The keys only expire; the handler never deletes them, since another viewer may still be refreshing the same key ([architecture §3 Valkey contract](../architecture.md#3-valkey-contract)).
+
+### 2.5 Shutdown (D74)
+
+On SIGTERM, Kubernetes has already removed the pod from the Service's endpoint list, the list of pods the Service sends connections to. A pod then:
+
+1. waits 5 s, so every node's routing has caught up and no new connection reaches it;
+2. closes its open SSE connections; their browsers reconnect, now to the other pod, and resume from their cursors (S4.12);
+3. stops the reader loop, closes its Valkey connections, and exits.
+
+That takes a little over 5 s. Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
+
+### 2.6 The test page (D73)
+
+A single HTML file with a few lines of script, served at `/`. It opens `/events` with the browser's `EventSource`, which reconnects by itself and sends the last cursor back, and prints each message as it arrives, grouped by slot. A button per slot sets the focused slot, and while the tab is visible the page sends `POST /presence` every `HEARTBEAT_INTERVAL_SECONDS`. It has no pacing and no styling.
+
+## 3. Logs
+
+One JSON object per line on stdout (D47), like the runner's. What gets logged: start-up, each SSE connection opened and closed (with how many are open), an unreadable cursor, a refused presence request, Valkey errors in the reader loop, and shutdown. Errors caught at the top level are logged with their stack.
+
+## 4. Health checks (D29, D76)
+
+- **`/readyz`** sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise.
+- **`/livez`** answers `200` while the process runs.
+
+**While Valkey is away,** `/readyz` fails on both pods, and Kubernetes removes them from the Service's endpoint list: the Service sends them no new connections. That's all a failed readiness check does. The pods keep running and aren't restarted (only a failed liveness check restarts a container), and the connections they already have stay open, since the routing only steers new ones. Those browsers get the waiting entries once Valkey is back, and the pods rejoin the Service at their next successful check.
+
+## 5. Settings
+
+| Setting | Variable | Where it's set |
+|---|---|---|
+| Time without viewers before a Session stops | `PRESENCE_TIMEOUT_SECONDS` | `settings`, shared with the runner |
+| Valkey's address | `VALKEY_HOST`, `VALKEY_PORT` | `web-config` |
+| The port the server listens on | `PORT` | `web-config` |
+
+The reveal rates in `settings` are for the React front end; the test page doesn't pace. No setting has a default in the code: a missing one stops start-up with an error naming it.
+
+## 6. Kubernetes
+
+- **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76), on the web port.
+- **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
+- **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
+- **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.5 Shutdown](#25-shutdown-d74)).
+- **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. Bun's dev server with hot reloading ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16) comes with the React front end; the test page needs neither.
+
+## 7. Failure behaviour
+
+| What happens | What the web server does |
+|---|---|
+| A browser's connection drops | The browser reconnects with its cursor, to either pod, and gets what it missed ([§2.3](#23-a-browsers-connection-get-events)) |
+| A web pod restarts or is replaced | Its browsers reconnect to the other pod ([§2.5 Shutdown](#25-shutdown-d74)) |
+| Valkey restarts | The reader loop reads again from its remembered IDs ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); commands not yet sent wait in the offline queue; readiness fails meanwhile |
+| Valkey stays away | Open connections stay open and quiet; both pods are taken out of the Service's endpoint list, so no new connections reach them, but they keep running ([§4 Health checks](#4-health-checks-d29-d76)); everything resumes once Valkey is back |
+| A slot state or stream entry doesn't match its schema | It's logged and skipped, as in the runner |
+
+## 8. Testing
+
+Tests check behaviour at the boundaries, against a throwaway Valkey with the cluster's user list, logged in as the `web` user, so a missing permission fails them (as for the runner):
+
+- **The reader loop:** entries reach a subscribed listener; a new Session's stream is followed from its `session-start`; an ended Session's stream is removed from the loop's list after its `session-end` has been passed on; reading resumes after Valkey restarts, with nothing missed.
+- **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none.
+- **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
+- **Shutdown:** the SSE connections close after the wait.
+- **End to end:** the runner's fake-provider Session, watched through `/events`.
+
+## Sources
+
+- [Hono: streaming helpers](https://hono.dev/docs/helpers/streaming), version 4.13.18, the latest release older than two weeks (checked November 2026)
+- [Valkey: XREAD](https://valkey.io/commands/xread/), [Valkey: streams](https://valkey.io/topics/streams-intro/) (checked November 2026)
+- [Kubernetes: Pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination), [Kubernetes: Service](https://kubernetes.io/docs/concepts/services-networking/service/) (checked November 2026)
+- [Bun: HTTP server](https://bun.com/docs/api/http) (checked November 2026)
+- [MDN: Server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) (checked November 2026)
