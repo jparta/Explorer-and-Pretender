@@ -18,8 +18,8 @@
   <p id="status">connecting…</p>
   <div id="slots"></div>
   <script>
-    // Kept in step with HEARTBEAT_INTERVAL_SECONDS in packages/shared/src/keys.ts.
-    const HEARTBEAT_INTERVAL_MS = 5_000;
+    // Filled in by the server from HEARTBEAT_INTERVAL_SECONDS (packages/shared/src/keys.ts).
+    const HEARTBEAT_INTERVAL_MS = __HEARTBEAT_INTERVAL_MS__;
     let focusedSlot = 0;
     const status = document.getElementById("status");
     const slotsElement = document.getElementById("slots");

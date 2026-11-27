@@ -49,10 +49,11 @@ export class ConnectionHandler {
     }
     for (const [slotIndex, slot] of slots.entries()) await this.catchUp(slotIndex, slot, previousCursor[slotIndex]);
 
-    // 4. The held entries, then each new one as it arrives.
-    const held = this.held ?? [];
+    // 4. The held entries, then each new one as it arrives. Entries that arrive meanwhile
+    // join the held list, and the loop sends them too; only once it's empty do new ones
+    // go straight to the browser, so they can't overtake held ones.
+    for (const entry of this.held ?? []) await this.sendIfNew(entry);
     this.held = undefined;
-    for (const entry of held) await this.sendIfNew(entry);
   }
 
   stop(): void {
@@ -85,10 +86,10 @@ export class ConnectionHandler {
   private async sendIfNew(entry: LiveEntry, slotIndex?: number): Promise<void> {
     const lastSentId = this.lastSentIdByStream.get(entry.streamKey);
     if (lastSentId && compareStreamIds(entry.id, lastSentId) <= 0) return;
-    this.lastSentIdByStream.set(entry.streamKey, entry.id);
 
     const { event } = entry;
     if (event.type === "slots") {
+      this.lastSentIdByStream.set(entry.streamKey, entry.id);
       for (const [index, slot] of event.slots.entries()) {
         if (slot.sessionId) this.slotBySession.set(slot.sessionId, index);
         else this.cursor[index] = undefined;
@@ -100,6 +101,7 @@ export class ConnectionHandler {
     const sessionId = entry.streamKey.slice(SESSION_KEY_PREFIX.length);
     const slot = slotIndex ?? this.slotBySession.get(sessionId);
     if (slot === undefined) return;
+    this.lastSentIdByStream.set(entry.streamKey, entry.id);
     this.slotBySession.set(sessionId, slot);
     this.cursor[slot] = { sessionId, lastId: entry.id };
     await this.options.send({ data: JSON.stringify({ ...event, slot }), id: formatCursor(this.cursor) });

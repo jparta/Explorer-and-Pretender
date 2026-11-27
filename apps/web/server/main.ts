@@ -2,7 +2,7 @@
 // opens its two Valkey connections (section 2.1), starts the reader loop, serves the
 // endpoints, and on SIGTERM shuts down as in section 2.5 (D74). app.test.ts covers the
 // rest; running it in the cluster checks this file.
-import { connectValkey, errorFields, makeLogger } from "@exhibition/shared";
+import { connectValkey, errorFields, HEARTBEAT_INTERVAL_SECONDS, makeLogger } from "@exhibition/shared";
 import { createApp } from "./app.ts";
 import { loadWebConfig } from "./config.ts";
 import { ReaderLoop } from "./reader.ts";
@@ -39,7 +39,11 @@ async function startWebServer() {
     reader,
     presenceExpireSeconds: config.sharedSettings.presenceExpireSeconds,
     keepAliveMs: KEEP_ALIVE_MS,
-    testPageHtml: await Bun.file(TEST_PAGE_FILE).text(),
+    // The page's heartbeat interval comes from the shared constant, filled in here.
+    testPageHtml: (await Bun.file(TEST_PAGE_FILE).text()).replace(
+      "__HEARTBEAT_INTERVAL_MS__",
+      String(HEARTBEAT_INTERVAL_SECONDS * 1000),
+    ),
     log,
   });
   const server = Bun.serve({ port: config.port, fetch: web.app.fetch });
@@ -49,15 +53,20 @@ async function startWebServer() {
   const shutdown = async () => {
     if (isStopping) return;
     isStopping = true;
-    log.info("shutting down: waiting for the routing to drop this pod");
-    await Bun.sleep(SHUTDOWN_WAIT_MS);
-    web.closeAllConnections();
-    await reader.stop();
-    await server.stop();
-    readerClient.close();
-    commandsClient.close();
-    log.info("shut down");
-    process.exit(0);
+    try {
+      log.info("shutting down: waiting for the routing to drop this pod");
+      await Bun.sleep(SHUTDOWN_WAIT_MS);
+      web.closeAllConnections();
+      await reader.stop();
+      await server.stop();
+      readerClient.close();
+      commandsClient.close();
+      log.info("shut down");
+      process.exit(0);
+    } catch (error) {
+      log.error("shutdown failed", errorFields(error));
+      process.exit(1);
+    }
   };
   process.on("SIGTERM", shutdown);
   process.on("SIGINT", shutdown);

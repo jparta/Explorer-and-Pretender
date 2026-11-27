@@ -22,7 +22,7 @@ spec:
       labels:
         app: web
     spec:
-      # Shutdown: Kubernetes' default 30 s grace period; the server needs a little over 5 s (D74).
+      # Shutdown: Kubernetes' default 30 s grace period; the server needs 5 to 10 s (D74).
       containers:
         - name: web
           image: web  # built by Tilt

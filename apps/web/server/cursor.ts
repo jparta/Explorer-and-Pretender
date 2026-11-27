@@ -5,7 +5,8 @@ export type SlotPosition = { sessionId: string; lastId: string } | undefined;
 export type Cursor = SlotPosition[]; // by slot index
 
 export function formatCursor(cursor: Cursor): string {
-  return cursor.map((position, slotIndex) => `${slotIndex}:${position ? `${position.sessionId}@${position.lastId}` : "-"}`).join(";");
+  // Array.from visits every index; map would skip a slot that has never been set.
+  return Array.from(cursor, (position, slotIndex) => `${slotIndex}:${position ? `${position.sessionId}@${position.lastId}` : "-"}`).join(";");
 }
 
 // The cursor a browser sent back, or nothing if it can't be read.

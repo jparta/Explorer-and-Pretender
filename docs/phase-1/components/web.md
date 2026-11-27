@@ -97,7 +97,7 @@ An entry that arrives in Valkey after the handler subscribed but before its catc
 
 **Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The test page only prints it; the React front end will also check it against the shared schema.
 
-**Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout, 10 s by default. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, every 5 s (`KEEP_ALIVE_MS` in `main.ts`).
+**Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, more often than that (`KEEP_ALIVE_MS` in `main.ts`).
 
 **A browser that leaves.** When the browser closes the page or loses its network, the `GET /events` request's abort signal fires (seen in the spike); the handler then unsubscribes from the reader loop and stops.
 
@@ -126,7 +126,7 @@ That takes 5 to 10 s; in the cluster it took 8 s. Kubernetes gives a pod 30 s to
 
 ### 2.6 The test page (D73)
 
-A single HTML file with a few lines of script, served at `/`. It opens `/events` with the browser's `EventSource`, which reconnects by itself and sends the last cursor back, and prints each message as it arrives, grouped by slot. A button per slot sets the focused slot, and while the tab is visible the page sends `POST /presence` every `HEARTBEAT_INTERVAL_SECONDS`. It has no pacing and no styling.
+A single HTML file with a few lines of script, served at `/`. It opens `/events` with the browser's `EventSource`, which reconnects by itself and sends the last cursor back, and prints each message as it arrives, grouped by slot. A button per slot sets the focused slot, and while the tab is visible the page sends `POST /presence` every `HEARTBEAT_INTERVAL_SECONDS`, which the server fills into the page. It has no pacing and no styling.
 
 ## 3. Logs
 
@@ -175,7 +175,7 @@ Tests check behaviour at the boundaries, against a throwaway Valkey with the clu
 - **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none.
 - **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
 - **Shutdown:** the SSE connections close after the wait.
-- **End to end:** the runner's fake-provider Session, watched through `/events`.
+- **End to end:** checked by hand in the cluster: the test page and `/events` through Tilt's port forward, and a pod's shutdown.
 
 ## Sources
 

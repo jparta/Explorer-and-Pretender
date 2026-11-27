@@ -1,6 +1,6 @@
 # Shared package
 
-`packages/shared` holds what the runner, the web server and the front end must agree on (D9): the event types, the Valkey key names and lifetimes, and the settings that more than one component reads. It is a TypeScript library, not a running component: nothing in the cluster runs it on its own, and it has no manifests.
+`packages/shared` holds what the runner, the web server and the front end must agree on (D9): the event types, the Valkey key names and lifetimes, and the settings that more than one component reads. It also holds the code both servers use the same way: the logger and the Valkey connection. It is a TypeScript library, not a running component: nothing in the cluster runs it on its own, and it has no manifests.
 
 The other workspaces import it as `@exhibition/shared`. Bun runs TypeScript directly, so the package has no build step: its `package.json` points straight at `src/index.ts`.
 
@@ -12,6 +12,8 @@ The other workspaces import it as `@exhibition/shared`. Bun runs TypeScript dire
 | `src/keys.ts` | The key names, expiry times and stream lengths of architecture §3, and the UTC date used in `spend:{date}` and `sleeping:{date}` | runner, web |
 | `src/testing.ts` | For tests only: a throwaway Valkey container with the cluster's image and user list (§5). Needs Docker | the runner's and web server's tests, and `keys.test.ts` |
 | `src/settings.ts` | The settings of spec §7 that more than one component reads, loaded from environment variables | runner, web |
+| `src/log.ts` | The structured JSON logger (D47), tagged with the component's name, and the helpers that turn an error into log fields | runner, web |
+| `src/valkey.ts` | `connectValkey`: a Valkey client that keeps reconnecting for as long as Valkey is away ([runner component doc §2.5 When Valkey is away](runner.md#25-when-valkey-is-away)) | runner, web |
 
 ## 2. Events
 

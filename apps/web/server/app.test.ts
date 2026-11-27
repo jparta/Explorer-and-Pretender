@@ -106,6 +106,8 @@ describe("GET /events", () => {
       { type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" },
       { ...message("latest"), slot: 0 },
     ]);
+    // Before any entry was sent, the slot states' cursor shows nothing for either slot.
+    expect(events.messages[0]!.id).toBe("0:-;1:-");
   });
 
   test("then gets new entries live, each with the cursor naming the slot's Session and the last entry sent", async () => {

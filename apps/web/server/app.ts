@@ -2,7 +2,7 @@
 // and the health checks. Doesn't open connections or listen itself: the Valkey clients
 // and the reader loop are passed in, so the tests can run it against a throwaway Valkey.
 import type { RedisClient } from "bun";
-import { describeError, type Logger, PRESENCE_KEY, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
+import { describeError, errorFields, type Logger, PRESENCE_KEY, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -31,6 +31,12 @@ export function createApp(options: {
   const app = new Hono();
   const closeFunctions = new Set<() => void>();
 
+  // A request that fails is logged with its stack, and answered 500.
+  app.onError((error, c) => {
+    log.error("request failed", { path: c.req.path, ...errorFields(error) });
+    return c.text("internal error", 500);
+  });
+
   app.get("/", (c) => c.html(options.testPageHtml));
 
   app.get("/events", (c) =>
@@ -52,6 +58,9 @@ export function createApp(options: {
       try {
         await handler.start(c.req.header("Last-Event-ID"));
         await closed;
+      } catch (error) {
+        // The browser reconnects, and its catch-up starts over.
+        log.error("SSE connection failed", errorFields(error));
       } finally {
         clearInterval(keepAlive);
         handler.stop();
