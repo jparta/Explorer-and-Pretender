@@ -14,7 +14,7 @@ const env = {
   LLM_BASE_URL: "http://localhost:11434/v1",
   VALKEY_HOST: "localhost",
   VALKEY_PORT: "6380",
-  PRESENCE_TIMEOUT_SECONDS: "45",
+  PRESENCE_EXPIRE_SECONDS: "45",
   REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "30",
   REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "120",
   EXPLORER_REASONING_EFFORT: "low",
@@ -24,7 +24,7 @@ const env = {
 describe("loadRunnerConfig", () => {
   test("refuses to start with settings missing, naming each: the values live only in the ConfigMaps", () => {
     const load = () => loadRunnerConfig(models);
-    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "INTERMISSION_SECONDS", "VALKEY_HOST", "PRESENCE_TIMEOUT_SECONDS"]) {
+    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "INTERMISSION_SECONDS", "VALKEY_HOST", "PRESENCE_EXPIRE_SECONDS"]) {
       expect(load).toThrow(new RegExp(name));
     }
   });
@@ -41,7 +41,7 @@ describe("loadRunnerConfig", () => {
       valkeyHost: "localhost",
       valkeyPort: 6380,
     });
-    expect(config.sharedSettings.presenceTimeoutSeconds).toBe(45);
+    expect(config.sharedSettings.presenceExpireSeconds).toBe(45);
   });
 
   test("refuses to start without models", () => {
@@ -52,10 +52,10 @@ describe("loadRunnerConfig", () => {
 
   test("one error names every invalid variable, the runner's and the shared ones", () => {
     const load = () =>
-      loadRunnerConfig({ ...env, EXCHANGE_CAP: "0", DAILY_SPEND_CAP_DOLLARS: "abc", PRESENCE_TIMEOUT_SECONDS: "-1" });
+      loadRunnerConfig({ ...env, EXCHANGE_CAP: "0", DAILY_SPEND_CAP_DOLLARS: "abc", PRESENCE_EXPIRE_SECONDS: "-1" });
     expect(load).toThrow(/EXCHANGE_CAP/);
     expect(load).toThrow(/DAILY_SPEND_CAP_DOLLARS/);
-    expect(load).toThrow(/PRESENCE_TIMEOUT_SECONDS/);
+    expect(load).toThrow(/PRESENCE_EXPIRE_SECONDS/);
   });
 
   test("takes each role's reasoning effort, from OpenRouter's values", () => {

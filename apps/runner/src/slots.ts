@@ -15,7 +15,7 @@ export type SlotLoopsOptions = {
   store: ValkeyStore;
   slotCount: number;
   intermissionSeconds: number;
-  presenceTimeoutSeconds: number;
+  presenceExpireSeconds: number;
   dailySpendCapDollars: number;
   slotStatesRetryPauseMs: number; // the pause before writing the slot states again after a failure
   nowMs: () => number; // since the epoch
@@ -181,12 +181,12 @@ export class SlotLoops {
   // Nobody present: stop the Session. Presence that can't be checked because of an error
   // counts as present until the timeout runs out (runner component doc, section 2.5).
   private async stopIfNobodyPresent(slot: Running): Promise<void> {
-    const { store, nowMs, presenceTimeoutSeconds } = this.options;
+    const { store, nowMs, presenceExpireSeconds } = this.options;
     let present: boolean;
     try {
       present = await store.isPresent();
     } catch (error) {
-      if (nowMs() - slot.presenceConfirmedAtMs > presenceTimeoutSeconds * 1000) this.stop(slot, "absent");
+      if (nowMs() - slot.presenceConfirmedAtMs > presenceExpireSeconds * 1000) this.stop(slot, "absent");
       throw error;
     }
     if (present) slot.presenceConfirmedAtMs = nowMs();

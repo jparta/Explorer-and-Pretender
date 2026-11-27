@@ -109,7 +109,7 @@ The body is `{ focusedSlot: number }` ([architecture §5 HTTP endpoints](../arch
 
 It then sets two keys, each with its expiry:
 
-- `presence`, expiring after `PRESENCE_TIMEOUT_SECONDS` (a setting shared with the runner);
+- `presence`, expiring after `PRESENCE_EXPIRE_SECONDS` (a setting shared with the runner);
 - `watching:{focusedSlot}`, expiring after `WATCHING_EXPIRE_SECONDS` (a constant in the shared package).
 
 It answers `204 No Content`, or `400 Bad Request` naming what's wrong with the body. Right after start-up, before the reader loop has seen any slot states, the slot count isn't known yet; it then answers `503 Service Unavailable`, and the page's next heartbeat tries again. The keys only expire; the handler never deletes them, since another viewer may still be refreshing the same key ([architecture §3 Valkey contract](../architecture.md#3-valkey-contract)).
@@ -143,7 +143,7 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 
 | Setting | Variable | Where it's set |
 |---|---|---|
-| Time without viewers before a Session stops | `PRESENCE_TIMEOUT_SECONDS` | `settings`, shared with the runner |
+| Time without viewers before a Session stops | `PRESENCE_EXPIRE_SECONDS` | `settings`, shared with the runner |
 | Valkey's address | `VALKEY_HOST`, `VALKEY_PORT` | `web-config` |
 | The port the server listens on | `PORT` | `web-config` |
 

@@ -14,7 +14,7 @@ export const SESSION_MAX_ENTRIES = 10_000; // a safety net
 export const SLOT_STATES_KEY = "slots";
 export const SLOT_STATES_MAX_ENTRIES = 1_000;
 
-// Exists while any viewer is present. Its lifetime is the presenceTimeoutSeconds setting.
+// Exists while any viewer is present. Its lifetime is the presenceExpireSeconds setting.
 export const PRESENCE_KEY = "presence";
 
 // Exists while someone watches the slot. The page refreshes it every HEARTBEAT_INTERVAL_SECONDS,

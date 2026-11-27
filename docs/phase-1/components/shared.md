@@ -72,7 +72,7 @@ Only the settings that more than one component reads are here. The rest are sett
 
 | Setting | Environment variable | Read by |
 |---|---|---|
-| Time without viewers before a Session stops | `PRESENCE_TIMEOUT_SECONDS` | web (the `presence` key's expiry), and the runner: how long a presence check that fails with an error still counts as present |
+| Time without viewers before a Session stops | `PRESENCE_EXPIRE_SECONDS` | web (the `presence` key's expiry), and the runner: how long a presence check that fails with an error still counts as present |
 | Reveal rate, Explorer | `REVEAL_RATE_EXPLORER_CHARS_PER_SECOND` | runner (pacing), front end (typing, through web) |
 | Reveal rate, Pretender | `REVEAL_RATE_PRETENDER_CHARS_PER_SECOND` | the same |
 

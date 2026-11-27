@@ -27,7 +27,7 @@ const TODAY = utcDate(new Date(START_MS));
 const NEXT_MIDNIGHT_MS = Date.parse(`${TODAY}T00:00:00Z`) + 24 * 60 * 60 * 1000;
 const SPEND_CAP_DOLLARS = 2;
 const INTERMISSION_SECONDS = 10;
-const PRESENCE_TIMEOUT_SECONDS = 30;
+const PRESENCE_EXPIRE_SECONDS = 30;
 const SLOT_COUNT = 3;
 const SLOT_STATES_RETRY_PAUSE_MS = 10;
 
@@ -66,7 +66,7 @@ beforeEach(async () => {
     store,
     slotCount: SLOT_COUNT,
     intermissionSeconds: INTERMISSION_SECONDS,
-    presenceTimeoutSeconds: PRESENCE_TIMEOUT_SECONDS,
+    presenceExpireSeconds: PRESENCE_EXPIRE_SECONDS,
     dailySpendCapDollars: SPEND_CAP_DOLLARS,
     slotStatesRetryPauseMs: SLOT_STATES_RETRY_PAUSE_MS,
     nowMs: () => clockMs,
@@ -297,7 +297,7 @@ describe("ending", () => {
     store.isPresent = async () => {
       throw new Error("Valkey unreachable");
     };
-    clockMs += PRESENCE_TIMEOUT_SECONDS * 1000;
+    clockMs += PRESENCE_EXPIRE_SECONDS * 1000;
     await slots.tickAll();
     expect(sessions[0]!.signal.aborted).toBe(false);
     clockMs += 1;

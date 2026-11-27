@@ -42,7 +42,7 @@ async function startRunner() {
     store,
     slotCount: config.slotCount,
     intermissionSeconds: config.intermissionSeconds,
-    presenceTimeoutSeconds: config.sharedSettings.presenceTimeoutSeconds,
+    presenceExpireSeconds: config.sharedSettings.presenceExpireSeconds,
     dailySpendCapDollars: config.dailySpendCapDollars,
     slotStatesRetryPauseMs: SLOT_STATES_RETRY_PAUSE_MS,
     nowMs: Date.now,
