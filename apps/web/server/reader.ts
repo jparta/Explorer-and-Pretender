@@ -1,0 +1,160 @@
+// The reader loop (web component doc, section 2.2): one per pod. It follows the slots
+// stream and the stream of each Session a slot names, with one blocking read over all of
+// them, and passes every new entry to its listeners, the pod's connection handlers.
+import type { RedisClient } from "bun";
+import {
+  describeError,
+  errorFields,
+  fromStreamFields,
+  type Logger,
+  SessionEvent,
+  SLOT_STATES_KEY,
+  type SlotStateWithSession,
+  SlotStatesEvent,
+  sessionKey,
+} from "@exhibition/shared";
+import { z } from "zod";
+import { compareStreamIds } from "./stream-ids.ts";
+
+export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
+export type StreamEvent = z.infer<typeof StreamEvent>;
+
+// One entry of a stream, as the reader loop passes it on.
+export type LiveEntry = { streamKey: string; id: string; event: StreamEvent };
+export type Listener = (entry: LiveEntry) => void;
+
+// The ID that means "from the beginning of the stream".
+const FROM_THE_BEGINNING = "0-0";
+
+export class ReaderLoop {
+  // Each followed stream, with the ID of the last entry already passed on.
+  private readonly lastIdByStream = new Map<string, string>();
+  // Session streams whose session-end has been passed on.
+  private readonly endedStreams = new Set<string>();
+  private readonly listeners = new Set<Listener>();
+  private slotStates: SlotStateWithSession[] | undefined;
+  private isStopping = false;
+  private running: Promise<void> | undefined;
+
+  constructor(
+    private readonly options: {
+      // Used only by this loop: a blocking read holds up its whole connection (section 2.1).
+      client: RedisClient;
+      log: Logger;
+      blockMs: number; // how long one read waits for a new entry before it reads again
+      retryPauseMs: number; // the pause after an error other than a dropped connection
+    },
+  ) {}
+
+  // Every slot's state as last seen, or nothing before the first slot states.
+  latestSlotStates(): SlotStateWithSession[] | undefined {
+    return this.slotStates;
+  }
+
+  // Passes every new entry to the listener from now on; returns the call that stops that.
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  // Begins each stream at its current last entry, so only new entries are passed on,
+  // then starts reading.
+  async start(): Promise<void> {
+    const lastSlotStates = await this.readLastEntry(SLOT_STATES_KEY);
+    this.lastIdByStream.set(SLOT_STATES_KEY, lastSlotStates?.id ?? FROM_THE_BEGINNING);
+    if (lastSlotStates?.event?.type === "slots") {
+      this.slotStates = lastSlotStates.event.slots;
+      for (const sessionId of this.namedSessionIds()) {
+        const key = sessionKey(sessionId);
+        this.lastIdByStream.set(key, (await this.readLastEntry(key))?.id ?? FROM_THE_BEGINNING);
+      }
+    }
+    this.running = this.readUntilStopped();
+  }
+
+  // Resolves once the read under way has returned, at most blockMs later.
+  async stop(): Promise<void> {
+    this.isStopping = true;
+    await this.running;
+  }
+
+  private async readUntilStopped(): Promise<void> {
+    const { client, log, blockMs, retryPauseMs } = this.options;
+    while (!this.isStopping) {
+      const keys = [...this.lastIdByStream.keys()];
+      const ids = [...this.lastIdByStream.values()];
+      try {
+        const reply = await client.send("XREAD", ["BLOCK", String(blockMs), "STREAMS", ...keys, ...ids]);
+        if (reply) this.passOn(reply);
+      } catch (error) {
+        if (this.isStopping) break;
+        // A read already sent when the connection dropped fails like this; the client is
+        // reconnecting, and the next read waits in its offline queue until it's back.
+        if (describeError(error) === "Connection closed") {
+          log.warn("reader: connection closed, reading again");
+          continue;
+        }
+        log.error("reader: read failed, retrying", errorFields(error));
+        await Bun.sleep(retryPauseMs);
+      }
+    }
+  }
+
+  // Passes on a read's entries in the order they were written, across streams.
+  private passOn(reply: unknown): void {
+    const entries: { streamKey: string; id: string; fields: string[] }[] = [];
+    const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
+    for (const [streamKey, streamEntries] of streams) {
+      for (const [id, fields] of streamEntries as [string, string[]][]) entries.push({ streamKey, id, fields });
+    }
+    entries.sort((a, b) => compareStreamIds(a.id, b.id));
+
+    for (const { streamKey, id, fields } of entries) {
+      this.lastIdByStream.set(streamKey, id);
+      const decoded = fromStreamFields(StreamEvent, fields);
+      if (!decoded.ok) {
+        this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
+        continue;
+      }
+      const event = decoded.value;
+      if (event.type === "slots") this.followSlotStates(event.slots);
+      if (event.type === "session-end") this.endedStreams.add(streamKey);
+      for (const listener of this.listeners) listener({ streamKey, id, event });
+      this.stopFollowingUnnamedEndedSessions();
+    }
+  }
+
+  // A Session a slot newly names is followed from its first entry: its session-start was
+  // written before the slot state that names it (architecture 6.2).
+  private followSlotStates(slots: SlotStateWithSession[]): void {
+    this.slotStates = slots;
+    for (const sessionId of this.namedSessionIds()) {
+      const key = sessionKey(sessionId);
+      if (!this.lastIdByStream.has(key)) this.lastIdByStream.set(key, FROM_THE_BEGINNING);
+    }
+  }
+
+  private stopFollowingUnnamedEndedSessions(): void {
+    const named = new Set([...this.namedSessionIds()].map(sessionKey));
+    for (const key of this.endedStreams) {
+      if (named.has(key)) continue;
+      this.lastIdByStream.delete(key);
+      this.endedStreams.delete(key);
+    }
+  }
+
+  private namedSessionIds(): Set<string> {
+    return new Set((this.slotStates ?? []).flatMap((slot) => (slot.sessionId ? [slot.sessionId] : [])));
+  }
+
+  // The stream's last entry: its ID, and its event unless it can't be read.
+  private async readLastEntry(key: string): Promise<{ id: string; event?: StreamEvent } | undefined> {
+    const [entry] = (await this.options.client.xrevrange(key, "+", "-", "COUNT", "1")) ?? [];
+    if (!entry) return undefined;
+    const [id, fields] = entry;
+    const decoded = fromStreamFields(StreamEvent, fields);
+    if (decoded.ok) return { id, event: decoded.value };
+    this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey: key, id, error: decoded.error });
+    return { id };
+  }
+}

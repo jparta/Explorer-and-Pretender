@@ -1,0 +1,13 @@
+{
+  "name": "@exhibition/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server/main.ts"
+  },
+  "dependencies": {
+    "@exhibition/shared": "workspace:*",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

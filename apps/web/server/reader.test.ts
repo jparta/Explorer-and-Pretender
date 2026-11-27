@@ -1,0 +1,99 @@
+// The reader loop (web component doc, section 2.2), against a throwaway Valkey with the
+// cluster's user list, reading as the web user. Needs Docker.
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import type { RedisClient } from "bun";
+import { connectValkey, type SessionEvent, type SlotStatesEvent, sessionKey, SLOT_STATES_KEY, toStreamFields } from "@exhibition/shared";
+import { startValkey, type TestValkey } from "@exhibition/shared/testing";
+import { type LiveEntry, ReaderLoop } from "./reader.ts";
+
+let valkey: TestValkey;
+beforeAll(async () => {
+  valkey = await startValkey();
+}, 30_000);
+afterAll(() => valkey?.stop());
+
+let readerClient: RedisClient;
+let reader: ReaderLoop;
+let received: LiveEntry[];
+const quietLog = { info: () => {}, warn: () => {}, error: () => {} };
+
+beforeEach(async () => {
+  await valkey.adminClient.send("FLUSHALL", []);
+  received = [];
+  readerClient = connectValkey(valkey.urlFor("web"));
+});
+afterEach(async () => {
+  await reader?.stop();
+  readerClient.close();
+});
+
+// The runner's side, written as the admin user.
+const write = (key: string, event: SessionEvent | SlotStatesEvent) =>
+  valkey.adminClient.send("XADD", [key, "*", ...toStreamFields(event)]);
+const writeSlotStates = (slots: SlotStatesEvent["slots"]) => write(SLOT_STATES_KEY, { type: "slots", slots });
+const startSession = (sessionId: string, slot: number) =>
+  write(sessionKey(sessionId), { type: "session-start", sessionId, slot, kind: "terminal" });
+const message = (text: string): SessionEvent => ({ type: "message", role: "explorer", text });
+
+async function startReader() {
+  reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, retryPauseMs: 50 });
+  await reader.start();
+  reader.subscribe((entry) => received.push(entry));
+}
+// Waits until the listener has received count entries, or fails after a second.
+async function receivedCount(count: number) {
+  for (let i = 0; i < 100 && received.length < count; i++) await Bun.sleep(10);
+  return received.map((entry) => [entry.streamKey, entry.event.type]);
+}
+
+test("passes on new entries of the slots stream and of each Session a slot names, and nothing older", async () => {
+  await startSession("s1", 0);
+  await write(sessionKey("s1"), message("before"));
+  await writeSlotStates([{ state: "running", sessionId: "s1" }, { state: "idle" }]);
+  await startReader();
+  await write(sessionKey("s1"), message("after"));
+  expect(await receivedCount(1)).toEqual([[sessionKey("s1"), "message"]]);
+  expect(received[0]!.event).toEqual(message("after"));
+  expect(reader.latestSlotStates()).toEqual([{ state: "running", sessionId: "s1" }, { state: "idle" }]);
+});
+
+test("follows a new Session from its session-start, after the slot states that name it", async () => {
+  await writeSlotStates([{ state: "idle" }]);
+  await startReader();
+  await startSession("s2", 0);
+  await writeSlotStates([{ state: "running", sessionId: "s2" }]);
+  await write(sessionKey("s2"), message("hello"));
+  expect(await receivedCount(3)).toEqual([
+    [SLOT_STATES_KEY, "slots"],
+    [sessionKey("s2"), "session-start"],
+    [sessionKey("s2"), "message"],
+  ]);
+});
+
+test("stops following a Session once no slot names it and its session-end has been passed on", async () => {
+  await startSession("s1", 0);
+  await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+  await startReader();
+  await write(sessionKey("s1"), { type: "session-end", ending: "found" });
+  await writeSlotStates([{ state: "intermission", sessionId: "s1" }]);
+  await writeSlotStates([{ state: "idle" }]);
+  await receivedCount(3);
+  await write(sessionKey("s1"), message("late"));
+  await writeSlotStates([{ state: "sleeping" }]);
+  expect(await receivedCount(4)).toEqual([
+    [sessionKey("s1"), "session-end"],
+    [SLOT_STATES_KEY, "slots"],
+    [SLOT_STATES_KEY, "slots"],
+    [SLOT_STATES_KEY, "slots"],
+  ]);
+});
+
+test("when its connection drops, it reads again from where it was, with nothing missed", async () => {
+  await startSession("s1", 0);
+  await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+  await startReader();
+  await Bun.sleep(50);
+  await valkey.adminClient.send("CLIENT", ["KILL", "USER", "web"]);
+  await write(sessionKey("s1"), message("during the reconnect"));
+  expect(await receivedCount(1)).toEqual([[sessionKey("s1"), "message"]]);
+});
