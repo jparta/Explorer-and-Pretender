@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- The test page (web component doc, section 2.6): prints the raw events per slot and
+     reports which slot is in focus. Temporary: the React front end replaces it (D73). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorer &amp; Pretender: test page</title>
+  <style>
+    body { font: 14px/1.5 ui-monospace, monospace; margin: 16px; }
+    #slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+    section { border: 1px solid #999; padding: 8px; }
+    section.focused { border: 2px solid #000; }
+    pre { white-space: pre-wrap; word-break: break-word; margin: 4px 0; }
+  </style>
+</head>
+<body>
+  <p id="status">connecting…</p>
+  <div id="slots"></div>
+  <script>
+    // Kept in step with HEARTBEAT_INTERVAL_SECONDS in packages/shared/src/keys.ts.
+    const HEARTBEAT_INTERVAL_MS = 5_000;
+    let focusedSlot = 0;
+    const status = document.getElementById("status");
+    const slotsElement = document.getElementById("slots");
+
+    function slotSection(index) {
+      let section = document.getElementById(`slot-${index}`);
+      if (!section) {
+        section = document.createElement("section");
+        section.id = `slot-${index}`;
+        const button = document.createElement("button");
+        button.textContent = `Focus slot ${index}`;
+        button.addEventListener("click", () => { focusedSlot = index; showFocus(); sendPresence(); });
+        section.append(button, document.createElement("div"));
+        slotsElement.append(section);
+      }
+      return section;
+    }
+    function showFocus() {
+      for (const section of slotsElement.children) section.classList.toggle("focused", section.id === `slot-${focusedSlot}`);
+    }
+    function print(index, text) {
+      const pre = document.createElement("pre");
+      pre.textContent = text; // as text, never as HTML: model output is untrusted
+      slotSection(index).lastChild.append(pre);
+    }
+
+    const events = new EventSource("/events");
+    events.onopen = () => { status.textContent = "connected"; };
+    events.onerror = () => { status.textContent = "reconnecting…"; };
+    events.onmessage = (message) => {
+      const event = JSON.parse(message.data);
+      if (event.type === "slots") {
+        for (const [index, slot] of event.slots.entries()) {
+          print(index, `[slot] ${slot.state}${slot.sessionId ? ` ${slot.sessionId}` : ""}`);
+        }
+        showFocus();
+      } else if (event.type === "message") {
+        print(event.slot, `[${event.role}]${event.codeword ? ` (Codeword: ${event.codeword})` : ""}\n${event.text}`);
+      } else {
+        print(event.slot, `[${event.type}] ${JSON.stringify(event)}`);
+      }
+    };
+
+    function sendPresence() {
+      if (document.visibilityState !== "visible") return;
+      fetch("/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ focusedSlot }) });
+    }
+    setInterval(sendPresence, HEARTBEAT_INTERVAL_MS);
+    document.addEventListener("visibilitychange", sendPresence);
+    sendPresence();
+  </script>
+</body>
+</html>
