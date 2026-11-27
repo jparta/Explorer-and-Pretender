@@ -97,7 +97,7 @@ An entry that arrives in Valkey after the handler subscribed but before its catc
 
 **Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The test page only prints it; the React front end will also check it against the shared schema.
 
-**Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, every few seconds. The exact timeout and interval get checked in the code round.
+**Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout, 10 s by default. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, every 5 s (`KEEP_ALIVE_MS` in `main.ts`).
 
 **A browser that leaves.** When the browser closes the page or loses its network, the `GET /events` request's abort signal fires (seen in the spike); the handler then unsubscribes from the reader loop and stops.
 
@@ -120,9 +120,9 @@ On SIGTERM, Kubernetes has already removed the pod from the Service's endpoint l
 
 1. waits 5 s, so every node's routing has caught up and no new connection reaches it. Meanwhile it keeps serving its open connections as usual;
 2. closes its open SSE connections; their browsers reconnect, now to the other pod, and resume from their cursors (S4.12);
-3. stops the reader loop, closes its Valkey connections, and exits.
+3. stops the reader loop, which first lets its current read finish (at most 5 s), closes its Valkey connections, and exits.
 
-That takes a little over 5 s. Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
+That takes 5 to 10 s; in the cluster it took 8 s. Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
 
 ### 2.6 The test page (D73)
 
@@ -154,7 +154,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 - **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76), on the web port.
 - **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
-- **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.5 Shutdown](#25-shutdown-d74)).
+- **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes 5 to 10 s ([§2.5 Shutdown](#25-shutdown-d74)).
 - **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. Bun's dev server with hot reloading ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16) comes with the React front end; the test page needs neither.
 
 ## 7. Failure behaviour

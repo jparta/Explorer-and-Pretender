@@ -1,0 +1,65 @@
+# The web server: two pods behind the web Service (architecture 11, D25).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  labels:
+    app: web
+spec:
+  replicas: 2  # D25
+  # A new pod is ready before an old one stops, so a ready pod is always there for a
+  # reconnecting browser (D71, D77).
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      # Shutdown: Kubernetes' default 30 s grace period; the server needs a little over 5 s (D74).
+      containers:
+        - name: web
+          image: web  # built by Tilt
+          envFrom:
+            - configMapRef:
+                name: settings
+            - configMapRef:
+                name: web-config
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            requests:
+              cpu: 50m         # D30: no CPU limit
+              memory: 128Mi    # D26: request equals limit
+            limits:
+              memory: 128Mi
+          # D29, D76: ready while Valkey answers, checked every 2 s.
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+          # D29, D76: the process only; Kubernetes' defaults (every 10 s, restart after 3 failures).
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+          # Only the web server's own Valkey password (D37).
+          volumeMounts:
+            - name: valkey-password
+              mountPath: /etc/valkey-password
+              readOnly: true
+      volumes:
+        - name: valkey-password
+          secret:
+            secretName: valkey-passwords
+            items:
+              - key: web
+                path: web

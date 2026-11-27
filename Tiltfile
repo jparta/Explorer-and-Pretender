@@ -35,3 +35,19 @@ docker_build(
     ],
 )
 k8s_resource('runner', resource_deps=['valkey'])
+
+# The web server's image, built and live-updated like the runner's.
+docker_build(
+    'web',
+    '.',
+    dockerfile='apps/web/Dockerfile',
+    only=['package.json', 'bun.lock', 'packages/shared', 'apps/web'],
+    entrypoint=['bun', '--watch', 'apps/web/server/main.ts'],
+    live_update=[
+        sync('packages/shared/src', '/app/packages/shared/src'),
+        sync('apps/web', '/app/apps/web'),
+    ],
+)
+# The web server at http://localhost:3000, through its Service.
+k8s_resource('web', resource_deps=['valkey'], port_forwards=['3000:3000'])
+

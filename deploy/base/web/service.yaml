@@ -1,0 +1,14 @@
+# One stable name and address in front of both web pods; sends new connections to the
+# ready ones. Tilt forwards it to localhost.
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: ClusterIP
+  selector:
+    app: web
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

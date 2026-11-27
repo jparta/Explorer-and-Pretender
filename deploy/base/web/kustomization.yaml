@@ -1,0 +1,16 @@
+# The web server: streams Sessions and slot states to browsers, records presence
+# (docs/phase-1/components/web.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+# The web server's own settings. A hash of the values is added to the name, so
+# changing one restarts the pods (D45).
+configMapGenerator:
+  - name: web-config
+    literals:
+      - VALKEY_HOST=valkey
+      - VALKEY_PORT=6379
+      - PORT=3000
