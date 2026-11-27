@@ -17,7 +17,7 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D29, D76 | Readiness on `/readyz` (Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), on Kubernetes' defaults |
 | D46 | Its own Valkey user, `web`, whose permissions cover exactly the commands and keys this doc uses (checked against `deploy/base/valkey/users.acl`) |
 | D70 | NetworkPolicy: anyone may connect in on its port; it connects out only to DNS and Valkey |
-| D71 | Rollouts start a new pod before stopping an old one |
+| D71, D77 | Rollouts start a new pod before stopping an old one, so a ready pod is always there for a reconnecting browser |
 | D74 | On shutdown, wait 5 s, then close the SSE connections (amends D72) |
 | D75 | The Alpine variant of Bun's image, like the runner's |
 | D73 | The server first, with the test page; the React front end afterwards |
@@ -118,7 +118,7 @@ It answers `204 No Content`, or `400 Bad Request` naming what's wrong with the b
 
 On SIGTERM, Kubernetes has already removed the pod from the Service's endpoint list, the list of pods the Service sends connections to. A pod then:
 
-1. waits 5 s, so every node's routing has caught up and no new connection reaches it;
+1. waits 5 s, so every node's routing has caught up and no new connection reaches it. Meanwhile it keeps serving its open connections as usual;
 2. closes its open SSE connections; their browsers reconnect, now to the other pod, and resume from their cursors (S4.12);
 3. stops the reader loop, closes its Valkey connections, and exits.
 

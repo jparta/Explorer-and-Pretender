@@ -679,6 +679,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D71 — Web rollouts start a new pod before stopping an old one
 
+*Reasoning amended by D77.*
+
 **Decision:** The web Deployment's rolling update starts one extra pod before it stops an old one (`maxSurge: 1`, `maxUnavailable: 0`).
 
 **Alternatives:** Kubernetes' default (25% of the pods may be unavailable and 25% extra may start, which rounds to 0 unavailable and 1 extra with two replicas, but only by rounding); the Recreate strategy, which stops every pod first.
@@ -729,5 +731,15 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 **Alternatives:** Kubernetes' defaults for both probes (readiness every 10 seconds); a longer `/readyz` timeout.
 
-**Why:** A pod that loses Valkey leaves the Service's endpoint list within a few seconds and is back as soon as Valkey answers again. Inside the cluster Valkey answers in well under a millisecond, so no answer within a second means it's away. Liveness answers from the same process that serves the browsers, so it fails only when that process is stuck, for example a blocked event loop; it never checks Valkey, so a Valkey outage can't restart the pods. Kubernetes' defaults restart a stuck pod after about 30 seconds (3 failures, 10 seconds apart), while a single slow answer under a burst of load doesn't restart a healthy pod. Faster would risk exactly that; slower would leave a stuck pod longer, though the other pod (D25) serves meanwhile.
+**Why:** A pod that loses Valkey leaves the Service's endpoint list within a few seconds and is back as soon as Valkey answers again. Inside the cluster Valkey answers in well under a millisecond, so no answer within a second means it's away. Liveness answers from the same process that serves the browsers and does no work of its own, so it fails only when that process is stuck, for example a blocked event loop; it never checks Valkey, so a Valkey outage can't restart the pods. Nothing about the web server calls for other values than Kubernetes' defaults, which restart a stuck pod after about 30 seconds (3 failures, 10 seconds apart); meanwhile the other pod (D25) serves.
+
+## D77 — D71's reasoning: a ready pod is always there
+
+*Amends D71's Why; the decision stands.*
+
+**Decision:** Web rollouts keep `maxSurge: 1` and `maxUnavailable: 0` (D71).
+
+**Alternatives:** As in D71.
+
+**Why:** D71's reason, that two pods keep serving throughout, didn't hold: nothing needs two at all times. What matters is that a ready pod is always there for a reconnecting browser. With two replicas this is also Kubernetes' default, but only by rounding; written explicitly, it doesn't change if the replica count does.
 
