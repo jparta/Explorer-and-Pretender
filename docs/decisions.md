@@ -687,6 +687,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D72 — On shutdown, the web server leaves readiness first, then closes its SSE connections
 
+*Amended by D74: failing readiness first isn't needed.*
+
 **Decision:** On SIGTERM, a web pod starts failing its readiness check, waits a few seconds so the Service stops sending it new connections, then closes its open SSE connections and exits.
 
 **Alternatives:** Keeping the connections open until Kubernetes kills the pod at the end of its grace period; closing them at once, before the Service has stopped routing new connections to the pod.
@@ -700,3 +702,32 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Alternatives:** The server and the React front end together, as one component.
 
 **Why:** It keeps each review round small, and the test page is enough to watch Sessions and start iterating on the prompts.
+
+## D74 — On shutdown, the web server waits 5 seconds, then closes its SSE connections
+
+*Amends D72.*
+
+**Decision:** On SIGTERM, a web pod waits 5 seconds, then closes its open SSE connections and exits. It doesn't fail its readiness check first.
+
+**Alternatives:** D72 as first recorded (fail readiness first, then wait); a shorter wait, such as 2 seconds; no wait.
+
+**Why:** When a pod starts terminating, Kubernetes removes it from the Service's endpoint list by itself, whatever its readiness check says, so failing readiness adds nothing. What the wait covers is the time each node's routing (kube-proxy) takes to catch up, which is usually well under a second; 5 seconds leaves room to spare. The rest of D72's reasoning stands: closing the connections moves viewers to the other pod.
+
+**Sources:** [Kubernetes: Pod termination](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#pod-termination) (checked November 2026)
+
+## D75 — The web image is the Alpine variant of Bun's image
+
+**Decision:** The web server's image is built on the Alpine variant of Bun's image, like the runner's (D56).
+
+**Alternatives:** The Debian-based variant; the distroless variant.
+
+**Why:** The same reasoning as for the runner (D56): Alpine has enough tools for what the image needs, and makes a smaller image. Following the other components also keeps one base for both of our images.
+
+## D76 — The web server's probe timing
+
+**Decision:** The readiness probe on `/readyz` runs every 2 seconds, like Valkey's (D44), and `/readyz` waits at most 1 second for Valkey's answer. The liveness probe on `/livez` uses Kubernetes' defaults: every 10 seconds, a 1-second timeout, and a restart after 3 failures in a row.
+
+**Alternatives:** Kubernetes' defaults for both probes (readiness every 10 seconds); a longer `/readyz` timeout.
+
+**Why:** A pod that loses Valkey leaves the Service's endpoint list within a few seconds and is back as soon as Valkey answers again. Inside the cluster Valkey answers in well under a millisecond, so no answer within a second means it's away. Liveness answers from the same process that serves the browsers, so it fails only when that process is stuck, for example a blocked event loop; it never checks Valkey, so a Valkey outage can't restart the pods. Kubernetes' defaults restart a stuck pod after about 30 seconds (3 failures, 10 seconds apart), while a single slow answer under a burst of load doesn't restart a healthy pod. Faster would risk exactly that; slower would leave a stuck pod longer, though the other pod (D25) serves meanwhile.
+
