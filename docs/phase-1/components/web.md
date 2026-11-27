@@ -14,7 +14,7 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D21 | Presence as a heartbeat request, kept as expiring keys |
 | D25 | Two replicas |
 | D26, D30 | 128 MiB of memory, request equal to limit; a CPU request of 50m and no limit |
-| D29, D76 | Readiness on `/readyz` (Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), on Kubernetes' defaults |
+| D29, D76, D78 | Readiness on `/readyz` (Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), every 3 s, restarting after 3 failures |
 | D46 | Its own Valkey user, `web`, whose permissions cover exactly the commands and keys this doc uses (checked against `deploy/base/valkey/users.acl`) |
 | D70 | NetworkPolicy: anyone may connect in on its port; it connects out only to DNS and Valkey |
 | D71, D77 | Rollouts start a new pod before stopping an old one, so a ready pod is always there for a reconnecting browser |
@@ -53,7 +53,7 @@ A blocking read holds up its whole connection. In a spike against a real Valkey,
 - **the commands connection,** for every command that must answer at once:
   - the connection handlers' catch-up reads (`XREVRANGE`, `XRANGE`), which fetch what a browser missed;
   - the presence handler's two `SET`s;
-  - the readiness check's `PING` ([§4 Health checks](#4-health-checks-d29-d76)).
+  - the readiness check's `PING` ([§4 Health checks](#4-health-checks-d29-d76-d78)).
 
   Had these shared the reader connection, each would wait behind a blocking read for up to its full 5 s; the readiness check would then fail although Valkey is fine.
 
@@ -132,7 +132,7 @@ A single HTML file with a few lines of script, served at `/`. It opens `/events`
 
 One JSON object per line on stdout (D47), like the runner's. What gets logged: start-up, each SSE connection opened and closed (with how many are open), an unreadable cursor, a refused presence request, Valkey errors in the reader loop, and shutdown. Errors caught at the top level are logged with their stack.
 
-## 4. Health checks (D29, D76)
+## 4. Health checks (D29, D76, D78)
 
 - **`/readyz`** sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise.
 - **`/livez`** answers `200` while the process runs.
@@ -151,7 +151,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 
 ## 6. Kubernetes
 
-- **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76), on the web port.
+- **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76-d78), on the web port.
 - **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
 - **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes 5 to 10 s ([§2.5 Shutdown](#25-shutdown-d74)).
@@ -164,7 +164,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 | A browser's connection drops | The browser reconnects with its cursor, to either pod, and gets what it missed ([§2.3](#23-a-browsers-connection-get-events)) |
 | A web pod restarts or is replaced | Its browsers reconnect to the other pod ([§2.5 Shutdown](#25-shutdown-d74)) |
 | Valkey restarts | The reader loop reads again from its remembered IDs ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); commands not yet sent wait in the offline queue; readiness fails meanwhile |
-| Valkey stays away | Open connections stay open and quiet; both pods are taken out of the Service's endpoint list, so no new connections reach them, but they keep running ([§4 Health checks](#4-health-checks-d29-d76)); everything resumes once Valkey is back |
+| Valkey stays away | Open connections stay open and quiet; both pods are taken out of the Service's endpoint list, so no new connections reach them, but they keep running ([§4 Health checks](#4-health-checks-d29-d76-d78)); everything resumes once Valkey is back |
 | A slot state or stream entry doesn't match its schema | It's logged and skipped, as in the runner |
 
 ## 8. Testing

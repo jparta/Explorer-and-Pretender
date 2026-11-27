@@ -46,11 +46,13 @@ spec:
               path: /readyz
               port: http
             periodSeconds: 2
-          # D29, D76: the process only; Kubernetes' defaults (every 10 s, restart after 3 failures).
+          # D29, D78: the process only; every 3 s, restarted after 3 failures (about 9 s).
           livenessProbe:
             httpGet:
               path: /livez
               port: http
+            periodSeconds: 3
+            failureThreshold: 3
           # Only the web server's own Valkey password (D37).
           volumeMounts:
             - name: valkey-password

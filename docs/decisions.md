@@ -727,6 +727,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D76 — The web server's probe timing
 
+*Liveness timing amended by D78.*
+
 **Decision:** The readiness probe on `/readyz` runs every 2 seconds, like Valkey's (D44), and `/readyz` waits at most 1 second for Valkey's answer. The liveness probe on `/livez` uses Kubernetes' defaults: every 10 seconds, a 1-second timeout, and a restart after 3 failures in a row.
 
 **Alternatives:** Kubernetes' defaults for both probes (readiness every 10 seconds); a longer `/readyz` timeout.
@@ -742,4 +744,14 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Alternatives:** As in D71.
 
 **Why:** D71's reason, that two pods keep serving throughout, didn't hold: nothing needs two at all times. What matters is that a ready pod is always there for a reconnecting browser. With two replicas this is also Kubernetes' default, but only by rounding; written explicitly, it doesn't change if the replica count does.
+
+## D78 — The web server's liveness probe runs every 3 seconds
+
+*Amends D76's liveness timing; its readiness timing stands.*
+
+**Decision:** The liveness probe on `/livez` runs every 3 seconds, with a 1-second timeout, and restarts the container after 3 failures in a row, so a stuck pod is restarted after about 9 seconds.
+
+**Alternatives:** Kubernetes' defaults (every 10 seconds, so about 30 seconds), as D76 had them.
+
+**Why:** If both pods get stuck, for example from the same bug, nothing serves until a restart, so a quicker restart shortens that outage. Restarting a healthy pod by mistake is unlikely: `/livez` does no work, and Bun starts in well under a second.
 
