@@ -1,6 +1,6 @@
 // The runner's reads and writes in Valkey (architecture 3), each allowed by the runner's
 // user in deploy/base/valkey/users.acl (D46).
-import { RedisClient } from "bun";
+import type { RedisClient } from "bun";
 import type { z } from "zod";
 import {
   DAILY_KEY_EXPIRE_SECONDS,
@@ -23,15 +23,7 @@ import {
 } from "@exhibition/shared";
 import { log as defaultLog, type Logger } from "./log.ts";
 
-// A client that keeps trying to reconnect for as long as Valkey is away. While it's
-// disconnected, commands wait in its *offline queue* and are sent once it's back, so a
-// short Valkey restart is only a stall. Bun's default gives up after 20 attempts, about
-// 30 s, and then fails every command for good, even once Valkey is back (runner
-// component doc, section 2.5). The highest limit Bun accepts, at most 2 s per attempt,
-// is about 270 years.
-export function connectValkey(url: string): RedisClient {
-  return new RedisClient(url, { autoReconnect: true, maxRetries: 2 ** 32 - 1, enableOfflineQueue: true });
-}
+export { connectValkey } from "@exhibition/shared";
 
 export class ValkeyStore {
   constructor(
