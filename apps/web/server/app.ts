@@ -1,0 +1,103 @@
+// The web server's endpoints (architecture 5): the test page, GET /events, POST /presence,
+// and the health checks. Doesn't open connections or listen itself: the Valkey clients
+// and the reader loop are passed in, so the tests can run it against a throwaway Valkey.
+import type { RedisClient } from "bun";
+import { describeError, type Logger, PRESENCE_KEY, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
+import { z } from "zod";
+import { ConnectionHandler } from "./events.ts";
+import type { ReaderLoop } from "./reader.ts";
+
+const READY_TIMEOUT_MS = 1_000; // D76: how long /readyz waits for Valkey's answer
+
+const PresenceRequest = z.object({ focusedSlot: z.number().int().nonnegative() });
+
+export type WebApp = {
+  app: Hono;
+  // Ends every open SSE connection, as on shutdown (section 2.5).
+  closeAllConnections: () => void;
+};
+
+export function createApp(options: {
+  commandsClient: RedisClient;
+  reader: ReaderLoop;
+  presenceExpireSeconds: number;
+  keepAliveMs: number; // how often a quiet SSE connection gets a comment line, to stay open
+  testPageHtml: string;
+  log: Logger;
+}): WebApp {
+  const { commandsClient, reader, log } = options;
+  const app = new Hono();
+  const closeFunctions = new Set<() => void>();
+
+  app.get("/", (c) => c.html(options.testPageHtml));
+
+  app.get("/events", (c) =>
+    streamSSE(c, async (stream) => {
+      const handler = new ConnectionHandler({
+        commandsClient,
+        reader,
+        log,
+        send: (message) => stream.writeSSE(message),
+      });
+      let close = () => {};
+      const closed = new Promise<void>((resolve) => {
+        close = resolve;
+      });
+      closeFunctions.add(close);
+      stream.onAbort(close);
+      const keepAlive = setInterval(() => void stream.write(": keep-alive\n\n"), options.keepAliveMs);
+      log.info("SSE connection opened", { open: closeFunctions.size });
+      try {
+        await handler.start(c.req.header("Last-Event-ID"));
+        await closed;
+      } finally {
+        clearInterval(keepAlive);
+        handler.stop();
+        closeFunctions.delete(close);
+        log.info("SSE connection closed", { open: closeFunctions.size });
+      }
+    }),
+  );
+
+  app.post("/presence", async (c) => {
+    const slotCount = reader.latestSlotStates()?.length;
+    if (slotCount === undefined) return c.text("the slot count isn't known yet", 503);
+    const request = PresenceRequest.safeParse(await c.req.json().catch(() => undefined));
+    if (!request.success) {
+      log.warn("presence request refused", { error: z.prettifyError(request.error) });
+      return c.text(z.prettifyError(request.error), 400);
+    }
+    const { focusedSlot } = request.data;
+    if (focusedSlot >= slotCount) {
+      log.warn("presence request refused", { focusedSlot, slotCount });
+      return c.text(`no slot ${focusedSlot}: there are ${slotCount}`, 400);
+    }
+    await Promise.all([
+      commandsClient.set(PRESENCE_KEY, "1", "EX", options.presenceExpireSeconds),
+      commandsClient.set(watchingKey(focusedSlot), "1", "EX", WATCHING_EXPIRE_SECONDS),
+    ]);
+    return c.body(null, 204);
+  });
+
+  app.get("/readyz", async (c) => {
+    const answered = await Promise.race([
+      commandsClient.ping().then(() => true),
+      Bun.sleep(READY_TIMEOUT_MS).then(() => false),
+    ]).catch((error) => {
+      log.warn("readiness: Valkey refused", { error: describeError(error) });
+      return false;
+    });
+    return answered ? c.text("ready") : c.text("Valkey doesn't answer", 503);
+  });
+
+  app.get("/livez", (c) => c.text("ok"));
+
+  return {
+    app,
+    closeAllConnections: () => {
+      for (const close of closeFunctions) close();
+    },
+  };
+}
