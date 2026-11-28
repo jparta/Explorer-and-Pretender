@@ -1,0 +1,303 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: a sticky tour index on the left, the tour layers in reading order on the right;
+     each layer holds its items, its tests as a spec, then its diff. One column on phones. */
+  :root {
+    --bg: #f6f7f8; --surface: #ffffff; --fg: #1c2328; --muted: #5d6970; --line: #d9dee2;
+    --accent: #1f6f78;
+    --read: #b4372f; --read-bg: #fbeceb; --skim: #9a6a00; --skim-bg: #fbf3df; --skip: #6b7479; --skip-bg: #eef0f1;
+    --ins: #dff3e4; --ins-strong: #a8deb6; --del: #fbe4e4; --del-strong: #f2b5b5;
+    --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #12171a; --surface: #1a2125; --fg: #e3e8eb; --muted: #97a3aa; --line: #2d373d; --accent: #5fb7bf;
+    --read: #f08a82; --read-bg: #3a2120; --skim: #e0b450; --skim-bg: #352c16; --skip: #9aa4a9; --skip-bg: #252d31;
+    --ins: #17321f; --ins-strong: #25603a; --del: #3a1c1c; --del-strong: #74302f; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg: #12171a; --surface: #1a2125; --fg: #e3e8eb; --muted: #97a3aa; --line: #2d373d; --accent: #5fb7bf;
+    --read: #f08a82; --read-bg: #3a2120; --skim: #e0b450; --skim-bg: #352c16; --skip: #9aa4a9; --skip-bg: #252d31;
+    --ins: #17321f; --ins-strong: #25603a; --del: #3a1c1c; --del-strong: #74302f; color-scheme: dark; }
+  body { background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans);
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .wrap { max-width: 1200px; margin: 0 auto; padding-block: 24px 64px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; }
+  header { grid-column: 1 / -1; display: grid; gap: 8px; }
+  h1 { font-size: 1.6rem; margin: 0; text-wrap: balance; font-weight: 600; }
+  h2 { font-size: 1.2rem; margin: 0; text-wrap: balance; font-weight: 600; }
+  h3 { font-size: .8rem; margin: 0; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .muted { color: var(--muted); }
+  .summary { max-width: 70ch; margin: 0; }
+  code, .mono { font-family: var(--mono); font-size: .88em; }
+  nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); align-self: start; display: grid; gap: 4px; font-size: .9rem; }
+  nav a { color: var(--fg); text-decoration: none; padding: 4px 8px; border-radius: 4px; display: flex; justify-content: space-between; gap: 8px; }
+  nav a:hover, nav a:focus-visible { background: var(--surface); outline: none; }
+  nav .count { color: var(--read); font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: .8rem; }
+  main { display: grid; gap: 40px; min-width: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chip { font: 500 .85rem var(--sans); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+  .chip:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #save-status { font-size: .85rem; color: var(--muted); margin-left: auto; }
+  section.block { display: grid; gap: 12px; }
+  .layer { display: grid; gap: 16px; scroll-margin-top: 16px; }
+  .layer-head { display: grid; gap: 4px; border-top: 2px solid var(--fg); padding-top: 12px; }
+  .layer-id { font-family: var(--mono); color: var(--accent); font-size: .85rem; }
+  .items { display: grid; gap: 12px; }
+  .item { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--skip); border-radius: 6px; padding: 12px 14px; display: grid; gap: 6px; }
+  .item.tier-read { border-left-color: var(--read); }
+  .item.tier-skim { border-left-color: var(--skim); }
+  .item.is-reviewed { opacity: .6; }
+  .item-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .78rem; }
+  .badge { font: 500 .74rem var(--mono); padding: 1px 8px; border-radius: 4px; background: var(--skip-bg); color: var(--skip); text-transform: uppercase; letter-spacing: .04em; }
+  .badge.read { background: var(--read-bg); color: var(--read); }
+  .badge.skim { background: var(--skim-bg); color: var(--skim); }
+  .badge.one-side { background: var(--accent); color: var(--surface); }
+  .item-id { font-family: var(--mono); color: var(--muted); }
+  .item p { margin: 0; }
+  .field { font-size: .9rem; }
+  .field b { font-weight: 600; }
+  .where a { color: var(--accent); font-family: var(--mono); font-size: .82rem; margin-right: 10px; }
+  .review-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; margin-top: 4px; }
+  .review-row label { font-size: .85rem; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 2.4em; resize: vertical; font: .9rem var(--sans); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
+  .spec { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; display: grid; gap: 6px; }
+  .spec ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: .9rem; }
+  .spec .test-name { font-family: var(--mono); font-size: .84rem; }
+  .spec .untested { color: var(--read); }
+  details.hunks > summary { cursor: pointer; font-weight: 500; color: var(--accent); }
+  .hunk { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); scroll-margin-top: 16px; }
+  .hunk.flash { box-shadow: 0 0 0 3px var(--accent); }
+  .hunk-file { font: 500 .82rem var(--mono); padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; }
+  .code { overflow-x: auto; }
+  table.diff { border-collapse: collapse; font: .8rem/1.5 var(--mono); width: 100%; }
+  table.diff td { padding: 0 8px; white-space: pre; vertical-align: top; }
+  table.diff td.no { color: var(--muted); text-align: right; user-select: none; width: 1%; font-variant-numeric: tabular-nums; }
+  tr.add td.text { background: var(--ins); } tr.rem td.text { background: var(--del); }
+  ins { background: var(--ins-strong); text-decoration: none; } del { background: var(--del-strong); text-decoration: none; }
+  .proof { display: grid; gap: 8px; }
+  .proof-row { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+  .proof-row pre { margin: 6px 0 0; font: .78rem/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+  .pass { color: var(--accent); font-weight: 600; } .fail { color: var(--read); font-weight: 600; }
+  .quiz ol { display: grid; gap: 12px; padding-left: 20px; margin: 0; }
+  .empty { color: var(--muted); font-style: italic; }
+  @media (max-width: 760px) { .wrap { grid-template-columns: minmax(0, 1fr); } nav { position: static; } }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+    <p class="summary" id="summary"></p>
+    <p class="muted mono" id="range"></p>
+    <p class="summary muted">Read the layers in order. Items marked <span class="badge read">read</span> need the code read in full; <span class="badge skim">skim</span> need the item read and the code glanced at; <span class="badge">skip</span> are listed only. <span class="badge one-side">one side</span> marks what only the reviewer or only the implementing session found: start your spot checks there. Ticks, notes and quiz answers are saved as you type, and the next session reads them back.</p>
+  </header>
+  <nav id="nav" aria-label="Tour"></nav>
+  <main>
+    <div class="toolbar" role="group" aria-label="Filters">
+      <button class="chip" data-filter="read" aria-pressed="false">Read only</button>
+      <button class="chip" data-filter="one-side" aria-pressed="false">One side only</button>
+      <button class="chip" data-filter="unreviewed" aria-pressed="false">Hide reviewed</button>
+      <span id="save-status" aria-live="polite">Notes not connected yet</span>
+    </div>
+    <section class="block" id="proof-block"><h2>Proof it works</h2><div class="proof" id="proof"></div></section>
+    <section class="block" id="spot-block"><h2>Spot checks by the reviewer</h2><div class="items" id="spots"></div></section>
+    <div id="layers" style="display:grid;gap:48px"></div>
+    <section class="block quiz" id="quiz-block"><h2>Quiz on this round</h2><ol id="quiz"></ol></section>
+    <section class="block"><h2>Anything else</h2><textarea id="note-general" data-doc="general" placeholder="Notes that belong to no item"></textarea></section>
+  </main>
+</div>
+
+<script>
+  const { review, hunks } = __DATA__;
+  const $ = (tag, props = {}, ...children) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") el.className = v; else if (k === "text") el.textContent = v; else if (k === "html") el.innerHTML = v; else el.setAttribute(k, v);
+    }
+    el.append(...children.filter(Boolean));
+    return el;
+  };
+  document.getElementById("title").textContent = review.title;
+  document.getElementById("summary").textContent = review.summary;
+  document.getElementById("range").textContent = `Commits ${review.range}`;
+
+  // A link from an item's "where" to the hunk that holds the line.
+  function hunkFor(file, line) { return hunks.find((h) => h.file === file && h.start <= line && line <= h.end); }
+  function whereLinks(where) {
+    const p = $("p", { class: "where" });
+    for (const w of where || []) {
+      const h = hunkFor(w.file, w.line);
+      const label = `${w.file}:${w.line}`;
+      if (h) {
+        const a = $("a", { href: `#${h.id}`, text: label });
+        a.addEventListener("click", (e) => { e.preventDefault(); showHunk(h.id); });
+        p.append(a);
+      } else p.append($("span", { class: "mono muted", text: label + "  " }));
+    }
+    return p;
+  }
+  function showHunk(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const details = el.closest("details");
+    if (details) details.open = true;
+    el.scrollIntoView({ block: "start" });
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1600);
+  }
+
+  const noteInputs = new Map(); // doc id -> {checkbox?, textarea}
+  function reviewControls(docId) {
+    const checkbox = $("input", { type: "checkbox", id: `done-${docId}` });
+    const textarea = $("textarea", { id: `note-${docId}`, placeholder: "Your note: what to change, or what's unclear" });
+    noteInputs.set(docId, { checkbox, textarea });
+    return $("div", { class: "review-row" }, $("label", { for: `done-${docId}` }, checkbox, document.createTextNode("Reviewed")), textarea);
+  }
+
+  function itemCard(item) {
+    const oneSide = item.foundBy && item.foundBy !== "both";
+    const card = $("article", { class: `item tier-${item.tier}`, id: `item-${item.id}`, "data-tier": item.tier, "data-one-side": oneSide ? "1" : "0" });
+    const top = $("div", { class: "item-top" },
+      $("span", { class: "item-id", text: item.id }),
+      $("span", { class: `badge ${item.tier}`, text: item.tier }),
+      $("span", { class: "badge", text: item.kind }),
+      oneSide ? $("span", { class: "badge one-side", text: `only ${item.foundBy}` }) : null,
+      $("span", { class: "muted", text: item.source }));
+    card.append(top, $("p", { text: item.text }));
+    if (item.ifWrong) card.append($("p", { class: "field" }, $("b", { text: "If wrong: " }), document.createTextNode(item.ifWrong)));
+    if (item.checked) card.append($("p", { class: "field" }, $("b", { text: "Checked: " }), document.createTextNode(item.checked)));
+    if (item.tierWhy) card.append($("p", { class: "field muted", text: `Tier: ${item.tierWhy}` }));
+    card.append(whereLinks(item.where), reviewControls(item.id));
+    return card;
+  }
+
+  function hunkView(h) {
+    const table = $("table", { class: "diff" });
+    for (const [kind, o, n, text] of h.rows) {
+      table.append($("tr", { class: kind }, $("td", { class: "no", text: o ?? "" }), $("td", { class: "no", text: n ?? "" }),
+        $("td", { class: "text", html: (kind === "add" ? "+" : kind === "rem" ? "-" : " ") + text })));
+    }
+    return $("div", { class: "hunk", id: h.id }, $("div", { class: "hunk-file", text: `${h.file}  lines ${h.start}–${h.end}` }), $("div", { class: "code" }, table));
+  }
+
+  // Proof and spot checks.
+  const proof = document.getElementById("proof");
+  for (const p of review.proof || []) {
+    proof.append($("div", { class: "proof-row" }, $("span", { class: p.passed ? "pass" : "fail", text: p.passed ? "passed " : "failed " }),
+      $("code", { text: p.command }), p.outputEnd ? $("pre", { text: p.outputEnd }) : null));
+  }
+  if (!(review.proof || []).length) proof.append($("p", { class: "empty", text: "No proof recorded." }));
+  const spots = document.getElementById("spots");
+  for (const s of review.spotChecks || []) {
+    const h = hunkFor(s.file, s.start);
+    const card = $("article", { class: "item" }, $("p", { class: "where" }), $("p", { class: "field" }, $("b", { text: "Chosen because: " }), document.createTextNode(s.chosenBecause)),
+      $("p", { class: "field" }, $("b", { text: "Found: " }), document.createTextNode(s.found)));
+    card.firstChild.replaceWith(whereLinks([{ file: s.file, line: s.start }]));
+    if (!h) card.firstChild.append($("span", { class: "muted", text: `(to line ${s.end})` }));
+    spots.append(card);
+  }
+
+  // The tour.
+  const layersEl = document.getElementById("layers");
+  const nav = document.getElementById("nav");
+  const layers = [...review.tour, { id: "none", title: "Not in the tour", summary: "Changes no layer covers. A reviewer that left these out may have missed something in them.", ranges: [] }];
+  for (const layer of layers) {
+    const items = review.items.filter((i) => (layer.id === "none" ? !review.tour.some((l) => l.id === i.layer) : i.layer === layer.id));
+    // A layer's hunks in the reviewer's reading order; the uncovered ones stay in diff order.
+    const layerHunks = hunks
+      .filter((h) => (layer.id === "none" ? !h.layer : h.layer === layer.id))
+      .sort((a, b) => (layer.id === "none" ? 0 : a.order - b.order || a.start - b.start));
+    if (layer.id === "none" && !items.length && !layerHunks.length) continue;
+    const readCount = items.filter((i) => i.tier === "read").length;
+    const link = $("a", { href: `#layer-${layer.id}` }, $("span", { text: `${layer.id === "none" ? "" : layer.id + " "}${layer.title}` }), readCount ? $("span", { class: "count", text: String(readCount) }) : null);
+    link.addEventListener("click", (e) => { e.preventDefault(); document.getElementById(`layer-${layer.id}`).scrollIntoView(); });
+    nav.append(link);
+    const section = $("section", { class: "layer", id: `layer-${layer.id}` },
+      $("div", { class: "layer-head" }, layer.id === "none" ? null : $("span", { class: "layer-id", text: layer.id }), $("h2", { text: layer.title }), $("p", { class: "summary", text: layer.summary })));
+    if (items.length) section.append($("div", { class: "items" }, ...items.map(itemCard)));
+    const tests = (review.tests || []).filter((t) => t.layer === layer.id);
+    const untested = (review.untested || []).filter((t) => t.layer === layer.id);
+    if (tests.length || untested.length) {
+      const spec = $("div", { class: "spec" }, $("h3", { text: "The tests, read as a spec" }));
+      if (tests.length) spec.append($("ul", {}, ...tests.map((t) => $("li", {}, $("span", { class: "test-name", text: t.name }), document.createTextNode(` — ${t.asserts}`)))));
+      if (untested.length) spec.append($("h3", { text: "No test checks" }), $("ul", {}, ...untested.map((t) => $("li", { class: "untested" }, document.createTextNode(`${t.behaviour} `), $("span", { class: "muted", text: `(${t.matters})` })))));
+      section.append(spec);
+    }
+    if (layerHunks.length) {
+      const details = $("details", { class: "hunks" }, $("summary", { text: `The diff: ${layerHunks.length} hunk${layerHunks.length > 1 ? "s" : ""}` }), ...layerHunks.map(hunkView));
+      if (readCount) details.open = true;
+      section.append(details);
+    }
+    layersEl.append(section);
+  }
+
+  // The quiz.
+  const quiz = document.getElementById("quiz");
+  (review.quiz || []).forEach((q, index) => {
+    const textarea = $("textarea", { id: `note-quiz-${index}`, placeholder: "Your answer" });
+    noteInputs.set(`quiz-${index}`, { textarea });
+    quiz.append($("li", {}, $("p", { text: q.question, style: "margin:0 0 6px" }), textarea));
+  });
+  noteInputs.set("general", { textarea: document.getElementById("note-general") });
+
+  // Filters.
+  const filters = new Set();
+  function applyFilters() {
+    for (const card of document.querySelectorAll("article.item[data-tier]")) {
+      const id = card.id.replace("item-", "");
+      const reviewed = noteInputs.get(id)?.checkbox?.checked;
+      card.classList.toggle("is-reviewed", !!reviewed);
+      card.hidden = (filters.has("read") && card.dataset.tier !== "read") || (filters.has("one-side") && card.dataset.oneSide !== "1") || (filters.has("unreviewed") && reviewed);
+    }
+  }
+  for (const chip of document.querySelectorAll(".chip")) {
+    chip.addEventListener("click", () => {
+      const f = chip.dataset.filter;
+      filters.has(f) ? filters.delete(f) : filters.add(f);
+      chip.setAttribute("aria-pressed", String(filters.has(f)));
+      applyFilters();
+    });
+  }
+
+  // Notes, ticks and answers, saved in the artifact's database (collection "notes"), one
+  // document per item, quiz question, and "general", so the next session can read them back.
+  const status = document.getElementById("save-status");
+  (async () => {
+    const db = window.claude?.use ? await window.claude.use("db") : null;
+    if (!db) { status.textContent = "Notes can't be saved in this view"; return; }
+    const timer = setTimeout(() => { status.textContent = "Notes are taking long to load"; }, 10000);
+    try {
+      const snapshot = await db.collection("notes").get();
+      clearTimeout(timer);
+      for (const doc of snapshot.docs) {
+        const input = noteInputs.get(doc.id);
+        const data = doc.data() || {};
+        if (!input) continue;
+        if (input.checkbox) input.checkbox.checked = !!data.reviewed;
+        if (typeof data.note === "string") input.textarea.value = data.note;
+      }
+      applyFilters();
+      status.textContent = "Notes saved as you type";
+    } catch (error) {
+      clearTimeout(timer);
+      status.textContent = `Notes couldn't load: ${error?.message || error}`;
+      return;
+    }
+    const pending = new Map();
+    async function save(docId) {
+      const input = noteInputs.get(docId);
+      const body = { note: input.textarea.value, updatedAt: new Date().toISOString() };
+      if (input.checkbox) body.reviewed = input.checkbox.checked;
+      status.textContent = "Saving…";
+      try { await db.doc(`notes/${docId}`).set(body); status.textContent = "Saved"; }
+      catch (error) { status.textContent = `Not saved: ${error?.message || error}`; }
+    }
+    for (const [docId, input] of noteInputs) {
+      const later = () => { clearTimeout(pending.get(docId)); pending.set(docId, setTimeout(() => save(docId), 800)); };
+      input.textarea.addEventListener("input", later);
+      input.checkbox?.addEventListener("change", () => { applyFilters(); save(docId); });
+    }
+  })();
+</script>
