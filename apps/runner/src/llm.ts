@@ -1,7 +1,8 @@
 // One call to the model provider's chat completions API, through the openai package
 // (D13), not streamed (D31). Any OpenAI-compatible API works (S5.2).
 import OpenAI from "openai";
-import { log as defaultLog, describeError, type Logger } from "./log.ts";
+import { describeError, type Logger } from "@exhibition/shared";
+import { log as defaultLog } from "./log.ts";
 
 export type ChatMessage = OpenAI.Chat.ChatCompletionMessageParam;
 

@@ -16,7 +16,7 @@ import {
   watchingKey,
 } from "@exhibition/shared";
 import { startValkey, type TestValkey } from "@exhibition/shared/testing";
-import type { Logger } from "./log.ts";
+import type { Logger } from "@exhibition/shared";
 import { SlotLoops } from "./slots.ts";
 import { connectValkey, ValkeyStore } from "./store.ts";
 import { readStreamEvents } from "./valkey-test-helpers.ts";

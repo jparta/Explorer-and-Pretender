@@ -2,7 +2,7 @@
 // cut-off messages, OpenRouter's limit refusals, failures, timeouts and stopping.
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { callModel, createModelClient } from "./llm.ts";
-import type { Logger } from "./log.ts";
+import type { Logger } from "@exhibition/shared";
 
 // A fake for the provider: answers each request with the response a test sets.
 let requests: { headers: Headers; body: Record<string, unknown> }[] = [];

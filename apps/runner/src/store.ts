@@ -6,6 +6,7 @@ import {
   DAILY_KEY_EXPIRE_SECONDS,
   type Ending,
   fromStreamFields,
+  type Logger,
   PRESENCE_KEY,
   SESSION_EXPIRE_SECONDS,
   UNENDED_SESSION_EXPIRE_SECONDS,
@@ -21,7 +22,7 @@ import {
   toStreamFields,
   watchingKey,
 } from "@exhibition/shared";
-import { log as defaultLog, type Logger } from "./log.ts";
+import { log as defaultLog } from "./log.ts";
 
 export { connectValkey } from "@exhibition/shared";
 

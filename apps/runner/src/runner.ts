@@ -3,11 +3,11 @@
 // each Session. Tested end to end in runner.test.ts.
 import { setTimeout as sleepUnlessAborted } from "node:timers/promises";
 import type OpenAI from "openai";
-import { utcDate } from "@exhibition/shared";
+import { type Logger, utcDate } from "@exhibition/shared";
 import { makeCodeword, type WordLists } from "./codeword.ts";
 import type { RunnerConfig } from "./config.ts";
 import { callModel } from "./llm.ts";
-import { log as defaultLog, type Logger } from "./log.ts";
+import { log as defaultLog } from "./log.ts";
 import { fillPrompt, runSession } from "./session.ts";
 import type { RunSession } from "./slots.ts";
 import type { ValkeyStore } from "./store.ts";

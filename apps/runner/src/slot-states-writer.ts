@@ -5,7 +5,7 @@
 // the latest state in memory once the writer is done. It never gives up: while Valkey
 // refuses, it keeps trying, and whoever waits for a change waits too.
 import type { SlotStateWithSession } from "@exhibition/shared";
-import { errorFields, type Logger } from "./log.ts";
+import { errorFields, type Logger } from "@exhibition/shared";
 
 type Waiter = { changeNumber: number; resolve: () => void };
 

@@ -2,7 +2,7 @@
 // through the slot loops, against Valkey.
 import { expect, test } from "bun:test";
 import type { SlotStateWithSession } from "@exhibition/shared";
-import type { Logger } from "./log.ts";
+import type { Logger } from "@exhibition/shared";
 import { SlotStatesWriter } from "./slot-states-writer.ts";
 
 const log: Logger = { info: () => {}, warn: () => {}, error: () => {} };

@@ -1,6 +1,6 @@
 // Start-up's wait for Valkey, with a fake ping.
 import { expect, test } from "bun:test";
-import type { Logger } from "./log.ts";
+import type { Logger } from "@exhibition/shared";
 import { waitUntilValkeyAnswers } from "./startup.ts";
 
 const warnings: string[] = [];

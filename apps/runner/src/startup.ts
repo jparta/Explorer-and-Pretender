@@ -1,6 +1,6 @@
+import { describeError, type Logger } from "@exhibition/shared";
 // Start-up's wait for Valkey (runner component doc, section 2.1), apart from main.ts so
 // it can be tested.
-import { describeError, type Logger } from "./log.ts";
 
 // Resolves once ping answers. While Valkey doesn't answer, commands wait in the client's
 // offline queue, so each ping gets answerTimeoutMs before the next; a ping that's refused,

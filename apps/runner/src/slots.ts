@@ -4,8 +4,8 @@
 // Every change writes every slot's state to Valkey as one event (D65), for the web server
 // and for the next runner after a restart. Doesn't touch the network itself: Valkey, the
 // Sessions and the clock are passed in.
-import { type Ending, type SlotStateWithSession, utcDate } from "@exhibition/shared";
-import { errorFields, log as defaultLog, type Logger } from "./log.ts";
+import { type Ending, errorFields, type Logger, type SlotStateWithSession, utcDate } from "@exhibition/shared";
+import { log as defaultLog } from "./log.ts";
 import { SlotStatesWriter } from "./slot-states-writer.ts";
 import type { ValkeyStore } from "./store.ts";
 
