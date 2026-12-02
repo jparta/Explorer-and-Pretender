@@ -30,9 +30,6 @@ aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid
 .req .text{grid-column:2;font-size:14px}
 .req .count{grid-column:2;font:12px var(--mono);color:var(--muted)}
 .hunks{display:grid;gap:12px;min-width:0}
-.hunk{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--tag);border-radius:6px;min-width:0}
-.hunk header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:6px 12px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--muted)}
-.hunk header b{color:var(--tag);font-weight:500}
 .rows{overflow-x:auto}
 .row{font:13px/1.6 var(--mono);padding:2px 12px 2px 28px;white-space:pre-wrap;word-break:break-word;position:relative}
 .row::before{position:absolute;left:10px;color:var(--muted)}
@@ -62,7 +59,9 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
 .toolbox{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 16px);right:calc(env(safe-area-inset-right,0px) + 20px);display:flex;flex-direction:row-reverse;gap:8px}
 .tools{display:none;gap:8px}
 /* Focus counts only from the keyboard: a clicked button keeps focus, which would hold the tools open. */
-.toolbox:hover .tools,.toolbox:has(:focus-visible) .tools,.toolbox.open .tools{display:flex}
+.toolbox:has(:focus-visible) .tools,.toolbox.open .tools{display:flex}
+/* Only with a real pointer: a touch screen keeps :hover on what was tapped last. */
+@media (hover:hover){.toolbox:hover .tools{display:flex}}
 .round{position:relative;display:grid;place-items:center;padding:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--muted);background:var(--panel);color:var(--fg);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
 .round svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .round svg .dot{fill:currentColor;stroke:none}
@@ -73,7 +72,7 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
 </style>
 <div class="wrap">
   <aside>
-    <div><h1>__TITLE__</h1><p class="lede">__INTRO__</p></div>
+    <div><h1>__TITLE__</h1><p class="lede">__INTRO__</p><p class="lede">The tags are matched by text, so one can be wrong or missing.</p></div>
     <p class="progress" id="progress" aria-live="polite"></p>
     <div id="requests"></div>
   </aside>
@@ -135,7 +134,8 @@ let lastJumped;
 function jumpToNextUnreviewed() {
   const targets = unreviewedShown();
   const sectionOf = (h) => buttons.get(h.key).closest(".range");
-  const at = lastJumped && sectionOf(lastJumped).getBoundingClientRect();
+  // It has no button any more if a filter has taken it off the page.
+  const at = lastJumped && buttons.has(lastJumped.key) && sectionOf(lastJumped).getBoundingClientRect();
   const isLastJumpedOnScreen = at && at.top >= -8 && at.top < innerHeight;
   const next = targets.find(h => isLastJumpedOnScreen
     ? HUNKS.indexOf(h) > HUNKS.indexOf(lastJumped)
@@ -159,7 +159,7 @@ async function toggleReviewed(h) {
     const doc = db.collection("reviewed").doc(h.key);
     await (isNowReviewed ? doc.set({ file: h.file, line: h.new, tags: h.tags }) : doc.delete());
     saveNote = "";
-  } catch (error) { saveNote = `Last mark was not saved: ${error.message ?? error.code}`; }
+  } catch (error) { console.error(error); saveNote = `Last mark was not saved: ${error.message ?? error.code}`; }
   showReviewed();
 }
 async function loadReviewed() {
@@ -170,7 +170,7 @@ async function loadReviewed() {
     for (const d of snap.docs) reviewed.add(d.id);
     saveNote = "";
     showReviewed();
-  }, (error) => { saveNote = `Saved marks can't be read: ${error.message}`; showReviewed(); });
+  }, (error) => { console.error(error); saveNote = `Saved marks can't be read: ${error.message}`; showReviewed(); });
 }
 // Within one changed block, all removed lines come first and then all added ones, so the
 // old and the new text each read continuously. Done at display time: keys stay the same.
@@ -246,7 +246,7 @@ function render() {
     fileBox.insertAdjacentHTML("beforeend", rowsHtml(h.before));
     const el = document.createElement("section");
     el.className = isShown(h) ? "range" : "range filtered-out"; el.style.setProperty("--tag", colorOf(h.tags[0]));
-    el.innerHTML = `<div class="bar"><span><span class="tags"></span> · <span class="file-name"></span> · ${h.old === h.new ? `line ${h.new}` : `line ${h.new} (was ${h.old})`}</span></div>${rowsHtml(removedThenAdded(h.changed))}`;
+    el.innerHTML = `<div class="bar"><span><span class="tags"></span> · <span class="file-name"></span> · ${!h.old && !h.new ? "whole file" : h.old === h.new ? `line ${h.new}` : `line ${h.new} (was ${h.old})`}</span></div>${rowsHtml(removedThenAdded(h.changed))}`;
     el.querySelector(".file-name").textContent = h.file.split("/").pop();
     el.querySelector(".tags").append(...h.tags.flatMap((id, i) => i ? [" · ", tagButton(id)] : [tagButton(id)]));
     const button = document.createElement("button");
@@ -260,5 +260,5 @@ function render() {
   showReviewed();
 }
 render();
-loadReviewed();
+loadReviewed().catch((error) => { console.error(error); saveNote = `Saved marks can't be read: ${error.message}`; showReviewed(); });
 </script>

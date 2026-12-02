@@ -12,7 +12,15 @@ description: Publish a diff of changes for the author as a review page, with a "
    python .claude/skills/diff-page/diff-page.py .review/<round>/<name>.json .review/<round>/<name>.html
    ```
 
-3. Publish it as an Artifact with the `db` capability. The author's marks are in the collection `reviewed`: one document per reviewed change, keyed by its file and content, so an edited change shows as unreviewed again.
+3. Publish it as an Artifact with the `db` capability. The author's marks are in the collection `reviewed`: one document per reviewed change, keyed by its file and its lines with the unchanged ones around them, so a change shows as unreviewed again when any of those are edited.
+
+After changing the tool, run its tests (`bun run check:all` doesn't cover them):
+
+```sh
+python -m unittest discover -s .claude/skills/diff-page
+```
+
+The page's own script has no tests; try it in a browser.
 
 The author's requirements for the page:
 

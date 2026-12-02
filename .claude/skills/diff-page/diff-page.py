@@ -1,11 +1,13 @@
 """Makes a review page from a git diff: coloured, with changed words highlighted, and the
 author's requests in a side panel. Each hunk is tagged with every request it answers (by
 the regexes in the spec, matched against its added and removed lines); ticking requests
-in the panel filters the hunks.
+in the panel filters them: a change no ticked request matches is dimmed if it shares a git
+hunk with one that does, and left out otherwise.
 
 Usage: python .claude/skills/diff-page/diff-page.py <spec.json> <out.html>
 spec.json: {
   "title": "...", "intro": "...", "range": "A..B", "files": ["path", ...] (optional),
+  "context": unchanged lines shown around a change (optional, 3 if left out),
   "requests": [{"id": "R1", "text": "the author's words", "match": ["regex", ...],
                 "summary": "1-2 sentences, shown on hovering the tag",
                 "details": ["a paragraph", ...] (shown under the summary)}, ...],
@@ -16,21 +18,39 @@ Hunks no request matches are tagged "Other".
 import difflib, html, json, re, subprocess, sys
 
 spec = json.load(open(sys.argv[1], encoding="utf-8"))
+CONTEXT_LINES = spec.get("context", 3)
+# The options make the output independent of the user's git settings.
 diff = subprocess.run(
-    ["git", "diff", f"-U{spec.get('context', 0)}", spec["range"], "--", *spec.get("files", [])],
+    ["git", "-c", "core.quotepath=false", "diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/",
+     f"-U{CONTEXT_LINES}", spec["range"], "--", *spec.get("files", [])],
     capture_output=True, text=True, encoding="utf-8", check=True,
 ).stdout
 
-hunks, file, cur = [], None, None
-for line in diff.split("\n"):
-    if line.startswith("+++ "):
-        file = line[6:] if line.startswith("+++ b/") else line[4:]
-    elif line.startswith("@@"):
-        m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
-        cur = {"file": file, "old": int(m.group(1)), "new": int(m.group(2)), "lines": []}
-        hunks.append(cur)
-    elif cur is not None and line and line[0] in " +-" and not line.startswith(("+++", "---")):
-        cur["lines"].append(line)
+
+def parse_diff(diff):
+    """The diff's files, each with its name, git's hunks and what its header says. A line is
+    read as a header only before the file's first hunk: after it, a line starting with
+    "---" or "+++" is a removed or added line."""
+    files, hunk = [], None
+    for line in diff.split("\n"):
+        if line.startswith("diff --git "):
+            same = re.match(r"diff --git a/(.*) b/\1$", line)
+            files.append({"name": same.group(1) if same else line[11:], "hunks": [], "notes": []})
+            hunk = None
+        elif line.startswith("@@"):
+            m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+            hunk = {"file": files[-1]["name"], "old": int(m.group(1)), "new": int(m.group(2)), "lines": []}
+            files[-1]["hunks"].append(hunk)
+        elif hunk is not None:
+            if line and line[0] in " +-":
+                hunk["lines"].append(line)
+        elif line.startswith("+++ b/"):
+            files[-1]["name"] = line[6:].rstrip("\t")
+        elif line.startswith("rename to "):
+            files[-1]["name"] = line[10:]
+        elif line.startswith(("rename from ", "new file", "deleted file", "old mode", "new mode", "Binary files")):
+            files[-1]["notes"].append("binary content" if line.startswith("Binary") else line)
+    return files
 
 
 def ranges_of(hunk, block, context):
@@ -67,7 +87,17 @@ def ranges_of(hunk, block, context):
     return ranges
 
 
-hunks = [r for block, h in enumerate(hunks) for r in ranges_of(h, block, spec.get("context", 0))]
+def ranges_of_file(file, block):
+    """The file's ranges. A file with no changed lines (renamed only, binary, empty, mode
+    changed) still gets one, which says so, so nothing is left off the page."""
+    if file["hunks"]:
+        return [r for i, h in enumerate(file["hunks"]) for r in ranges_of(h, f"{block}.{i}", CONTEXT_LINES)]
+    lines = [f" (no changed lines: {', '.join(file['notes'])})"]
+    return [{"file": file["name"], "block": f"{block}.0", "old": 0, "new": 0,
+             "keyed": lines, "before": [], "changed": lines, "after": []}]
+
+
+hunks = [r for block, file in enumerate(parse_diff(diff)) for r in ranges_of_file(file, block)]
 
 
 def words_diff(a, b):
@@ -123,8 +153,11 @@ for h in hunks:
 
 requests = spec["requests"] + ([{"id": "Other", "text": "Changes no request asked for", **spec.get("other", {})}] if any("Other" in h["tags"] for h in out) else [])
 page = open(__file__.replace("diff-page.py", "diff-page.template.html"), encoding="utf-8").read()
-page = (page.replace("__TITLE__", html.escape(spec["title"])).replace("__INTRO__", spec["intro"])
-        .replace("__HUNKS__", json.dumps(out, ensure_ascii=False))
-        .replace("__REQUESTS__", json.dumps(requests, ensure_ascii=False)))
+# "<" is written as an escape, so no text in the data can end the page's script.
+as_script_json = lambda value: json.dumps(value, ensure_ascii=False).replace("<", "\\u003c")
+filled = {"TITLE": html.escape(spec["title"]), "INTRO": html.escape(spec["intro"]),
+          "HUNKS": as_script_json(out), "REQUESTS": as_script_json(requests)}
+# One pass, so a placeholder's name inside the diff or the spec stays as it is.
+page = re.sub("__(TITLE|INTRO|HUNKS|REQUESTS)__", lambda m: filled[m.group(1)], page)
 open(sys.argv[2], "w", encoding="utf-8").write(page)
 print(f"{len(out)} hunks, tags: " + ", ".join(f"{r['id']}={sum(r['id'] in h['tags'] for h in out)}" for r in requests))
