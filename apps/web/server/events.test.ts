@@ -44,3 +44,32 @@ test("an entry that arrives while the held entries are being sent is sent after 
   await Bun.sleep(50);
   expect(sent).toEqual(["slots", "m1", "m2", "m3"]);
 });
+
+test("a reconnect that finds nothing new keeps the browser's cursor, so another reconnect resumes from the same place", async () => {
+  const slots: SlotStatesEvent = { type: "slots", slots: [{ state: "running", sessionId: "s1" }] };
+  const reads: string[] = [];
+  const commandsClient = {
+    xrevrange: async () => [["9-0", toStreamFields(slots)]],
+    xrange: async (key: string, start: string) => {
+      reads.push(`${key} ${start}`);
+      return [];
+    },
+  } as unknown as RedisClient;
+  const reader = { subscribe: () => () => {} } as unknown as ReaderLoop;
+
+  // Connects as a browser that sends lastEventId, and returns the ids of the messages sent to it.
+  async function reconnect(lastEventId: string) {
+    const ids: string[] = [];
+    const handler = new ConnectionHandler({ commandsClient, reader, log: quietLog, send: async ({ id }) => void ids.push(id) });
+    await handler.start(lastEventId);
+    return ids;
+  }
+
+  // The browser has seen s1 up to entry 2-0; nothing newer exists.
+  const ids = await reconnect("0:s1@2-0");
+  expect(ids).toEqual(["0:s1@2-0"]);
+  // The connection drops again at once: the browser sends the last id it got.
+  reads.length = 0;
+  await reconnect(ids.at(-1)!);
+  expect(reads).toEqual([`${sessionKey("s1")} (2-0`]);
+});
