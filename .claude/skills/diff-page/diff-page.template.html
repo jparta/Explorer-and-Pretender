@@ -1,0 +1,217 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: the author's requests in a side panel (on top on phones), the diff's hunks beside them, each tagged with the request it answers. */
+:root {
+  --bg:#f4f5f3; --panel:#ffffff; --fg:#1d2320; --muted:#5f6a64; --line:#d9ded9;
+  --add-bg:#e3f3e6; --add-mark:#b6e2bf; --add-fg:#1c4a26; --rem-bg:#f8e6e6; --rem-mark:#efc0c0; --rem-fg:#6b2121;
+  --t0:#7a4fb0; --t1:#b2541a; --t2:#2f6f9a; --t3:#3d7a46; --t4:#8a7a1a; --t5:#a03a6a; --tother:#7d8782;
+  --sans:"IBM Plex Sans",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131716; --panel:#1b211f; --fg:#e2e8e4; --muted:#9aa59f; --line:#2c3532;
+  --add-bg:#1b3021; --add-mark:#2c5b37; --add-fg:#bfe8c8; --rem-bg:#371d1d; --rem-mark:#6b2f2f; --rem-fg:#f0c4c4;
+  --t0:#b996e8; --t1:#f0a06a; --t2:#7fb8e0; --t3:#8fd09a; --t4:#d8c76a; --t5:#e48ab4; --tother:#9aa59f; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#131716; --panel:#1b211f; --fg:#e2e8e4; --muted:#9aa59f; --line:#2c3532;
+  --add-bg:#1b3021; --add-mark:#2c5b37; --add-fg:#bfe8c8; --rem-bg:#371d1d; --rem-mark:#6b2f2f; --rem-fg:#f0c4c4;
+  --t0:#b996e8; --t1:#f0a06a; --t2:#7fb8e0; --t3:#8fd09a; --t4:#d8c76a; --t5:#e48ab4; --tother:#9aa59f; color-scheme:dark }
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+.wrap{max-width:1280px;margin:0 auto;display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:820px){.wrap{grid-template-columns:minmax(0,1fr)}}
+h1{margin:0;font-size:1.45rem;text-wrap:balance}
+.lede{margin:6px 0 0;color:var(--muted)}
+aside{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:820px){aside{position:static;max-height:none}}
+.req{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--tag);border-radius:6px;padding:10px 12px;cursor:pointer}
+.req input{margin-top:4px;accent-color:var(--fg)}
+.req .id{font:500 12px var(--mono);color:var(--tag)}
+.req .text{grid-column:2;font-size:14px}
+.req .count{grid-column:2;font:12px var(--mono);color:var(--muted)}
+.hunks{display:grid;gap:12px;min-width:0}
+.hunk{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--tag);border-radius:6px;min-width:0}
+.hunk header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px;padding:6px 12px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--muted)}
+.hunk header b{color:var(--tag);font-weight:500}
+.rows{overflow-x:auto}
+.row{font:13px/1.6 var(--mono);padding:2px 12px 2px 28px;white-space:pre-wrap;word-break:break-word;position:relative}
+.row::before{position:absolute;left:10px;color:var(--muted)}
+.ctx{color:var(--muted)}
+.rem{background:var(--rem-bg);color:var(--rem-fg)} .rem::before{content:"−"}
+.add{background:var(--add-bg);color:var(--add-fg)} .add::before{content:"+"}
+del{background:var(--rem-mark);text-decoration:line-through;text-decoration-thickness:1px;border-radius:2px}
+ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
+.file{background:var(--panel);border:1px solid var(--line);border-radius:6px;min-width:0}
+.file h2{margin:0;padding:8px 12px;font:500 13px var(--mono);overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+.gap{padding:2px 12px;font:12px var(--mono);color:var(--muted);background:var(--bg);text-align:center}
+.range{border-left:4px solid var(--tag)}
+.range.filtered-out{opacity:.45}
+.bar{position:sticky;z-index:1;top:env(safe-area-inset-top,0px);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;padding:3px 12px;background:var(--panel);border-block:1px solid var(--line);font:12px var(--mono);color:var(--muted)}
+.bar b{color:var(--tag);font-weight:500}
+.bar button{font:500 12px var(--sans);color:var(--fg);background:transparent;border:1px solid var(--muted);border-radius:6px;padding:3px 10px;cursor:pointer}
+.bar button[aria-pressed="true"]{background:var(--add-mark);border-color:var(--add-mark);color:var(--add-fg)}
+.bar .tag{border-radius:0;font:500 12px var(--mono);color:var(--tag);background:transparent;border:0;border-bottom:1px dotted currentColor;padding:0;cursor:help}
+.tip{position:fixed;z-index:3;box-sizing:border-box;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 16px);overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--muted);border-radius:8px;padding:10px 14px;font:14px/1.5 var(--sans);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.tip[hidden]{display:none}
+.tip h3{margin:0 0 4px;font-size:14px}
+.tip p{margin:6px 0}
+.tip .more{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}
+.tip h4{margin:6px 0 0;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.progress{font:13px var(--mono);color:var(--muted);margin:0}
+</style>
+<div class="wrap">
+  <aside>
+    <div><h1>__TITLE__</h1><p class="lede">__INTRO__</p></div>
+    <p class="progress" id="progress" aria-live="polite"></p>
+    <div id="requests"></div>
+  </aside>
+  <main class="hunks" id="hunks"></main>
+</div>
+<script>
+const HUNKS = __HUNKS__;
+const REQUESTS = __REQUESTS__;
+const colorOf = (id) => id === "Other" ? "var(--tother)" : `var(--t${REQUESTS.findIndex(r => r.id === id) % 6})`;
+const shown = new Set(REQUESTS.map(r => r.id));
+const list = document.getElementById("requests");
+list.style.display = "grid"; list.style.gap = "10px";
+for (const r of REQUESTS) {
+  const label = document.createElement("label");
+  label.className = "req"; label.style.setProperty("--tag", colorOf(r.id));
+  const n = HUNKS.filter(h => h.tags.includes(r.id)).length;
+  label.innerHTML = `<input type="checkbox" id="r-${r.id}" checked><span class="id">${r.id}</span><span class="text"></span><span class="count">${n} change${n === 1 ? "" : "s"}</span>`;
+  label.querySelector(".text").textContent = r.text;
+  label.querySelector("input").addEventListener("change", e => { e.target.checked ? shown.add(r.id) : shown.delete(r.id); render(); });
+  list.append(label);
+}
+// A hunk's key comes from its file and content, not its line numbers, so a hunk stays
+// reviewed when lines above it move, and counts as unreviewed when its content changes.
+const seenKeys = new Map();
+for (const h of HUNKS) {
+  let hash = 2166136261;
+  for (const c of h.file + JSON.stringify(h.rows)) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619) >>> 0;
+  const n = seenKeys.get(hash) ?? 0; seenKeys.set(hash, n + 1);
+  h.key = `h${hash.toString(16)}-${n}`;
+}
+const reviewed = new Set();
+const buttons = new Map();
+let db = null, saveNote = "Marks are not saved in this view.";
+function showReviewed() {
+  for (const [key, button] of buttons) {
+    button.setAttribute("aria-pressed", reviewed.has(key));
+    button.textContent = reviewed.has(key) ? "✓ Reviewed (undo)" : "Mark reviewed";
+  }
+  const n = HUNKS.filter(h => reviewed.has(h.key)).length;
+  document.getElementById("progress").textContent = `${n} of ${HUNKS.length} changes reviewed. ${saveNote}`;
+}
+async function toggleReviewed(h) {
+  const isNowReviewed = !reviewed.has(h.key);
+  isNowReviewed ? reviewed.add(h.key) : reviewed.delete(h.key);
+  showReviewed();
+  if (!db) return;
+  try {
+    const doc = db.collection("reviewed").doc(h.key);
+    await (isNowReviewed ? doc.set({ file: h.file, line: h.new, tags: h.tags }) : doc.delete());
+    saveNote = "";
+  } catch (error) { saveNote = `Last mark was not saved: ${error.message ?? error.code}`; }
+  showReviewed();
+}
+async function loadReviewed() {
+  db = (await window.claude?.use("db")) ?? null;
+  if (!db) return;
+  db.collection("reviewed").onSnapshot((snap) => {
+    reviewed.clear();
+    for (const d of snap.docs) reviewed.add(d.id);
+    saveNote = "";
+    showReviewed();
+  }, (error) => { saveNote = `Saved marks can't be read: ${error.message}`; showReviewed(); });
+}
+// Within one changed block, all removed lines come first and then all added ones, so the
+// old and the new text each read continuously. Done at display time: keys stay the same.
+function removedThenAdded(rows) {
+  const out = [];
+  let block = [];
+  const flush = () => { out.push(...block.filter(r => r[0] === "rem"), ...block.filter(r => r[0] === "add")); block = []; };
+  for (const row of rows) {
+    if (row[0] === "ctx") { flush(); out.push(row); }
+    else block.push(row);
+  }
+  flush();
+  return out;
+}
+// One shared box explaining an item: its short summary, and under a line the longer version.
+// It opens on hover, focus or tap, and stays while the pointer is on it, so it can be used.
+const tip = document.createElement("div");
+tip.className = "tip"; tip.hidden = true; tip.setAttribute("role", "dialog");
+document.body.append(tip);
+let hideTimer;
+const hideTip = () => { tip.hidden = true; };
+const keepTip = () => clearTimeout(hideTimer);
+const hideTipSoon = () => { keepTip(); hideTimer = setTimeout(hideTip, 300); };
+tip.addEventListener("mouseenter", keepTip);
+tip.addEventListener("mouseleave", hideTipSoon);
+document.addEventListener("keydown", e => { if (e.key === "Escape") hideTip(); });
+document.addEventListener("click", e => { if (!tip.contains(e.target) && !e.target.classList.contains("tag")) hideTip(); });
+addEventListener("scroll", () => { if (!tip.matches(":hover")) hideTip(); }, { passive: true });
+function showTip(anchor, request) {
+  keepTip();
+  tip.setAttribute("aria-label", request.id);
+  const add = (tag, text, parent = tip) => { const el = document.createElement(tag); el.textContent = text; parent.append(el); return el; };
+  tip.replaceChildren();
+  add("h3", `${request.id}: ${request.text}`);
+  if (request.summary) add("p", request.summary);
+  if (request.details) {
+    const more = add("div", ""); more.className = "more"; add("h4", "More detail", more);
+    for (const paragraph of request.details) add("p", paragraph, more);
+  }
+  tip.hidden = false;
+  // Below the tag, moved up as far as needed to stay on screen.
+  const at = anchor.getBoundingClientRect();
+  const place = () => { tip.style.top = `${Math.max(8, Math.min(at.bottom + 4, innerHeight - tip.offsetHeight - 8))}px`; };
+  tip.style.left = `${Math.max(16, Math.min(at.left, innerWidth - tip.offsetWidth - 16))}px`;
+  place();
+}
+function tagButton(id) {
+  const request = REQUESTS.find(r => r.id === id);
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "tag"; button.textContent = id;
+  button.style.setProperty("--tag", colorOf(id));
+  for (const type of ["mouseenter", "focus", "click"]) button.addEventListener(type, () => showTip(button, request));
+  button.addEventListener("mouseleave", hideTipSoon);
+  return button;
+}
+const rowsHtml = (rows) => rows.length ? `<div class="rows">${rows.map(([k, t]) => `<div class="row ${k}">${t || " "}</div>`).join("")}</div>` : "";
+// One box per file; in it, each git block in file order, and in each block one bar with
+// its own button above every continuous range of changes.
+function render() {
+  buttons.clear();
+  const main = document.getElementById("hunks"); main.replaceChildren();
+  const isShown = (h) => h.tags.some(t => shown.has(t));
+  const shownBlocks = new Set(HUNKS.filter(isShown).map(h => h.block));
+  let fileBox, file, block;
+  for (const h of HUNKS.filter(h => shownBlocks.has(h.block))) {
+    if (h.file !== file) {
+      file = h.file; block = undefined;
+      fileBox = document.createElement("article"); fileBox.className = "file";
+      const title = document.createElement("h2"); title.textContent = file;
+      fileBox.append(title); main.append(fileBox);
+    }
+    if (block !== undefined && h.block !== block) fileBox.insertAdjacentHTML("beforeend", '<div class="gap">⋯</div>');
+    block = h.block;
+    fileBox.insertAdjacentHTML("beforeend", rowsHtml(h.before));
+    const el = document.createElement("section");
+    el.className = isShown(h) ? "range" : "range filtered-out"; el.style.setProperty("--tag", colorOf(h.tags[0]));
+    el.innerHTML = `<div class="bar"><span><span class="tags"></span> · ${h.old === h.new ? `line ${h.new}` : `line ${h.new} (was ${h.old})`}</span></div>${rowsHtml(removedThenAdded(h.changed))}`;
+    el.querySelector(".tags").append(...h.tags.flatMap((id, i) => i ? [" · ", tagButton(id)] : [tagButton(id)]));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.addEventListener("click", () => toggleReviewed(h));
+    buttons.set(h.key, button);
+    el.querySelector(".bar").append(button);
+    fileBox.append(el);
+    fileBox.insertAdjacentHTML("beforeend", rowsHtml(h.after));
+  }
+  showReviewed();
+}
+render();
+loadReviewed();
+</script>

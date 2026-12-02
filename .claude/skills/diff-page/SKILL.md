@@ -1,0 +1,24 @@
+---
+name: diff-page
+description: Publish a diff of changes for the author as a review page, with a "Mark reviewed" button per continuous change and each change tagged with the request it answers. Use when handing over changes to review.
+---
+
+# Diff page
+
+1. Write a spec file, `.review/<round>/<name>.json`. Its fields are described at the top of [diff-page.py](diff-page.py). Give every request a `summary` (1–2 sentences) and `details` (paragraphs), both written for someone who has forgotten what the item was about.
+2. Build the page:
+
+   ```sh
+   python .claude/skills/diff-page/diff-page.py .review/<round>/<name>.json .review/<round>/<name>.html
+   ```
+
+3. Publish it as an Artifact with the `db` capability. The author's marks are in the collection `reviewed`: one document per reviewed change, keyed by its file and content, so an edited change shows as unreviewed again.
+
+The author's requirements for the page:
+
+- One box per file, its changes in order with a few unchanged lines around them.
+- A "hunk" is one continuous run of removed and added lines, and each has its own mark, on a bar at its top that stays on screen while scrolling through it.
+- In a run, all removed lines come first, then all added ones.
+- Hovering (or tapping) a request's tag shows its summary and, under it, the longer version labelled "More detail", with no extra click.
+
+The tags are matched by the spec's regexes, so they can be wrong or missing ("Other"); say so on the page.
