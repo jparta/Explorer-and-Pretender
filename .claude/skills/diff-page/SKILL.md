@@ -6,7 +6,7 @@ description: Publish a diff of changes for the author as a review page, with a "
 # Diff page
 
 1. Write a spec file, `.review/<round>/<name>.json`. Its fields are described at the top of [diff-page.py](diff-page.py). Give every request a `summary` (1–2 sentences) and `details` (paragraphs), both written for someone who has forgotten what the item was about.
-2. Build the page:
+2. Build the page. The tool is written in Python, unlike the rest of the project, so run it with `python`, which must be installed:
 
    ```sh
    python .claude/skills/diff-page/diff-page.py .review/<round>/<name>.json .review/<round>/<name>.html
@@ -14,7 +14,7 @@ description: Publish a diff of changes for the author as a review page, with a "
 
 3. Publish it as an Artifact with the `db` capability. The author's marks are in the collection `reviewed`: one document per reviewed change, keyed by its file and its lines with the unchanged ones around them, so a change shows as unreviewed again when any of those are edited.
 
-After changing the tool, run its tests (`bun run check:all` doesn't cover them):
+After changing the tool, run its tests with Python yourself (`bun run check:all` doesn't cover them):
 
 ```sh
 python -m unittest discover -s .claude/skills/diff-page
