@@ -69,7 +69,7 @@ Each pod runs one loop that follows Valkey and passes every new entry to the pod
 XREAD BLOCK 5000 STREAMS slots session:9f2c session:a71b <last id> <last id> <last id>
 ```
 
-The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream, remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; the timeout also means that a shutdown never waits long for the loop.
+The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream (an ID is `<milliseconds>-<sequence>`, and Valkey makes it grow within one stream), and orders entries of different streams by milliseconds only, since each stream counts its own sequence: within one millisecond their order is unknown, and they keep the order the read returned them in, the slots stream first. The loop remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; the timeout also means that a shutdown never waits long for the loop.
 
 At start-up, the loop begins each stream at its current last entry, so it passes on only what's new; anything older reaches a browser through its connection handler's catch-up read ([§2.3 A browser's connection](#23-a-browsers-connection-get-events)). The server listens before this start is done, because the start waits for Valkey if it's away ([§4 Health checks](#4-health-checks-d29-d76-d78)).
 

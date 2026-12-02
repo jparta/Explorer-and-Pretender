@@ -8,3 +8,11 @@ export function compareStreamIds(a: string, b: string): number {
   if (aSequence !== bSequence) return aSequence < bSequence ? -1 : 1;
   return 0;
 }
+
+// Like compareStreamIds, for IDs of different streams. Each stream counts its own
+// sequence, so within one millisecond the order is unknown: that's a tie (0).
+export function compareIdsAcrossStreams(a: string, b: string): number {
+  const aMs = BigInt(a.split("-")[0] ?? 0);
+  const bMs = BigInt(b.split("-")[0] ?? 0);
+  return aMs < bMs ? -1 : aMs > bMs ? 1 : 0;
+}

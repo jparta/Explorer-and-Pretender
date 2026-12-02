@@ -14,7 +14,7 @@ import {
   sessionKey,
 } from "@exhibition/shared";
 import { z } from "zod";
-import { compareStreamIds } from "./stream-ids.ts";
+import { compareIdsAcrossStreams } from "./stream-ids.ts";
 
 export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
@@ -111,14 +111,16 @@ export class ReaderLoop {
     }
   }
 
-  // Passes on a read's entries in the order they were written, across streams.
+  // Passes on a read's entries in the order they were written, across streams, as far as
+  // the IDs tell: entries of the same millisecond keep the order the read returned them in
+  // (the slots stream first), which is the order the connection handlers need.
   private decodeAndPublishEntries(reply: unknown): void {
     const entries: { streamKey: string; id: string; fields: string[] }[] = [];
     const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
     for (const [streamKey, streamEntries] of streams) {
       for (const [id, fields] of streamEntries as [string, string[]][]) entries.push({ streamKey, id, fields });
     }
-    entries.sort((a, b) => compareStreamIds(a.id, b.id));
+    entries.sort((a, b) => compareIdsAcrossStreams(a.id, b.id));
 
     for (const { streamKey, id, fields } of entries) {
       this.lastIdByStream.set(streamKey, id);
