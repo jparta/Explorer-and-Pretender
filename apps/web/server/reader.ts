@@ -14,7 +14,7 @@ import {
   sessionKey,
 } from "@exhibition/shared";
 import { z } from "zod";
-import { compareIdsAcrossStreams } from "./stream-ids.ts";
+import { compareIdsByMilliseconds } from "./stream-ids.ts";
 
 export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
@@ -120,7 +120,7 @@ export class ReaderLoop {
     for (const [streamKey, streamEntries] of streams) {
       for (const [id, fields] of streamEntries as [string, string[]][]) entries.push({ streamKey, id, fields });
     }
-    entries.sort((a, b) => compareIdsAcrossStreams(a.id, b.id));
+    entries.sort((a, b) => compareIdsByMilliseconds(a.id, b.id));
 
     for (const { streamKey, id, fields } of entries) {
       this.lastIdByStream.set(streamKey, id);

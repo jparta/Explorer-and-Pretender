@@ -11,7 +11,7 @@ export function compareIdsWithinStream(a: string, b: string): number {
 
 // Like compareIdsWithinStream, for IDs of different streams. Each stream counts its own
 // sequence, so within one millisecond the order is unknown: that's a tie (0).
-export function compareIdsAcrossStreams(a: string, b: string): number {
+export function compareIdsByMilliseconds(a: string, b: string): number {
   const aMs = BigInt(a.split("-")[0] ?? 0);
   const bMs = BigInt(b.split("-")[0] ?? 0);
   return aMs < bMs ? -1 : aMs > bMs ? 1 : 0;
