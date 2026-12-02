@@ -296,7 +296,7 @@ React, built and served by Bun (D16). Its main parts:
 
 The manifests are a Kustomize base, with one folder per component under `deploy/base/`, and an overlay for the local cluster in `deploy/overlays/local/` (D10). Tilt builds the images, applies the overlay and forwards the web port to `localhost` (D2, D5).
 
-- **web:** a Deployment with two replicas (D25), reached through a ClusterIP Service and Tilt's port forward.
+- **web:** a Deployment with two replicas (D25), reached through a ClusterIP Service inside the cluster, and from this machine through Tilt's port forward, which goes to one pod.
 - **runner:** a Deployment with one replica and the Recreate strategy (D24). It needs no Service, because nothing connects to it. Its NetworkPolicy lets no other pod connect in, and lets it connect out only to DNS, to Valkey, and to port 443 on any public address (D57). The node's liveness probes still get in. Details are in its [component doc](components/runner.md).
 - **valkey:** a StatefulSet with one replica (D28), keeping an append-only file on its volume (D23), reached through a headless Service named `valkey`. k3s provides volumes out of the box through its built-in `local-path` storage class, locally and in Phase 3. A NetworkPolicy lets only web and runner pods connect to it (D42). Details are in its [component doc](components/valkey.md).
 - **Health checks (D29):** web has readiness on `/readyz` (Valkey answers) and liveness on `/livez` (the process only); valkey uses `valkey-cli ping` for both, timed as in D44; the runner has liveness on its own `/livez`, which fails when a slot loop stops ticking.

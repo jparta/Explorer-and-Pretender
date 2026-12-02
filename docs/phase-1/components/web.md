@@ -29,7 +29,7 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | Object | Name | What it is for |
 |---|---|---|
 | Deployment | `web` | Two pods (D25), rolled out one extra pod at a time (D71), from the Alpine variant of Bun's image (D75) |
-| Service | `web` | One stable name and address in front of both pods, which spreads new connections across the ready ones; Tilt forwards it to `localhost` |
+| Service | `web` | One stable name and address in front of both pods, which spreads new connections across the ready ones. Tilt's port forward to `localhost` goes to one web pod, not through the Service |
 | ConfigMap | `settings-<hash>` | The settings several components read ([shared component doc §4 Settings](shared.md#4-settings)) |
 | ConfigMap | `web-config-<hash>` | The web server's own settings ([§5 Settings](#5-settings)) |
 | Secret | `valkey-passwords` | Only its `web` entry is mounted ([Valkey component doc §6.1 Where the passwords come from](valkey.md#61-where-the-passwords-come-from)) |
