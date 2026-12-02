@@ -26,6 +26,18 @@ export type Listener = (entry: LiveEntry) => void;
 // The ID that means "from the beginning of the stream".
 const FROM_THE_BEGINNING = "0-0";
 
+type RawEntry = { streamKey: string; id: string; fields: string[] };
+
+// The entries of one XREAD reply, flattened and ordered across streams by milliseconds only.
+function entriesInWrittenOrder(reply: unknown): RawEntry[] {
+  const entries: RawEntry[] = [];
+  const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
+  for (const [streamKey, streamEntries] of streams) {
+    for (const [id, fields] of streamEntries as [string, string[]][]) entries.push({ streamKey, id, fields });
+  }
+  return entries.sort((a, b) => compareIdsByMilliseconds(a.id, b.id));
+}
+
 export class ReaderLoop {
   // Each followed stream, with the ID of the last entry already passed on.
   private readonly lastIdByStream = new Map<string, string>();
@@ -96,7 +108,7 @@ export class ReaderLoop {
       const ids = [...this.lastIdByStream.values()];
       try {
         const reply = await client.send("XREAD", ["BLOCK", String(blockMs), "STREAMS", ...keys, ...ids]);
-        if (reply) this.decodeAndPublishEntries(reply);
+        if (reply) this.applyAndPublishEntries(reply);
       } catch (error) {
         if (this.isStopping) break;
         // A read already sent when the connection dropped fails like this; the client is
@@ -111,30 +123,27 @@ export class ReaderLoop {
     }
   }
 
-  // Passes on a read's entries in the order they were written, across streams, as far as
-  // the IDs tell: entries of the same millisecond keep the order the read returned them in
+  // Handles a read's entries one by one in the order they were written, across streams, as far
+  // as the IDs tell: entries of the same millisecond keep the order the read returned them in
   // (the slots stream first), which is the order the connection handlers need.
-  private decodeAndPublishEntries(reply: unknown): void {
-    const entries: { streamKey: string; id: string; fields: string[] }[] = [];
-    const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
-    for (const [streamKey, streamEntries] of streams) {
-      for (const [id, fields] of streamEntries as [string, string[]][]) entries.push({ streamKey, id, fields });
-    }
-    entries.sort((a, b) => compareIdsByMilliseconds(a.id, b.id));
+  private applyAndPublishEntries(reply: unknown): void {
+    for (const entry of entriesInWrittenOrder(reply)) this.applyAndPublishEntry(entry);
+  }
 
-    for (const { streamKey, id, fields } of entries) {
-      this.lastIdByStream.set(streamKey, id);
-      const decoded = fromStreamFields(StreamEvent, fields);
-      if (!decoded.ok) {
-        this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
-        continue;
-      }
-      const event = decoded.value;
-      if (event.type === "slots") this.followSlotStates(event.slots);
-      if (event.type === "session-end") this.endedStreams.add(streamKey);
-      for (const listener of this.listeners) listener({ streamKey, id, event });
-      this.stopFollowingEndedSessionsOutOfSlots();
+  // The steps for one entry, in order: move the stream's read position past it, decode it,
+  // follow what it changes, pass it to the listeners, then drop streams that are done.
+  private applyAndPublishEntry({ streamKey, id, fields }: RawEntry): void {
+    this.lastIdByStream.set(streamKey, id);
+    const decoded = fromStreamFields(StreamEvent, fields);
+    if (!decoded.ok) {
+      this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
+      return;
     }
+    const event = decoded.value;
+    if (event.type === "slots") this.followSlotStates(event.slots);
+    if (event.type === "session-end") this.endedStreams.add(streamKey);
+    for (const listener of this.listeners) listener({ streamKey, id, event });
+    this.stopFollowingEndedSessionsOutOfSlots();
   }
 
   // A Session a slot newly shows is followed from its first entry: its session-start was
