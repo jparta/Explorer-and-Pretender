@@ -139,24 +139,22 @@ export class ReaderLoop {
   // Handles a read's entries one by one in the order they were written, across streams, as far
   // as the IDs tell: entries of the same millisecond keep the order the read returned them in
   // (the slots stream first), which is the order the connection handlers need.
-  private applyAndPublishEntries(reply: unknown): void {
-    for (const entry of entriesSortedByMilliseconds(reply)) this.applyAndPublishEntry(entry);
-  }
-
-  // The steps for one entry, in order: move the stream's read position past it, decode it,
+  // The steps for each entry, in order: move the stream's read position past it, decode it,
   // follow what it changes, pass it to the listeners, then drop streams that are done.
-  private applyAndPublishEntry({ streamKey, id, fields }: RawEntry): void {
-    this.lastIdByStream.set(streamKey, id);
-    const decoded = fromStreamFields(StreamEvent, fields);
-    if (!decoded.ok) {
-      this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
-      return;
+  private applyAndPublishEntries(reply: unknown): void {
+    for (const { streamKey, id, fields } of entriesSortedByMilliseconds(reply)) {
+      this.lastIdByStream.set(streamKey, id);
+      const decoded = fromStreamFields(StreamEvent, fields);
+      if (!decoded.ok) {
+        this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
+        continue;
+      }
+      const event = decoded.value;
+      if (event.type === "slots") this.followSlotStates(event.slots);
+      if (event.type === "session-end") this.endedStreams.add(streamKey);
+      for (const listener of this.listeners) listener({ streamKey, id, event });
+      this.stopFollowingEndedSessionsOutOfSlots();
     }
-    const event = decoded.value;
-    if (event.type === "slots") this.followSlotStates(event.slots);
-    if (event.type === "session-end") this.endedStreams.add(streamKey);
-    for (const listener of this.listeners) listener({ streamKey, id, event });
-    this.stopFollowingEndedSessionsOutOfSlots();
   }
 
   // A Session a slot newly shows is followed from its first entry: its session-start was
