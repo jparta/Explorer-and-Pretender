@@ -124,6 +124,8 @@ On SIGTERM, Kubernetes has already removed the pod from the Service's endpoint l
 
 That takes 5 to 10 s; in the cluster it took 8 s. Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
 
+The other way a pod ends is a failed start of the reader loop: it logs the error with its stack and exits with code 1 at once, without these steps, and Kubernetes restarts it. The start doesn't fail while Valkey is merely away, since it waits in the client's offline queue; a failure means something is wrong, such as Valkey refusing a command. Its open connections, if any, are cut without step 2.
+
 ### 2.6 The test page (D73)
 
 A single HTML file with a few lines of script, served at `/`. It opens `/events` with the browser's `EventSource`, which reconnects by itself and sends the last cursor back, and prints each message as it arrives, grouped by slot. A button per slot sets the focused slot, and while the tab is visible the page sends `POST /presence` every `HEARTBEAT_INTERVAL_SECONDS`, which the server fills into the page. It has no pacing and no styling.
