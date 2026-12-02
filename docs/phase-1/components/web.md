@@ -99,7 +99,7 @@ An entry that arrives in Valkey after the handler subscribed but before its catc
 
 **Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, more often than that (`KEEP_ALIVE_MS` in `main.ts`).
 
-**A browser that leaves.** When the browser closes the page or loses its network, the `GET /events` request's abort signal fires (seen in the spike); the handler then unsubscribes from the reader loop and stops.
+**A browser that leaves.** When the browser closes the page or loses its network, Bun cancels the response body of the `GET /events` request, which Hono reports through `stream.onAbort` (seen in the spike and the cluster run; Hono uses the request's abort signal only on Bun older than 1.2). The handler then unsubscribes from the reader loop and stops.
 
 The handler uses Hono's `streamSSE` helper (D14), which writes the `id:` and `data:` fields and reports a closed connection.
 
