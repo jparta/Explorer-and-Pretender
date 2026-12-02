@@ -268,6 +268,8 @@ Decisions are made by the project author. AI assistants helped research options 
 
 ## D29 — Health checks
 
+*Amended by D79: the web server's readiness has a second condition.*
+
 **Decision:**
 - **web:** a readiness probe on `/readyz`, which checks that Valkey answers, and a liveness probe on `/livez`, which checks only the process.
 - **valkey:** `valkey-cli ping` for both readiness and liveness.
@@ -727,7 +729,7 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D76 — The web server's probe timing
 
-*Liveness timing amended by D78.*
+*Liveness timing amended by D78; D79 adds a readiness condition.*
 
 **Decision:** The readiness probe on `/readyz` runs every 2 seconds, like Valkey's (D44), and `/readyz` waits at most 1 second for Valkey's answer. The liveness probe on `/livez` uses Kubernetes' defaults: every 10 seconds, a 1-second timeout, and a restart after 3 failures in a row.
 
@@ -755,3 +757,12 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 **Why:** If both pods get stuck, for example from the same bug, nothing serves until a restart, so a quicker restart shortens that outage. Restarting a healthy pod by mistake is unlikely: `/livez` does no work, and Bun starts in well under a second.
 
+## D79 — The web server is ready only once its reader loop has started
+
+*Adds a condition to the web server's readiness in D29 and D76; the timing stands.*
+
+**Decision:** `/readyz` answers ready only once the reader loop has started, that is, has read where each stream stands, and Valkey answers.
+
+**Alternatives:** Ready whenever Valkey answers, as D29 and D76 had it.
+
+**Why:** If there is a gap between listening for incoming requests and reading where the streams stand, messages that arrive in the gap are lost. The gap can last past Valkey's return if Valkey is offline when web comes up: the reader's reads of where each stream stands wait until Valkey is back and only then run, one after another, so for a moment Valkey already answers while the reader doesn't yet know where to start, and the runner can be writing.

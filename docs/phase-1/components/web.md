@@ -14,7 +14,7 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D21 | Presence as a heartbeat request, kept as expiring keys |
 | D25 | Two replicas |
 | D26, D30 | 128 MiB of memory, request equal to limit; a CPU request of 50m and no limit |
-| D29, D76, D78 | Readiness on `/readyz` (the reader loop has started and Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), every 3 s, restarting after 3 failures |
+| D29, D76, D78, D79 | Readiness on `/readyz` (the reader loop has started and Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), every 3 s, restarting after 3 failures |
 | D46 | Its own Valkey user, `web`, whose permissions cover exactly the commands and keys this doc uses (checked against `deploy/base/valkey/users.acl`) |
 | D70 | NetworkPolicy: anyone may connect in on its port; it connects out only to DNS and Valkey |
 | D71, D77 | Rollouts start a new pod before stopping an old one, so a ready pod is always there for a reconnecting browser |
@@ -69,7 +69,7 @@ Each pod runs one loop that follows Valkey and passes every new entry to the pod
 XREAD BLOCK 5000 STREAMS slots session:9f2c session:a71b <last id> <last id> <last id>
 ```
 
-The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream (an ID is `<milliseconds>-<sequence>`, and Valkey makes it grow within one stream), and orders entries of different streams by milliseconds only, since each stream counts its own sequence: within one millisecond their order is unknown, and they keep the order the read returned them in, the slots stream first. The loop remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; the timeout also means that a shutdown never waits long for the loop.
+The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream (an ID is `<milliseconds>-<sequence>`, and Valkey makes it grow within one stream), and orders entries of different streams by milliseconds only, since each stream counts its own sequence: within one millisecond their order is unknown, and they keep the order the read returned them in, the slots stream first. The loop remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; a shutdown doesn't wait for the timeout, since it closes the loop's connection ([§2.5 Shutdown](#25-shutdown-d74)).
 
 At start-up, the loop begins each stream at its current last entry, so it passes on only what's new; anything older reaches a browser through its connection handler's catch-up read ([§2.3 A browser's connection](#23-a-browsers-connection-get-events)). The server listens before this start is done, because the start waits for Valkey if it's away ([§4 Health checks](#4-health-checks-d29-d76-d78)).
 
@@ -141,7 +141,7 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 
 **While Valkey is away,** `/readyz` fails on both pods, and Kubernetes removes them from the Service's endpoint list: the Service sends them no new connections. That's all a failed readiness check does. The pods keep running and aren't restarted (only a failed liveness check restarts a container), and the connections they already have stay open, since the routing only steers new ones. Those browsers get the waiting entries once Valkey is back, and the pods rejoin the Service at their next successful check.
 
-**Starting while Valkey is away.** The reader loop's start reads where each stream stands, and those reads wait in the client's offline queue until Valkey answers. If the server only began listening after that, a pod started during an outage would fail `/livez` from its first second, since nothing answers on its port, and Kubernetes would restart it about every 9 s (D78). So the server listens first and starts the loop afterwards: `/livez` answers at once and the pod stays up, `/readyz` answers `503` until the loop has started so the Service sends the pod nothing, and the loop starts reading when Valkey is back. This is a second condition on D76's readiness, not a change to its timing.
+**Starting while Valkey is away.** The reader loop's start reads where each stream stands, and those reads wait in the client's offline queue until Valkey answers. If the server only began listening after that, a pod started during an outage would fail `/livez` from its first second, since nothing answers on its port, and Kubernetes would restart it about every 9 s (D78). So the server listens first and starts the loop afterwards: `/livez` answers at once and the pod stays up, `/readyz` answers `503` until the loop has started so the Service sends the pod nothing, and the loop starts reading when Valkey is back. This is a second condition on D76's readiness (D79), not a change to its timing.
 
 ## 5. Settings
 

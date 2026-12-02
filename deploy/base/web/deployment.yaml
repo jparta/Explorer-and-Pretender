@@ -40,7 +40,7 @@ spec:
               memory: 128Mi    # D26: request equals limit
             limits:
               memory: 128Mi
-          # D29, D76: ready once the reader loop has started and while Valkey answers,
+          # D29, D76, D79: ready once the reader loop has started and while Valkey answers,
           # checked every 2 s.
           readinessProbe:
             httpGet:
