@@ -72,7 +72,10 @@ export class ReaderLoop {
       this.slotStates = lastSlotStates.event.slots;
       for (const sessionId of this.sessionIdsInSlots()) {
         const key = sessionKey(sessionId);
-        this.lastIdByStream.set(key, (await this.readLastEntry(key))?.id ?? FROM_THE_BEGINNING);
+        const lastEntry = await this.readLastEntry(key);
+        this.lastIdByStream.set(key, lastEntry?.id ?? FROM_THE_BEGINNING);
+        // The loop starts after this entry, so it will never pass the session-end on itself.
+        if (lastEntry?.event?.type === "session-end") this.endedStreams.add(key);
       }
     }
     this.isStarted = true;

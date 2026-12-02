@@ -88,6 +88,21 @@ test("stops following a Session once no slot shows it and its session-end has be
   ]);
 });
 
+test("a Session that had already ended when it started is dropped once no slot shows it", async () => {
+  await startSession("s1", 0);
+  await write(sessionKey("s1"), { type: "session-end", ending: "found" });
+  await writeSlotStates([{ state: "intermission", sessionId: "s1" }]);
+  await startReader();
+  await writeSlotStates([{ state: "idle" }]);
+  await receivedCount(1);
+  await write(sessionKey("s1"), message("late"));
+  await writeSlotStates([{ state: "sleeping" }]);
+  expect(await receivedCount(2)).toEqual([
+    [SLOT_STATES_KEY, "slots"],
+    [SLOT_STATES_KEY, "slots"],
+  ]);
+});
+
 test("when its connection drops, it reads again from where it was, with nothing missed", async () => {
   await startSession("s1", 0);
   await writeSlotStates([{ state: "running", sessionId: "s1" }]);
