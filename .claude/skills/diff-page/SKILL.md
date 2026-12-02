@@ -19,6 +19,7 @@ The author's requirements for the page:
 - One box per file, its changes in order with a few unchanged lines around them.
 - A "hunk" is one continuous run of removed and added lines, and each has its own mark, on a bar at its top that stays on screen while scrolling through it.
 - That bar names the file before the line number.
+- A toolbox at the top right opens on hover (or tap) into round tool buttons, each with a tooltip. Its tool so far: jump to the next unreviewed change.
 - In a run, all removed lines come first, then all added ones.
 - Hovering (or tapping) a request's tag shows its summary and, under it, the longer version labelled "More detail", with no extra click.
 

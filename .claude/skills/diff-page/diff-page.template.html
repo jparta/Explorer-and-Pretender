@@ -58,6 +58,15 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
 .tip .more{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}
 .tip h4{margin:6px 0 0;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .progress{font:13px var(--mono);color:var(--muted);margin:0}
+/* The toolbox: a round button at the top right; hovering, focusing or tapping it opens the tools in a row to its left. */
+.toolbox{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 4px);right:calc(env(safe-area-inset-right,0px) + 8px);display:flex;flex-direction:row-reverse;gap:6px}
+.tools{display:none;gap:6px}
+.toolbox:hover .tools,.toolbox:focus-within .tools,.toolbox.open .tools{display:flex}
+.round{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid var(--muted);background:var(--panel);color:var(--fg);font:18px/1 var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.round[aria-disabled="true"]{color:var(--muted);cursor:default}
+.round[data-tip]:hover::after,.round[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;white-space:nowrap;background:var(--panel);color:var(--fg);border:1px solid var(--muted);border-radius:6px;padding:4px 8px;font:12px var(--sans)}
+/* Room for the toolbox, so it doesn't cover a stuck bar's button, where the page reaches the window's edge. */
+@media (max-width:1400px){.bar{padding-right:52px}}
 </style>
 <div class="wrap">
   <aside>
@@ -66,6 +75,12 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
     <div id="requests"></div>
   </aside>
   <main class="hunks" id="hunks"></main>
+</div>
+<div class="toolbox" id="toolbox">
+  <button type="button" class="round" id="toolbox-toggle" aria-label="Tools">⋯</button>
+  <div class="tools">
+    <button type="button" class="round" id="jump-to-unreviewed">↓</button>
+  </div>
 </div>
 <script>
 const HUNKS = __HUNKS__;
@@ -94,6 +109,9 @@ for (const h of HUNKS) {
 }
 const reviewed = new Set();
 const buttons = new Map();
+const isShown = (h) => h.tags.some(t => shown.has(t));
+const unreviewedShown = () => HUNKS.filter(h => isShown(h) && !reviewed.has(h.key));
+const jumpButton = document.getElementById("jump-to-unreviewed");
 let db = null, saveNote = "Marks are not saved in this view.";
 function showReviewed() {
   for (const [key, button] of buttons) {
@@ -102,7 +120,29 @@ function showReviewed() {
   }
   const n = HUNKS.filter(h => reviewed.has(h.key)).length;
   document.getElementById("progress").textContent = `${n} of ${HUNKS.length} changes reviewed. ${saveNote}`;
+  const left = unreviewedShown().length;
+  jumpButton.dataset.tip = left ? `Jump to next unreviewed (${left} left)` : "Everything shown is reviewed";
+  jumpButton.setAttribute("aria-label", jumpButton.dataset.tip);
+  jumpButton.setAttribute("aria-disabled", !left);
 }
+// Goes to the next unreviewed change after the one last jumped to while that is still on
+// screen (near the page's end it can't reach the top), else the next one below the window's
+// top; after the last one, back to the first.
+let lastJumped;
+function jumpToNextUnreviewed() {
+  const targets = unreviewedShown();
+  const sectionOf = (h) => buttons.get(h.key).closest(".range");
+  const at = lastJumped && sectionOf(lastJumped).getBoundingClientRect();
+  const isLastJumpedOnScreen = at && at.top >= -8 && at.top < innerHeight;
+  const next = targets.find(h => isLastJumpedOnScreen
+    ? HUNKS.indexOf(h) > HUNKS.indexOf(lastJumped)
+    : sectionOf(h).getBoundingClientRect().top > 8) ?? targets[0];
+  if (!next) return;
+  lastJumped = next;
+  sectionOf(next).scrollIntoView({ block: "start" });
+}
+jumpButton.addEventListener("click", jumpToNextUnreviewed);
+document.getElementById("toolbox-toggle").addEventListener("click", () => document.getElementById("toolbox").classList.toggle("open"));
 async function toggleReviewed(h) {
   const isNowReviewed = !reviewed.has(h.key);
   isNowReviewed ? reviewed.add(h.key) : reviewed.delete(h.key);
@@ -185,7 +225,6 @@ const rowsHtml = (rows) => rows.length ? `<div class="rows">${rows.map(([k, t]) 
 function render() {
   buttons.clear();
   const main = document.getElementById("hunks"); main.replaceChildren();
-  const isShown = (h) => h.tags.some(t => shown.has(t));
   const shownBlocks = new Set(HUNKS.filter(isShown).map(h => h.block));
   let fileBox, file, block;
   for (const h of HUNKS.filter(h => shownBlocks.has(h.block))) {
