@@ -200,7 +200,8 @@ function render() {
     fileBox.insertAdjacentHTML("beforeend", rowsHtml(h.before));
     const el = document.createElement("section");
     el.className = isShown(h) ? "range" : "range filtered-out"; el.style.setProperty("--tag", colorOf(h.tags[0]));
-    el.innerHTML = `<div class="bar"><span><span class="tags"></span> · ${h.old === h.new ? `line ${h.new}` : `line ${h.new} (was ${h.old})`}</span></div>${rowsHtml(removedThenAdded(h.changed))}`;
+    el.innerHTML = `<div class="bar"><span><span class="tags"></span> · <span class="file-name"></span> · ${h.old === h.new ? `line ${h.new}` : `line ${h.new} (was ${h.old})`}</span></div>${rowsHtml(removedThenAdded(h.changed))}`;
+    el.querySelector(".file-name").textContent = h.file.split("/").pop();
     el.querySelector(".tags").append(...h.tags.flatMap((id, i) => i ? [" · ", tagButton(id)] : [tagButton(id)]));
     const button = document.createElement("button");
     button.type = "button";
