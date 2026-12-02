@@ -34,17 +34,17 @@ export class ConnectionHandler {
       else this.sending = this.sending.then(() => this.sendIfNew(entry));
     });
 
-    // The browser's cursor, if it sent one. This connection's own cursor starts as a copy of
-    // it, so a message sent before a slot's catch-up (the slot states, next) still carries
-    // the position the browser already holds for every slot.
-    const previousCursor = this.readBrowserCursor(lastEventId);
-    this.cursor = [...previousCursor];
-
     // 2. Every slot's state.
     const [lastSlotStates] = (await this.options.commandsClient.xrevrange(SLOT_STATES_KEY, "+", "-", "COUNT", "1")) ?? [];
     const slotStates = lastSlotStates ? this.decode(SLOT_STATES_KEY, lastSlotStates) : undefined;
-    if (slotStates?.event.type === "slots") await this.sendIfNew(slotStates);
     const slots = slotStates?.event.type === "slots" ? slotStates.event.slots : [];
+
+    // The browser's cursor, if it sent one and it fits these slots. This connection's own
+    // cursor starts as a copy of it, so the slot states, sent next, still carry the position
+    // the browser already holds for every slot.
+    const previousCursor = this.readBrowserCursor(lastEventId, slots.length);
+    this.cursor = [...previousCursor];
+    if (slotStates?.event.type === "slots") await this.sendIfNew(slotStates);
 
     // 3. Each slot's catch-up, from the browser's cursor.
     for (const [slotIndex, slot] of slots.entries()) await this.catchUp(slotIndex, slot, previousCursor[slotIndex]);
@@ -61,9 +61,9 @@ export class ConnectionHandler {
   }
 
   // The cursor the browser sent as Last-Event-ID; none if it sent none or it can't be read.
-  private readBrowserCursor(lastEventId: string | undefined): Cursor {
+  private readBrowserCursor(lastEventId: string | undefined, slotCount: number): Cursor {
     if (!lastEventId) return [];
-    const parsed = parseCursor(lastEventId);
+    const parsed = parseCursor(lastEventId, slotCount);
     if (parsed) return parsed;
     this.options.log.warn("unreadable cursor, sending what a new viewer gets", { cursor: lastEventId });
     return [];

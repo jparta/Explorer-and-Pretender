@@ -158,6 +158,18 @@ describe("GET /events", () => {
     expect((await events.waitFor(2))[1]).toEqual({ type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" });
   });
 
+  test("a cursor naming a slot that doesn't exist counts as none, and costs the server no more than an unreadable one", async () => {
+    await startSession("s1", 0);
+    await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+    await startServer();
+    const startedAt = performance.now();
+    const events = openEvents("50000000:-");
+    const received = await events.waitFor(2);
+    expect(received[1]).toEqual({ type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" });
+    expect(events.messages[0]!.id).toBe("0:-");
+    expect(performance.now() - startedAt).toBeLessThan(1000);
+  });
+
   test("an entry written during the catch-up read is sent once, with nothing missing", async () => {
     await startSession("s1", 0);
     const seenId = await write(sessionKey("s1"), message("seen"));

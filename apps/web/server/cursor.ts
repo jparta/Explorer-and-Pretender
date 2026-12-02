@@ -9,13 +9,15 @@ export function formatCursor(cursor: Cursor): string {
   return Array.from(cursor, (position, slotIndex) => `${slotIndex}:${position ? `${position.sessionId}@${position.lastId}` : "-"}`).join(";");
 }
 
-// The cursor a browser sent back, or nothing if it can't be read.
-export function parseCursor(text: string): Cursor | undefined {
+// The cursor a browser sent back, or nothing if it can't be read or names a slot at or past
+// slotCount (such a number would otherwise make the cursor as long as the number says).
+export function parseCursor(text: string, slotCount: number): Cursor | undefined {
   const cursor: Cursor = [];
   for (const part of text.split(";")) {
     const match = /^(\d+):(?:-|([^@;]+)@(\d+-\d+))$/.exec(part);
     if (!match) return undefined;
     const slotIndex = Number(match[1]);
+    if (slotIndex >= slotCount) return undefined;
     cursor[slotIndex] = match[2] && match[3] ? { sessionId: match[2], lastId: match[3] } : undefined;
   }
   return cursor;
