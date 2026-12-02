@@ -158,7 +158,7 @@ describe("GET /events", () => {
     expect((await events.waitFor(2))[1]).toEqual({ type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" });
   });
 
-  test("a cursor naming a slot that doesn't exist counts as none, and costs the server no more than an unreadable one", async () => {
+  test("a cursor part for a slot that doesn't exist is ignored, and costs the server nothing extra", async () => {
     await startSession("s1", 0);
     await writeSlotStates([{ state: "running", sessionId: "s1" }]);
     await startServer();
@@ -168,6 +168,20 @@ describe("GET /events", () => {
     expect(received[1]).toEqual({ type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" });
     expect(events.messages[0]!.id).toBe("0:-");
     expect(performance.now() - startedAt).toBeLessThan(1000);
+  });
+
+  test("after slots were removed, the cursor's parts for the remaining slots still count: no repeats", async () => {
+    await startSession("s1", 0);
+    const seenId = await write(sessionKey("s1"), message("seen"));
+    await write(sessionKey("s1"), message("missed"));
+    await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+    await startServer();
+    const events = openEvents(`0:s1@${seenId};1:gone@1-0`);
+    await Bun.sleep(300);
+    expect(await events.waitFor(2)).toEqual([
+      { type: "slots", slots: [{ state: "running", sessionId: "s1" }] },
+      { ...message("missed"), slot: 0 },
+    ]);
   });
 
   test("an entry written during the catch-up read is sent once, with nothing missing", async () => {

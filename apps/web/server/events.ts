@@ -39,7 +39,7 @@ export class ConnectionHandler {
     const slotStates = lastSlotStates ? this.decode(SLOT_STATES_KEY, lastSlotStates) : undefined;
     const slots = slotStates?.event.type === "slots" ? slotStates.event.slots : [];
 
-    // The browser's cursor, if it sent one and it fits these slots. This connection's own
+    // The browser's cursor, if it sent one, as far as it fits these slots. This connection's own
     // cursor starts as a copy of it, so the slot states, sent next, still carry the position
     // the browser already holds for every slot.
     const previousCursor = this.readBrowserCursor(lastEventId, slots.length);
