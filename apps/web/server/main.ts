@@ -6,6 +6,7 @@ import { connectValkey, errorFields, HEARTBEAT_INTERVAL_SECONDS, makeLogger } fr
 import { createApp } from "./app.ts";
 import { loadWebConfig } from "./config.ts";
 import { ReaderLoop } from "./reader.ts";
+import { fillInTestPage } from "./test-page.ts";
 
 const VALKEY_PASSWORD_FILE = "/etc/valkey-password/web"; // mounted from its Secret (D37)
 const TEST_PAGE_FILE = new URL("../test-page/index.html", import.meta.url);
@@ -38,11 +39,7 @@ async function startWebServer() {
     reader,
     presenceExpireSeconds: config.sharedSettings.presenceExpireSeconds,
     keepAliveMs: KEEP_ALIVE_MS,
-    // The page's heartbeat interval comes from the shared constant, filled in here.
-    testPageHtml: (await Bun.file(TEST_PAGE_FILE).text()).replace(
-      "__HEARTBEAT_INTERVAL_MS__",
-      String(HEARTBEAT_INTERVAL_SECONDS * 1000),
-    ),
+    testPageHtml: fillInTestPage(await Bun.file(TEST_PAGE_FILE).text(), HEARTBEAT_INTERVAL_SECONDS * 1000),
     log,
   });
   const server = Bun.serve({ port: config.port, fetch: web.app.fetch });
