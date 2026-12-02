@@ -91,6 +91,9 @@ export function createApp(options: {
   });
 
   app.get("/readyz", async (c) => {
+    // A pod that started while Valkey was away listens, but has nothing to serve until its
+    // reader loop has started (section 4).
+    if (!reader.hasStarted()) return c.text("the reader loop hasn't started", 503);
     const answered = await Promise.race([
       commandsClient.ping().then(() => true),
       Bun.sleep(READY_TIMEOUT_MS).then(() => false),

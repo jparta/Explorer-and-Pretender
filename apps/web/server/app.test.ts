@@ -44,9 +44,9 @@ afterEach(async () => {
   commandsClient.close();
 });
 
-async function startServer(options: { commands?: RedisClient } = {}) {
+async function startServer(options: { commands?: RedisClient; startReader?: boolean } = {}) {
   reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, retryPauseMs: 50 });
-  await reader.start();
+  if (options.startReader !== false) await reader.start();
   web = createApp({
     commandsClient: options.commands ?? commandsClient,
     reader,
@@ -228,6 +228,14 @@ describe("health checks", () => {
     await startServer();
     expect((await web.app.request("/readyz")).status).toBe(200);
     expect((await web.app.request("/livez")).status).toBe(200);
+  });
+
+  test("/readyz answers 503 until the reader loop has started, though Valkey answers and /livez does too", async () => {
+    await startServer({ startReader: false });
+    expect((await web.app.request("/readyz")).status).toBe(503);
+    expect((await web.app.request("/livez")).status).toBe(200);
+    await reader.start();
+    expect((await web.app.request("/readyz")).status).toBe(200);
   });
 
   test("/ serves the test page", async () => {

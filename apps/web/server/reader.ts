@@ -34,6 +34,7 @@ export class ReaderLoop {
   private readonly listeners = new Set<Listener>();
   private slotStates: SlotStateWithSession[] | undefined;
   private isStopping = false;
+  private isStarted = false;
   private running: Promise<void> | undefined;
 
   constructor(
@@ -49,6 +50,11 @@ export class ReaderLoop {
   // Every slot's state as last seen, or nothing before the first slot states.
   latestSlotStates(): SlotStateWithSession[] | undefined {
     return this.slotStates;
+  }
+
+  // True once start() has read where each stream stands, which waits for Valkey if it's away.
+  hasStarted(): boolean {
+    return this.isStarted;
   }
 
   // Passes every new entry to the listener from now on; returns the call that stops that.
@@ -69,10 +75,12 @@ export class ReaderLoop {
         this.lastIdByStream.set(key, (await this.readLastEntry(key))?.id ?? FROM_THE_BEGINNING);
       }
     }
+    this.isStarted = true;
     this.running = this.readUntilStopped();
   }
 
-  // Resolves once the read under way has returned, at most blockMs later.
+  // Resolves once the read under way has returned, at most blockMs later while Valkey
+  // answers. While it's away that read waits in the client's offline queue, and so does this.
   async stop(): Promise<void> {
     this.isStopping = true;
     await this.running;

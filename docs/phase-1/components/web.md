@@ -14,7 +14,7 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D21 | Presence as a heartbeat request, kept as expiring keys |
 | D25 | Two replicas |
 | D26, D30 | 128 MiB of memory, request equal to limit; a CPU request of 50m and no limit |
-| D29, D76, D78 | Readiness on `/readyz` (Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), every 3 s, restarting after 3 failures |
+| D29, D76, D78 | Readiness on `/readyz` (the reader loop has started and Valkey answers), every 2 s, waiting at most 1 s for Valkey; liveness on `/livez` (the process only), every 3 s, restarting after 3 failures |
 | D46 | Its own Valkey user, `web`, whose permissions cover exactly the commands and keys this doc uses (checked against `deploy/base/valkey/users.acl`) |
 | D70 | NetworkPolicy: anyone may connect in on its port; it connects out only to DNS and Valkey |
 | D71, D77 | Rollouts start a new pod before stopping an old one, so a ready pod is always there for a reconnecting browser |
@@ -71,7 +71,7 @@ XREAD BLOCK 5000 STREAMS slots session:9f2c session:a71b <last id> <last id> <la
 
 The answer lists the new entries per stream, and it can hold entries from several streams at once, for example a message in one Session and a new slot state. The loop passes each entry on, in order within its stream, remembers each stream's newest ID, and sends the read again. If 5 s pass without a new entry, Valkey answers "nothing", and the loop simply reads again; the timeout also means that a shutdown never waits long for the loop.
 
-At start-up, the loop begins each stream at its current last entry, so it passes on only what's new; anything older reaches a browser through its connection handler's catch-up read ([§2.3 A browser's connection](#23-a-browsers-connection-get-events)).
+At start-up, the loop begins each stream at its current last entry, so it passes on only what's new; anything older reaches a browser through its connection handler's catch-up read ([§2.3 A browser's connection](#23-a-browsers-connection-get-events)). The server listens before this start is done, because the start waits for Valkey if it's away ([§4 Health checks](#4-health-checks-d29-d76-d78)).
 
 **Following new Sessions.** The list of streams can't change while a read is waiting, and it doesn't need to: when a Session starts, the runner writes its stream's `session-start` first and the slot states after ([architecture §6.2 One Session, step by step](../architecture.md#62-one-session-step-by-step)). The new `slots` entry wakes the read. The loop then compares the new slot states with its list of streams:
 
@@ -134,10 +134,12 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 
 ## 4. Health checks (D29, D76, D78)
 
-- **`/readyz`** sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise.
+- **`/readyz`** answers `503` until the reader loop has started ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); after that it sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise.
 - **`/livez`** answers `200` while the process runs.
 
 **While Valkey is away,** `/readyz` fails on both pods, and Kubernetes removes them from the Service's endpoint list: the Service sends them no new connections. That's all a failed readiness check does. The pods keep running and aren't restarted (only a failed liveness check restarts a container), and the connections they already have stay open, since the routing only steers new ones. Those browsers get the waiting entries once Valkey is back, and the pods rejoin the Service at their next successful check.
+
+**Starting while Valkey is away.** The reader loop's start reads where each stream stands, and those reads wait in the client's offline queue until Valkey answers. If the server only began listening after that, a pod started during an outage would fail `/livez` from its first second, since nothing answers on its port, and Kubernetes would restart it about every 9 s (D78). So the server listens first and starts the loop afterwards: `/livez` answers at once and the pod stays up, `/readyz` answers `503` until the loop has started so the Service sends the pod nothing, and the loop starts reading when Valkey is back. This is a second condition on D76's readiness, not a change to its timing.
 
 ## 5. Settings
 
@@ -164,6 +166,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 | A browser's connection drops | The browser reconnects with its cursor, to either pod, and gets what it missed ([§2.3](#23-a-browsers-connection-get-events)) |
 | A web pod restarts or is replaced | Its browsers reconnect to the other pod ([§2.5 Shutdown](#25-shutdown-d74)) |
 | Valkey restarts | The reader loop reads again from its remembered IDs ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); commands not yet sent wait in the offline queue; readiness fails meanwhile |
+| A web pod starts while Valkey is away | It listens at once and answers `/livez`, so it isn't restarted; `/readyz` answers `503` until its reader loop has started, which happens once Valkey answers ([§4 Health checks](#4-health-checks-d29-d76-d78)) |
 | Valkey stays away | Open connections stay open and quiet; both pods are taken out of the Service's endpoint list, so no new connections reach them, but they keep running ([§4 Health checks](#4-health-checks-d29-d76-d78)); everything resumes once Valkey is back |
 | A slot state or stream entry doesn't match its schema | It's logged and skipped, as in the runner |
 
@@ -174,6 +177,7 @@ Tests check behaviour at the boundaries, against a throwaway Valkey with the clu
 - **The reader loop:** entries reach a subscribed listener; a new Session's stream is followed from its `session-start`; an ended Session's stream is removed from the loop's list after its `session-end` has been passed on; reading resumes after Valkey restarts, with nothing missed.
 - **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none.
 - **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
+- **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`.
 - **Shutdown:** the SSE connections close after the wait.
 - **End to end:** checked by hand in the cluster: the test page and `/events` through Tilt's port forward, and a pod's shutdown.
 

@@ -1,6 +1,6 @@
 // The web server's start-up and shutdown: loads its settings and its Valkey password,
-// opens its two Valkey connections (section 2.1), starts the reader loop, serves the
-// endpoints, and on SIGTERM shuts down as in section 2.5 (D74). app.test.ts covers the
+// opens its two Valkey connections (section 2.1), serves the endpoints, starts the reader
+// loop, and on SIGTERM shuts down as in section 2.5 (D74). app.test.ts covers the
 // rest; running it in the cluster checks this file.
 import { connectValkey, errorFields, HEARTBEAT_INTERVAL_SECONDS, makeLogger } from "@exhibition/shared";
 import { createApp } from "./app.ts";
@@ -33,7 +33,6 @@ async function startWebServer() {
   const commandsClient = connectValkey(valkeyUrl);
 
   const reader = new ReaderLoop({ client: readerClient, log, blockMs: READ_BLOCK_MS, retryPauseMs: READ_RETRY_PAUSE_MS });
-  await reader.start();
   const web = createApp({
     commandsClient,
     reader,
@@ -48,6 +47,16 @@ async function startWebServer() {
   });
   const server = Bun.serve({ port: config.port, fetch: web.app.fetch });
   log.info("web server started", { port: server.port });
+  // The reader loop starts after the server is listening, because its start waits for Valkey
+  // if it's away: a pod that isn't listening fails /livez and gets restarted, while one
+  // that listens stays up and answers /readyz with 503 until the loop has started (section 4).
+  reader.start().then(
+    () => log.info("reader loop started"),
+    (error) => {
+      log.error("start-up failed", errorFields(error));
+      process.exit(1);
+    },
+  );
 
   let isStopping = false;
   const shutdown = async () => {

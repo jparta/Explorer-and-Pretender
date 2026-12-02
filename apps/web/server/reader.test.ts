@@ -97,3 +97,10 @@ test("when its connection drops, it reads again from where it was, with nothing 
   await write(sessionKey("s1"), message("during the reconnect"));
   expect(await receivedCount(1)).toEqual([[sessionKey("s1"), "message"]]);
 });
+
+test("hasStarted is false until start() has read where each stream stands", async () => {
+  reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, retryPauseMs: 50 });
+  expect(reader.hasStarted()).toBe(false);
+  await reader.start();
+  expect(reader.hasStarted()).toBe(true);
+});
