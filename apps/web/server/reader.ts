@@ -121,7 +121,7 @@ export class ReaderLoop {
       const ids = [...this.lastIdByStream.values()];
       try {
         const reply = await client.send("XREAD", ["BLOCK", String(blockMs), "STREAMS", ...keys, ...ids]);
-        if (reply) this.applyAndPublishEntries(reply);
+        if (reply) this.handleReadReply(reply);
       } catch (error) {
         if (this.isStopping) break;
         // A read already sent when the connection dropped fails like this; the client is
@@ -138,23 +138,30 @@ export class ReaderLoop {
 
   // Handles a read's entries one by one in the order they were written, across streams, as far
   // as the IDs tell: entries of the same millisecond keep the order the read returned them in
-  // (the slots stream first), which is the order the connection handlers need.
-  // The steps for each entry, in order: move the stream's read position past it, decode it,
-  // follow what it changes, pass it to the listeners, then drop streams that are done.
-  private applyAndPublishEntries(reply: unknown): void {
-    for (const { streamKey, id, fields } of entriesSortedByMilliseconds(reply)) {
-      this.lastIdByStream.set(streamKey, id);
-      const decoded = fromStreamFields(StreamEvent, fields);
-      if (!decoded.ok) {
-        this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
-        continue;
-      }
-      const event = decoded.value;
-      if (event.type === "slots") this.followSlotStates(event.slots);
-      if (event.type === "session-end") this.endedStreams.add(streamKey);
-      for (const listener of this.listeners) listener({ streamKey, id, event });
+  // (the slots stream first), which is the order the connection handlers need. The steps are
+  // taken for one entry at a time: all of them before the next entry's.
+  private handleReadReply(reply: unknown): void {
+    for (const rawEntry of entriesSortedByMilliseconds(reply)) {
+      this.lastIdByStream.set(rawEntry.streamKey, rawEntry.id);
+      const entry = this.decodeEntry(rawEntry);
+      if (!entry) continue;
+      if (entry.event.type === "slots") this.followSlotStates(entry.event.slots);
+      if (entry.event.type === "session-end") this.endedStreams.add(entry.streamKey);
+      this.publish(entry);
       this.stopFollowingEndedSessionsOutOfSlots();
     }
+  }
+
+  // The entry with its event, or nothing, and a warning in the log, if it can't be read.
+  private decodeEntry({ streamKey, id, fields }: RawEntry): LiveEntry | undefined {
+    const decoded = fromStreamFields(StreamEvent, fields);
+    if (decoded.ok) return { streamKey, id, event: decoded.value };
+    this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
+    return undefined;
+  }
+
+  private publish(entry: LiveEntry): void {
+    for (const listener of this.listeners) listener(entry);
   }
 
   // A Session a slot newly shows is followed from its first entry: its session-start was
