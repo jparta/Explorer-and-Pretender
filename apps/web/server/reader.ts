@@ -29,7 +29,7 @@ const FROM_THE_BEGINNING = "0-0";
 type RawEntry = { streamKey: string; id: string; fields: string[] };
 
 // The entries of one XREAD reply, flattened and ordered across streams by milliseconds only.
-function entriesInWrittenOrder(reply: unknown): RawEntry[] {
+function entriesSortedByMilliseconds(reply: unknown): RawEntry[] {
   const entries: RawEntry[] = [];
   const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
   for (const [streamKey, streamEntries] of streams) {
@@ -140,7 +140,7 @@ export class ReaderLoop {
   // as the IDs tell: entries of the same millisecond keep the order the read returned them in
   // (the slots stream first), which is the order the connection handlers need.
   private applyAndPublishEntries(reply: unknown): void {
-    for (const entry of entriesInWrittenOrder(reply)) this.applyAndPublishEntry(entry);
+    for (const entry of entriesSortedByMilliseconds(reply)) this.applyAndPublishEntry(entry);
   }
 
   // The steps for one entry, in order: move the stream's read position past it, decode it,
