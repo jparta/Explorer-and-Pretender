@@ -75,8 +75,8 @@ At start-up, the loop begins each stream at its current last entry, so it passes
 
 **Following new Sessions.** The list of streams can't change while a read is waiting, and it doesn't need to: when a Session starts, the runner writes its stream's `session-start` first and the slot states after ([architecture §6.2 One Session, step by step](../architecture.md#62-one-session-step-by-step)). The new `slots` entry wakes the read. The loop then compares the new slot states with its list of streams:
 
-- a slot names a Session the loop doesn't follow yet: the loop adds that Session's stream, starting from the ID `0-0`, which means "from the beginning". By then the `session-start` is already in the stream, written just before the slot state; starting from the latest entry would skip it.
-- a stream belongs to a Session that no slot names any more, because its slot is now idle, sleeping, or showing a newer Session: the loop removes the stream from its list once it has passed on that Session's `session-end`. A Session in its intermission is still named by its slot, so it stays until then.
+- a slot shows a Session the loop doesn't follow yet: the loop adds that Session's stream, starting from the ID `0-0`, which means "from the beginning". By then the `session-start` is already in the stream, written just before the slot state; starting from the latest entry would skip it.
+- a stream belongs to a Session that no slot shows any more, because its slot is now idle, sleeping, or showing a newer Session: the loop removes the stream from its list once it has passed on that Session's `session-end`. A Session in its intermission is still shown by its slot, so it stays until then.
 
 **When Valkey restarts.** The waiting `XREAD` fails with "Connection closed" (seen in the spike). That's how Bun's client treats every command already sent when the connection drops: only commands not yet sent wait in the offline queue. The client reconnects within about 50 ms, so the loop catches the error and sends the read again with the IDs it remembers, so nothing is missed. Any other error is logged with its stack and retried after a short pause.
 

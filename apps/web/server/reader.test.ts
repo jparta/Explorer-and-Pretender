@@ -46,7 +46,7 @@ async function receivedCount(count: number) {
   return received.map((entry) => [entry.streamKey, entry.event.type]);
 }
 
-test("passes on new entries of the slots stream and of each Session a slot names, and nothing older", async () => {
+test("passes on new entries of the slots stream and of each Session a slot shows, and nothing older", async () => {
   await startSession("s1", 0);
   await write(sessionKey("s1"), message("before"));
   await writeSlotStates([{ state: "running", sessionId: "s1" }, { state: "idle" }]);
@@ -57,7 +57,7 @@ test("passes on new entries of the slots stream and of each Session a slot names
   expect(reader.latestSlotStates()).toEqual([{ state: "running", sessionId: "s1" }, { state: "idle" }]);
 });
 
-test("follows a new Session from its session-start, after the slot states that name it", async () => {
+test("follows a new Session from its session-start, after the slot states that show it", async () => {
   await writeSlotStates([{ state: "idle" }]);
   await startReader();
   await startSession("s2", 0);
@@ -70,7 +70,7 @@ test("follows a new Session from its session-start, after the slot states that n
   ]);
 });
 
-test("stops following a Session once no slot names it and its session-end has been passed on", async () => {
+test("stops following a Session once no slot shows it and its session-end has been passed on", async () => {
   await startSession("s1", 0);
   await writeSlotStates([{ state: "running", sessionId: "s1" }]);
   await startReader();

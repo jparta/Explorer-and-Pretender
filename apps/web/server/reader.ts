@@ -1,5 +1,5 @@
 // The reader loop (web component doc, section 2.2): one per pod. It follows the slots
-// stream and the stream of each Session a slot names, with one blocking read over all of
+// stream and the stream of each Session a slot shows, with one blocking read over all of
 // them, and passes every new entry to its listeners, the pod's connection handlers.
 import type { RedisClient } from "bun";
 import {
@@ -70,7 +70,7 @@ export class ReaderLoop {
     this.lastIdByStream.set(SLOT_STATES_KEY, lastSlotStates?.id ?? FROM_THE_BEGINNING);
     if (lastSlotStates?.event?.type === "slots") {
       this.slotStates = lastSlotStates.event.slots;
-      for (const sessionId of this.namedSessionIds()) {
+      for (const sessionId of this.sessionIdsInSlots()) {
         const key = sessionKey(sessionId);
         this.lastIdByStream.set(key, (await this.readLastEntry(key))?.id ?? FROM_THE_BEGINNING);
       }
@@ -128,30 +128,30 @@ export class ReaderLoop {
       if (event.type === "slots") this.followSlotStates(event.slots);
       if (event.type === "session-end") this.endedStreams.add(streamKey);
       for (const listener of this.listeners) listener({ streamKey, id, event });
-      this.stopFollowingUnnamedEndedSessions();
+      this.stopFollowingEndedSessionsOutOfSlots();
     }
   }
 
-  // A Session a slot newly names is followed from its first entry: its session-start was
-  // written before the slot state that names it (architecture 6.2).
+  // A Session a slot newly shows is followed from its first entry: its session-start was
+  // written before the slot state that shows it (architecture 6.2).
   private followSlotStates(slots: SlotStateWithSession[]): void {
     this.slotStates = slots;
-    for (const sessionId of this.namedSessionIds()) {
+    for (const sessionId of this.sessionIdsInSlots()) {
       const key = sessionKey(sessionId);
       if (!this.lastIdByStream.has(key)) this.lastIdByStream.set(key, FROM_THE_BEGINNING);
     }
   }
 
-  private stopFollowingUnnamedEndedSessions(): void {
-    const named = new Set([...this.namedSessionIds()].map(sessionKey));
+  private stopFollowingEndedSessionsOutOfSlots(): void {
+    const inSlots = new Set([...this.sessionIdsInSlots()].map(sessionKey));
     for (const key of this.endedStreams) {
-      if (named.has(key)) continue;
+      if (inSlots.has(key)) continue;
       this.lastIdByStream.delete(key);
       this.endedStreams.delete(key);
     }
   }
 
-  private namedSessionIds(): Set<string> {
+  private sessionIdsInSlots(): Set<string> {
     return new Set((this.slotStates ?? []).flatMap((slot) => (slot.sessionId ? [slot.sessionId] : [])));
   }
 
