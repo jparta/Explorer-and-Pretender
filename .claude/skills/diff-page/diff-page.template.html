@@ -58,15 +58,18 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
 .tip .more{border-top:1px solid var(--line);margin-top:8px;padding-top:2px}
 .tip h4{margin:6px 0 0;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .progress{font:13px var(--mono);color:var(--muted);margin:0}
-/* The toolbox: a round button at the top right; hovering, focusing or tapping it opens the tools in a row to its left. */
-.toolbox{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 4px);right:calc(env(safe-area-inset-right,0px) + 8px);display:flex;flex-direction:row-reverse;gap:6px}
-.tools{display:none;gap:6px}
-.toolbox:hover .tools,.toolbox:focus-within .tools,.toolbox.open .tools{display:flex}
-.round{position:relative;width:36px;height:36px;border-radius:50%;border:1px solid var(--muted);background:var(--panel);color:var(--fg);font:18px/1 var(--sans);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+/* The toolbox: a round button at the top right; hovering, focusing or tapping it opens the tools in a row to its left; it closes when the pointer leaves. */
+.toolbox{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 16px);right:calc(env(safe-area-inset-right,0px) + 20px);display:flex;flex-direction:row-reverse;gap:8px}
+.tools{display:none;gap:8px}
+/* Focus counts only from the keyboard: a clicked button keeps focus, which would hold the tools open. */
+.toolbox:hover .tools,.toolbox:has(:focus-visible) .tools,.toolbox.open .tools{display:flex}
+.round{position:relative;display:grid;place-items:center;padding:0;width:40px;height:40px;border-radius:50%;border:1px solid var(--muted);background:var(--panel);color:var(--fg);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.round svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.round svg .dot{fill:currentColor;stroke:none}
 .round[aria-disabled="true"]{color:var(--muted);cursor:default}
 .round[data-tip]:hover::after,.round[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;white-space:nowrap;background:var(--panel);color:var(--fg);border:1px solid var(--muted);border-radius:6px;padding:4px 8px;font:12px var(--sans)}
 /* Room for the toolbox, so it doesn't cover a stuck bar's button, where the page reaches the window's edge. */
-@media (max-width:1400px){.bar{padding-right:52px}}
+@media (max-width:1400px){.bar{padding-right:64px}}
 </style>
 <div class="wrap">
   <aside>
@@ -77,9 +80,9 @@ ins{background:var(--add-mark);text-decoration:none;border-radius:2px}
   <main class="hunks" id="hunks"></main>
 </div>
 <div class="toolbox" id="toolbox">
-  <button type="button" class="round" id="toolbox-toggle" aria-label="Tools">⋯</button>
+  <button type="button" class="round" id="toolbox-toggle" aria-label="Tools"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="dot" cx="4" cy="10" r="1.7"/><circle class="dot" cx="10" cy="10" r="1.7"/><circle class="dot" cx="16" cy="10" r="1.7"/></svg></button>
   <div class="tools">
-    <button type="button" class="round" id="jump-to-unreviewed">↓</button>
+    <button type="button" class="round" id="jump-to-unreviewed"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5v13M4.5 11l5.5 5.5 5.5-5.5"/></svg></button>
   </div>
 </div>
 <script>
@@ -142,7 +145,11 @@ function jumpToNextUnreviewed() {
   sectionOf(next).scrollIntoView({ block: "start" });
 }
 jumpButton.addEventListener("click", jumpToNextUnreviewed);
-document.getElementById("toolbox-toggle").addEventListener("click", () => document.getElementById("toolbox").classList.toggle("open"));
+const toolbox = document.getElementById("toolbox");
+document.getElementById("toolbox-toggle").addEventListener("click", () => toolbox.classList.toggle("open"));
+// A tap leaves no pointer to move away, so a tap elsewhere closes it.
+toolbox.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") toolbox.classList.remove("open"); });
+document.addEventListener("pointerdown", e => { if (!toolbox.contains(e.target)) toolbox.classList.remove("open"); });
 async function toggleReviewed(h) {
   const isNowReviewed = !reviewed.has(h.key);
   isNowReviewed ? reviewed.add(h.key) : reviewed.delete(h.key);
