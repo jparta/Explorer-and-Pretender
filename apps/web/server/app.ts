@@ -30,6 +30,9 @@ export function createApp(options: {
   const { commandsClient, reader, log } = options;
   const app = new Hono();
   const closeFunctions = new Set<() => void>();
+  // Whether /readyz has had a PING answered. A client that has never sent a command reports
+  // itself as not connected, so only a client that has answered before can be known to be down.
+  let hasValkeyAnswered = false;
 
   // A request that fails is logged with its stack, and answered 500.
   app.onError((error, c) => {
@@ -94,6 +97,9 @@ export function createApp(options: {
     // A pod that started while Valkey was away listens, but has nothing to serve until its
     // reader loop has started (section 4).
     if (!reader.hasStarted()) return c.text("the reader loop hasn't started", 503);
+    // A PING sent while the client knows it is disconnected would wait in its offline queue,
+    // and the probe, every 2 s, would add one more each time.
+    if (hasValkeyAnswered && !commandsClient.connected) return c.text("Valkey's connection is down", 503);
     const answered = await Promise.race([
       commandsClient.ping().then(() => true),
       Bun.sleep(READY_TIMEOUT_MS).then(() => false),
@@ -101,7 +107,9 @@ export function createApp(options: {
       log.warn("readiness: Valkey refused", { error: describeError(error) });
       return false;
     });
-    return answered ? c.text("ready") : c.text("Valkey doesn't answer", 503);
+    if (!answered) return c.text("Valkey doesn't answer", 503);
+    hasValkeyAnswered = true;
+    return c.text("ready");
   });
 
   app.get("/livez", (c) => c.text("ok"));

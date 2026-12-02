@@ -238,6 +238,27 @@ describe("health checks", () => {
     expect((await web.app.request("/readyz")).status).toBe(200);
   });
 
+  test("/readyz answers 503 without sending a PING once the commands connection that answered before is down", async () => {
+    let isConnected = true;
+    let pingCount = 0;
+    const commands = new Proxy(commandsClient, {
+      get(target, property) {
+        if (property === "connected") return isConnected;
+        if (property === "ping") return () => { pingCount++; return target.ping(); };
+        const value = Reflect.get(target, property);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    await startServer({ commands });
+    expect((await web.app.request("/readyz")).status).toBe(200);
+    expect(pingCount).toBe(1);
+    isConnected = false;
+    expect((await web.app.request("/readyz")).status).toBe(503);
+    expect(pingCount).toBe(1);
+    isConnected = true;
+    expect((await web.app.request("/readyz")).status).toBe(200);
+  });
+
   test("/ serves the test page", async () => {
     await startServer();
     expect(await (await web.app.request("/")).text()).toBe("<p>test page</p>");

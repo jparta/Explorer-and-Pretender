@@ -134,7 +134,7 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 
 ## 4. Health checks (D29, D76, D78)
 
-- **`/readyz`** answers `503` until the reader loop has started ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); after that it sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise.
+- **`/readyz`** answers `503` until the reader loop has started ([§2.2](#22-the-reader-loop-one-per-pod-shared-by-all-its-browsers)); after that it sends `PING` on the commands connection and answers `200` if Valkey answers within 1 s, `503` otherwise. Once a `PING` has been answered, a later probe that finds the client disconnected answers `503` at once without sending one: it would only wait in the offline queue, one more every 2 s. Before the first answer it can't tell, because a client that hasn't sent a command yet reports itself as not connected.
 - **`/livez`** answers `200` while the process runs.
 
 **While Valkey is away,** `/readyz` fails on both pods, and Kubernetes removes them from the Service's endpoint list: the Service sends them no new connections. That's all a failed readiness check does. The pods keep running and aren't restarted (only a failed liveness check restarts a container), and the connections they already have stay open, since the routing only steers new ones. Those browsers get the waiting entries once Valkey is back, and the pods rejoin the Service at their next successful check.
@@ -177,7 +177,7 @@ Tests check behaviour at the boundaries, against a throwaway Valkey with the clu
 - **The reader loop:** entries reach a subscribed listener; a new Session's stream is followed from its `session-start`; an ended Session's stream is removed from the loop's list after its `session-end` has been passed on, or, for a Session that had ended before the loop started, once no slot shows it; reading resumes after Valkey restarts, with nothing missed.
 - **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a reconnect that finds nothing new leaves the browser's cursor as it was, so a second reconnect resumes from the same place; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none.
 - **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
-- **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`.
+- **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`. `/readyz` sends no `PING` while the client that answered before is disconnected.
 - **Shutdown:** the SSE connections close after the wait.
 - **End to end:** checked by hand in the cluster: the test page and `/events` through Tilt's port forward, and a pod's shutdown.
 
