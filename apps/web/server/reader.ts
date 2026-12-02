@@ -93,7 +93,7 @@ export class ReaderLoop {
       const ids = [...this.lastIdByStream.values()];
       try {
         const reply = await client.send("XREAD", ["BLOCK", String(blockMs), "STREAMS", ...keys, ...ids]);
-        if (reply) this.passOn(reply);
+        if (reply) this.decodeAndPublishEntries(reply);
       } catch (error) {
         if (this.isStopping) break;
         // A read already sent when the connection dropped fails like this; the client is
@@ -109,7 +109,7 @@ export class ReaderLoop {
   }
 
   // Passes on a read's entries in the order they were written, across streams.
-  private passOn(reply: unknown): void {
+  private decodeAndPublishEntries(reply: unknown): void {
     const entries: { streamKey: string; id: string; fields: string[] }[] = [];
     const streams = Array.isArray(reply) ? (reply as [string, unknown][]) : Object.entries(reply as Record<string, unknown>);
     for (const [streamKey, streamEntries] of streams) {
