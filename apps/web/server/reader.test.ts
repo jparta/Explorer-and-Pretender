@@ -103,6 +103,28 @@ test("a Session that had already ended when it started is dropped once no slot s
   ]);
 });
 
+test("entries of different streams written in the same millisecond reach the listeners with the slots stream first", async () => {
+  // Chosen IDs make the tie certain: both entries are milliseconds 5, with sequence 0 in each stream.
+  await valkey.adminClient.send("XADD", [SLOT_STATES_KEY, "1-0", ...toStreamFields({ type: "slots", slots: [{ state: "running", sessionId: "s1" }] })]);
+  await startReader();
+  const slotsFields = toStreamFields({ type: "slots", slots: [{ state: "running", sessionId: "s1" }] });
+  const messageFields = toStreamFields(message("same millisecond"));
+  // One script, so both entries are there when the loop's blocked read returns.
+  await valkey.adminClient.send("EVAL", [
+    "local n = tonumber(ARGV[1]); redis.call('XADD', KEYS[1], '5-0', unpack(ARGV, 2, n + 1)); redis.call('XADD', KEYS[2], '5-0', unpack(ARGV, n + 2))",
+    "2",
+    SLOT_STATES_KEY,
+    sessionKey("s1"),
+    String(slotsFields.length),
+    ...slotsFields,
+    ...messageFields,
+  ]);
+  expect(await receivedCount(2)).toEqual([
+    [SLOT_STATES_KEY, "slots"],
+    [sessionKey("s1"), "message"],
+  ]);
+});
+
 test("when its connection drops, it reads again from where it was, with nothing missed", async () => {
   await startSession("s1", 0);
   await writeSlotStates([{ state: "running", sessionId: "s1" }]);
