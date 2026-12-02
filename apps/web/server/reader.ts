@@ -51,7 +51,7 @@ export class ReaderLoop {
 
   constructor(
     private readonly options: {
-      // Used only by this loop: a blocking read holds up its whole connection (section 2.1).
+      // Used only by this loop, which closes it on stop(): a blocking read holds up its whole connection (section 2.1).
       client: RedisClient;
       log: Logger;
       blockMs: number; // how long one read waits for a new entry before it reads again
@@ -76,8 +76,21 @@ export class ReaderLoop {
   }
 
   // Begins each stream at its current last entry, so only new entries are passed on,
-  // then starts reading.
+  // then starts reading. A stop() meanwhile ends the start without an error.
   async start(): Promise<void> {
+    try {
+      await this.readWhereStreamsStand();
+    } catch (error) {
+      // stop() closed the connection, which fails the read this was waiting for.
+      if (this.isStopping) return;
+      throw error;
+    }
+    if (this.isStopping) return;
+    this.isStarted = true;
+    this.running = this.readUntilStopped();
+  }
+
+  private async readWhereStreamsStand(): Promise<void> {
     const lastSlotStates = await this.readLastEntry(SLOT_STATES_KEY);
     this.lastIdByStream.set(SLOT_STATES_KEY, lastSlotStates?.id ?? FROM_THE_BEGINNING);
     if (lastSlotStates?.event?.type === "slots") {
@@ -90,14 +103,14 @@ export class ReaderLoop {
         if (lastEntry?.event?.type === "session-end") this.endedStreams.add(key);
       }
     }
-    this.isStarted = true;
-    this.running = this.readUntilStopped();
   }
 
-  // Resolves once the read under way has returned, at most blockMs later while Valkey
-  // answers. While it's away that read waits in the client's offline queue, and so does this.
+  // Closes the reader's connection, which fails the read under way even while Valkey is away
+  // (it would otherwise wait in the client's offline queue), then resolves once the loop has
+  // ended. The loop reads no more after this: its connection is gone.
   async stop(): Promise<void> {
     this.isStopping = true;
+    this.options.client.close();
     await this.running;
   }
 

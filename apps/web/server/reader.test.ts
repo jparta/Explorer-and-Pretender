@@ -135,6 +135,31 @@ test("when its connection drops, it reads again from where it was, with nothing 
   expect(await receivedCount(1)).toEqual([[sessionKey("s1"), "message"]]);
 });
 
+test("stop() returns although a read is stuck waiting for Valkey, because it closes the reader's connection", async () => {
+  // A connection that has lost Valkey: its read waits, and fails only once the connection is closed.
+  let failStuckRead = () => {};
+  const fakeClientWithStuckRead = {
+    xrevrange: async () => [],
+    send: () => new Promise((_, reject) => { failStuckRead = () => reject(new Error("Connection closed")); }),
+    close: () => failStuckRead(),
+  } as unknown as RedisClient;
+  reader = new ReaderLoop({ client: fakeClientWithStuckRead, log: quietLog, blockMs: 200, retryPauseMs: 50 });
+  await reader.start();
+  await Bun.sleep(20);
+  const stopped = await Promise.race([reader.stop().then(() => "stopped"), Bun.sleep(1000).then(() => "still waiting")]);
+  expect(stopped).toBe("stopped");
+});
+
+test("a stop() while start() still waits for Valkey ends that start without an error, and nothing counts as started", async () => {
+  const clientWithoutValkey = connectValkey("valkey://web:unused@127.0.0.1:1"); // nothing listens on port 1
+  reader = new ReaderLoop({ client: clientWithoutValkey, log: quietLog, blockMs: 200, retryPauseMs: 50 });
+  const startOutcome = reader.start().then(() => "ended", (error) => `failed: ${error.message}`);
+  await Bun.sleep(100);
+  await reader.stop();
+  expect(await startOutcome).toBe("ended");
+  expect(reader.hasStarted()).toBe(false);
+});
+
 test("hasStarted is false until start() has read where each stream stands", async () => {
   reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, retryPauseMs: 50 });
   expect(reader.hasStarted()).toBe(false);

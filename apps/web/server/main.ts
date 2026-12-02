@@ -48,7 +48,9 @@ async function startWebServer() {
   // if it's away: a pod that isn't listening fails /livez and gets restarted, while one
   // that listens stays up and answers /readyz with 503 until the loop has started (section 4).
   reader.start().then(
-    () => log.info("reader loop started"),
+    () => {
+      if (reader.hasStarted()) log.info("reader loop started");
+    },
     (error) => {
       log.error("start-up failed", errorFields(error));
       process.exit(1);
@@ -65,7 +67,6 @@ async function startWebServer() {
       web.closeAllConnections();
       await reader.stop();
       await server.stop();
-      readerClient.close();
       commandsClient.close();
       log.info("shut down");
       process.exit(0);

@@ -120,9 +120,9 @@ On SIGTERM, Kubernetes has already removed the pod from the Service's endpoint l
 
 1. waits 5 s, so every node's routing has caught up and no new connection reaches it. Meanwhile it keeps serving its open connections as usual;
 2. closes its open SSE connections; their browsers reconnect, now to the other pod, and resume from their cursors (S4.12);
-3. stops the reader loop, which first lets its current read finish (at most 5 s), closes its Valkey connections, and exits.
+3. stops the reader loop, which closes its own Valkey connection so that the read under way ends at once, even while Valkey is away, then closes the other connection and exits. A loop that is still starting, waiting for Valkey, is ended the same way, and that doesn't count as a failed start.
 
-That takes 5 to 10 s; in the cluster it took 8 s. Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
+That takes a little over 5 s, the wait in step 1 (before the reader closed its own connection it waited for its current read, up to 5 s more, and took 8 s in the cluster). Kubernetes gives a pod 30 s to exit by itself before it kills it, so there's room to spare.
 
 The other way a pod ends is a failed start of the reader loop: it logs the error with its stack and exits with code 1 at once, without these steps, and Kubernetes restarts it. The start doesn't fail while Valkey is merely away, since it waits in the client's offline queue; a failure means something is wrong, such as Valkey refusing a command. Its open connections, if any, are cut without step 2.
 
@@ -158,7 +158,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 - **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76-d78), on the web port.
 - **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
-- **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes 5 to 10 s ([§2.5 Shutdown](#25-shutdown-d74)).
+- **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.5 Shutdown](#25-shutdown-d74)).
 - **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. Bun's dev server with hot reloading ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16) comes with the React front end; the test page needs neither.
 
 ## 7. Failure behaviour
@@ -176,7 +176,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 
 Tests check behaviour at the boundaries, against a throwaway Valkey with the cluster's user list, logged in as the `web` user, so a missing permission fails them (as for the runner):
 
-- **The reader loop:** entries reach a subscribed listener; a new Session's stream is followed from its `session-start`; an ended Session's stream is removed from the loop's list after its `session-end` has been passed on, or, for a Session that had ended before the loop started, once no slot shows it; reading resumes after Valkey restarts, with nothing missed.
+- **The reader loop:** entries reach a subscribed listener; a new Session's stream is followed from its `session-start`; an ended Session's stream is removed from the loop's list after its `session-end` has been passed on, or, for a Session that had ended before the loop started, once no slot shows it; reading resumes after Valkey restarts, with nothing missed; a stop returns while a read is stuck, and ends an unfinished start without an error; entries of different streams written in the same millisecond come slots stream first.
 - **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a reconnect that finds nothing new leaves the browser's cursor as it was, so a second reconnect resumes from the same place; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none, and so does one that names a slot the server doesn't have (it would otherwise make the cursor as long as the number says).
 - **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
 - **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`. `/readyz` sends no `PING` while the client that answered before is disconnected.
