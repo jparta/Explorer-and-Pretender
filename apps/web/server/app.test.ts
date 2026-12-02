@@ -184,6 +184,17 @@ describe("GET /events", () => {
     ]);
   });
 
+  test("a cursor with an ID too large for Valkey counts as none", async () => {
+    await startSession("s1", 0);
+    await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+    await startServer();
+    // 2^64, one more than either part of a stream ID can be.
+    for (const id of ["18446744073709551616-0", "1-18446744073709551616", "18446744073709551615-18446744073709551615"]) {
+      const events = openEvents(`0:s1@${id}`);
+      expect((await events.waitFor(2))[1]).toEqual({ type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" });
+    }
+  });
+
   test("an entry written during the catch-up read is sent once, with nothing missing", async () => {
     await startSession("s1", 0);
     const seenId = await write(sessionKey("s1"), message("seen"));
