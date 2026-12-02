@@ -1,16 +1,16 @@
 // Ordering Valkey stream IDs, "<milliseconds>-<sequence>".
 import { describe, expect, test } from "bun:test";
-import { compareIdsAcrossStreams, compareStreamIds } from "./stream-ids.ts";
+import { compareIdsAcrossStreams, compareIdsWithinStream } from "./stream-ids.ts";
 
-describe("compareStreamIds, for two IDs of the same stream", () => {
+describe("compareIdsWithinStream, for two IDs of the same stream", () => {
   test("orders by milliseconds first, though the sequence restarts at 0 in a new millisecond", () => {
-    expect(compareStreamIds("100-5", "101-0")).toBeLessThan(0);
-    expect(compareStreamIds("101-0", "100-5")).toBeGreaterThan(0);
+    expect(compareIdsWithinStream("100-5", "101-0")).toBeLessThan(0);
+    expect(compareIdsWithinStream("101-0", "100-5")).toBeGreaterThan(0);
   });
   test("orders by sequence within the same millisecond, and compares numbers, not text", () => {
-    expect(compareStreamIds("100-0", "100-1")).toBeLessThan(0);
-    expect(compareStreamIds("100-9", "100-10")).toBeLessThan(0);
-    expect(compareStreamIds("100-1", "100-1")).toBe(0);
+    expect(compareIdsWithinStream("100-0", "100-1")).toBeLessThan(0);
+    expect(compareIdsWithinStream("100-9", "100-10")).toBeLessThan(0);
+    expect(compareIdsWithinStream("100-1", "100-1")).toBe(0);
   });
 });
 

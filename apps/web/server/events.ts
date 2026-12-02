@@ -5,7 +5,7 @@ import type { RedisClient } from "bun";
 import { fromStreamFields, type Logger, SLOT_STATES_KEY, type SlotStateWithSession, sessionKey } from "@exhibition/shared";
 import { type Cursor, formatCursor, parseCursor } from "./cursor.ts";
 import { type LiveEntry, type ReaderLoop, StreamEvent } from "./reader.ts";
-import { compareStreamIds } from "./stream-ids.ts";
+import { compareIdsWithinStream } from "./stream-ids.ts";
 
 const SESSION_KEY_PREFIX = sessionKey("");
 
@@ -94,7 +94,7 @@ export class ConnectionHandler {
   // says which slot a Session entry belongs to, when the slot states don't say yet.
   private async sendIfNew(entry: LiveEntry, slotIndex?: number): Promise<void> {
     const lastSentId = this.lastSentIdByStream.get(entry.streamKey);
-    if (lastSentId && compareStreamIds(entry.id, lastSentId) <= 0) return;
+    if (lastSentId && compareIdsWithinStream(entry.id, lastSentId) <= 0) return;
 
     const { event } = entry;
     if (event.type === "slots") {
