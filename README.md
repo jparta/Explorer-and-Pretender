@@ -11,6 +11,7 @@ This is a learning project by Joonatan Partanen.
 - [Decisions](docs/decisions.md)
 - [Changes guidance](docs/changes.md)
 - [Phase 1 spec](docs/phase-1/spec.md) and [architecture](docs/phase-1/architecture.md)
+- [Trial runs](docs/phase-1/trial-runs.md): what to measure and watch before settling the open values
 
 The documents, and comments in the code and manifests, refer to decisions by number, such as D36, and to spec requirements the same way, such as S2.4.
 

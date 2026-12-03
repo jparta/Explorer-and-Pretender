@@ -127,9 +127,9 @@ sequenceDiagram
 
 ## 3. Logs
 
-One JSON object per line on stdout (D47), with `slot` and `sessionId` where they apply. What gets logged: start-up, each slot state change, each Session start, Codeword and ending, each call's cost with the day's total, failed calls with their HTTP status, cut-off messages, unreadable data, and errors. Errors caught at the top level (a failed start-up, a failed tick, a failed Session, an ending that couldn't be written, a failed write of the slot states) are logged with their stack, so a failure can be traced from the logs alone. The start-up wait for Valkey is the exception: it repeats every few seconds while Valkey is away, so it logs only a short message, without a stack.
+One JSON object per line on stdout (D47), with `slot` and `sessionId` where they apply. What gets logged: start-up, each slot state change, each Session start, pacing, Codeword and ending, each call's cost with the day's total, one line per model call with its outcome, duration, length and token counts (for the [trial-run report](../trial-runs.md)), failed calls with their HTTP status, cut-off messages, unreadable data, and errors. Errors caught at the top level (a failed start-up, a failed tick, a failed Session, an ending that couldn't be written, a failed write of the slot states) are logged with their stack, so a failure can be traced from the logs alone. The start-up wait for Valkey is the exception: it repeats every few seconds while Valkey is away, so it logs only a short message, without a stack.
 
-Each Session's Codeword is logged when it's chosen, which helps when checking why a Session did or didn't end as *found*. Message text isn't logged: messages can be long and come every few seconds, so they would swamp the log, and while a Session lasts its stream holds them anyway.
+Each Session's Codeword is logged when it's chosen, which helps when checking why a Session did or didn't end as *found*. Message text isn't logged by default: messages can be long and come every few seconds, so they would swamp the log, and while a Session lasts its stream holds them anyway. `LOG_MESSAGE_TEXT=true` adds each answered call's text to its line, for trial runs.
 
 ## 4. Health check
 
@@ -153,6 +153,7 @@ The runner has no readiness probe, since nothing sends it traffic (D29).
 | Explorer's model | `EXPLORER_MODEL` | S5.1 |
 | Pretender's model | `PRETENDER_MODEL` | S5.1 |
 | Reasoning effort, per role | `EXPLORER_REASONING_EFFORT`, `PRETENDER_REASONING_EFFORT` | Spec §7. Sent to OpenRouter as `reasoning.effort`; for Claude models OpenRouter turns it into a share of `MAX_MESSAGE_TOKENS` for reasoning, and `none` turns reasoning off. Claude needs `MAX_MESSAGE_TOKENS` above that budget, which is at least 1,024 tokens, so a low maximum with reasoning on makes every call fail ([OpenRouter: reasoning tokens](https://openrouter.ai/docs/use-cases/reasoning-tokens), checked November 2026) |
+| Whether the log holds message text | `LOG_MESSAGE_TEXT` | For trial runs ([§3](#3-logs)) |
 | Valkey's address | `VALKEY_HOST`, `VALKEY_PORT` | The Valkey Service's name and port |
 
 The values are in `runner-config`, in `deploy/base/runner/kustomization.yaml`, plus the shared settings ([shared component doc §4](shared.md#4-settings)). The runner checks its own and the shared ones together, so an invalid or missing value stops it at start-up with one error naming every bad variable.
@@ -217,6 +218,7 @@ The tests need Docker: those touching Valkey start a throwaway Valkey container 
 - **Model calls,** against a fake provider: the request, cost, cut-off messages, OpenRouter's limit refusals under either status, failures with their status, timeouts and stopping, and which of these count the configured cost.
 - **Kinds of Pretender:** every kind has a prompt, word lists and, in the deployed config, a cost per role.
 - **A Session,** with scripted models on a fake clock, where sleeping only moves the clock, so pacing is checked exactly and the tests take no time.
+- **The trial-run report:** its figures from log lines.
 - **Valkey operations:** every read and write, expiry times and the fallbacks for unreadable data included.
 - **Slot loops,** with fake Sessions that end or fail when the test says.
 - **The happy path, end to end** (`runner.test.ts`): a watched slot runs a whole Session through the real slot loop, conversation, model calls and Valkey operations, with the real prompts and word lists, until the Explorer finds the Codeword. It checks only what crosses the runner's boundaries: what it sends the provider and what it leaves in Valkey.
