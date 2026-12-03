@@ -769,11 +769,11 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D80 — A model call without a known cost counts as its kind and role's 95th-percentile cost
 
-**Decision:** When a call's cost isn't known, the runner adds a configured cost to the day's spend instead of nothing: the 95th-percentile cost of calls for that kind of Pretender and role, set in the runner's configuration. This covers calls answered without a reported cost, calls that time out and calls cancelled by a stop. It doesn't cover calls the provider refuses with an error.
+**Decision:** When a call's cost isn't known, the runner adds a configured cost to the day's spend instead of nothing: the 95th-percentile cost of calls for that kind of Pretender and role, set in the runner's configuration. This covers calls answered without a reported cost, calls that time out and calls cancelled by a stop. It doesn't cover calls the provider refuses with an error, or connections to the provider that fail.
 
 **Alternatives:** Counting such calls as 0, with a warning for an answer without a cost, as the runner did until now; charging refused calls too.
 
-**Why:** So that the daily cap isn't overshot because of an error in cost tracking. A refused call is probably not billed, which isn't verified.
+**Why:** So that the daily cap isn't overshot because of an error in cost tracking. A refused call is probably not billed, which isn't verified. A failed connection did not reach the provider; one that drops after the request arrived can't be told apart from it, so such a call counts as nothing even if billed.
 
 **Watch out:** A percentile needs measured calls, so the trial runs set the values, and they must be set again whenever a model changes.
 
