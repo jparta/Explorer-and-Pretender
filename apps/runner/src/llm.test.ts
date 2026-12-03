@@ -146,6 +146,11 @@ describe("callModel", () => {
     expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
   });
 
+  test.each(["", "null"])("an answer with the body %p is a failure that counts the configured cost (D80)", async (body) => {
+    respond = () => new Response(body, { headers: { "content-type": "application/json" } });
+    expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
+  });
+
   test("never retries by itself: the runner does its own retries", async () => {
     respond = () => new Response("unavailable", { status: 503 });
     await call();

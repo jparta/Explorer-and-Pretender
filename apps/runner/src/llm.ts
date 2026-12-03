@@ -8,7 +8,7 @@ export type ChatMessage = OpenAI.Chat.ChatCompletionMessageParam;
 
 // Per model call: generous while the models are tried, so slow reasoning isn't cut off
 // (a timed-out call may still be billed). Three tries of
-// this, plus the waits between them (which the provider can lengthen with Retry-After),
+// this, plus the waits between them (which the provider can lengthen with Retry-After, up to a maximum),
 // is the longest a Session can stand still before it ends as interrupted (runner
 // component doc, section 2.3).
 export const MODEL_CALL_TIMEOUT_MS = 5 * 60_000;
@@ -73,12 +73,13 @@ export async function callModel(request: {
     return toFailedResult(error, request.costDollarsIfUnknown);
   }
 
-  const reportedCostDollars = (completion.usage as OpenRouterUsage | undefined)?.cost;
+  const reportedCostDollars = (completion?.usage as OpenRouterUsage | undefined)?.cost;
   // The spend cap then rests on an estimate (D80), so it's worth a warning.
   if (reportedCostDollars === undefined) (request.log ?? defaultLog).warn("model call reported no cost", { model: request.model });
   const costDollars = reportedCostDollars ?? request.costDollarsIfUnknown;
-  // Some provider errors arrive as a 200 response without choices.
-  const choice = completion.choices?.[0];
+  // Some provider errors arrive as a 200 response without choices, and a 200 with an
+  // empty body leaves no completion at all.
+  const choice = completion?.choices?.[0];
   const isCostEstimatedField = reportedCostDollars === undefined ? ({ isCostEstimated: true } as const) : {};
 
   const text = choice?.message?.content ?? "";
