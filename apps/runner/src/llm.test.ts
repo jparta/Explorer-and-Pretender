@@ -157,7 +157,7 @@ describe("callModel", () => {
     expect(await result).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05 });
   });
 
-  test("counts the configured cost when the connection fails: only a refusal is known to be free (D80)", async () => {
+  test("counts nothing when the connection to the provider fails (D80)", async () => {
     const result = await callModel({
       client: createModelClient({ baseUrl: "http://localhost:1", apiKey: "test", timeoutMs: 5_000 }),
       model: "test-model",
@@ -167,6 +167,6 @@ describe("callModel", () => {
       signal: new AbortController().signal,
       costDollarsIfUnknown: 0.05,
     });
-    expect(result).toMatchObject({ ok: false, costDollars: 0.05, isCostEstimated: true });
+    expect(result).toMatchObject({ ok: false, costDollars: 0 });
   });
 });

@@ -103,7 +103,9 @@ function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResu
     const message = error.message.startsWith(String(error.status)) ? error.message : `${error.status} ${error.message}`;
     return { ok: false, reason, errorMessage: message, costDollars: 0 };
   }
-  // No HTTP status: a connection error, a timeout or a stop. The call may have reached the
-  // model and be billed; only a refusal is taken to be free (D80).
+  // No HTTP status. A call that timed out or was stopped may have reached the model and be
+  // billed (D80); a failed connection counts as nothing, like a refusal.
+  const mayBeBilled = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
+  if (!mayBeBilled) return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: 0 };
   return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: costDollarsIfUnknown, isCostEstimated: true };
 }
