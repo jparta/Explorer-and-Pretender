@@ -165,6 +165,14 @@ describe("callModel", () => {
     expect(await call({ timeoutMs: 50 })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05 });
   });
 
+  test("gives up on an answer that starts and then stalls", async () => {
+    respond = () =>
+      new Response(new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode('{"id": "gen-1",')) }), {
+        headers: { "content-type": "application/json" },
+      });
+    expect(await call({ timeoutMs: 100 })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
+  }, 3_000);
+
   test("stops when the Session is stopped", async () => {
     respond = async () => {
       await Bun.sleep(500);
