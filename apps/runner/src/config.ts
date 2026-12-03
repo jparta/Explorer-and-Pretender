@@ -34,6 +34,8 @@ const RunnerEnvironment = SharedEnvironment.extend({
   // How much each model reasons before answering; to be tried in the trial runs.
   EXPLORER_REASONING_EFFORT: z.enum(REASONING_EFFORTS),
   PRETENDER_REASONING_EFFORT: z.enum(REASONING_EFFORTS),
+  // Whether the log holds each message's text, for judging play in trial runs.
+  LOG_MESSAGE_TEXT: z.enum(["true", "false"]),
   VALKEY_HOST: z.string().min(1),
   VALKEY_PORT: positiveWholeNumber,
 });
@@ -49,6 +51,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     intermissionSeconds: parsedEnv.INTERMISSION_SECONDS,
     dailySpendCapDollars: parsedEnv.DAILY_SPEND_CAP_DOLLARS,
     maxMessageTokens: parsedEnv.MAX_MESSAGE_TOKENS,
+    isMessageTextLogged: parsedEnv.LOG_MESSAGE_TEXT === "true",
     llmBaseUrl: parsedEnv.LLM_BASE_URL,
     model: { explorer: parsedEnv.EXPLORER_MODEL, pretender: parsedEnv.PRETENDER_MODEL },
     reasoningEffort: { explorer: parsedEnv.EXPLORER_REASONING_EFFORT, pretender: parsedEnv.PRETENDER_REASONING_EFFORT },

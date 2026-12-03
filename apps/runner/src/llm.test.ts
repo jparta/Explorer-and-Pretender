@@ -92,7 +92,7 @@ describe("callModel", () => {
   test("an empty message cut off at the cap is a failure that still cost money", async () => {
     // A reasoning model can spend the whole cap on reasoning.
     respond = () => answer("", "length");
-    expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.0012 });
+    expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.0012, wasCutOff: true });
   });
 
   test.each([402, 403])("the key's own limit, under status %d, is recognized by OpenRouter's limit_source", async (status) => {
@@ -149,6 +149,16 @@ describe("callModel", () => {
   test.each(["", "null"])("an answer with the body %p is a failure that counts the configured cost (D80)", async (body) => {
     respond = () => new Response(body, { headers: { "content-type": "application/json" } });
     expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
+  });
+
+  test("passes on the token counts the provider reports", async () => {
+    respond = () => answer("pwd", "stop", { cost: 0.001, prompt_tokens: 90, completion_tokens: 40, completion_tokens_details: { reasoning_tokens: 25 } });
+    expect(await call()).toMatchObject({ inputTokens: 90, outputTokens: 40, reasoningTokens: 25 });
+  });
+
+  test("an empty answer keeps its token counts, to show what it was spent on", async () => {
+    respond = () => answer("", "length", { cost: 0.001, prompt_tokens: 90, completion_tokens: 200 });
+    expect(await call()).toMatchObject({ ok: false, outputTokens: 200 });
   });
 
   test("never retries by itself: the runner does its own retries", async () => {

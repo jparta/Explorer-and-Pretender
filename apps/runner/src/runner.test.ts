@@ -4,6 +4,7 @@
 // served from this test process. Checks only what crosses the runner's boundaries: what
 // it sends the provider, and what it leaves in Valkey. Needs Docker.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { PACING_FACTOR } from "./session.ts";
 import type { RedisClient } from "bun";
 import { PRESENCE_KEY, SLOT_STATES_KEY, type SlotStatesEvent, sessionKey, spendKey, utcDate, watchingKey } from "@exhibition/shared";
 import { startValkey, type TestValkey } from "@exhibition/shared/testing";
@@ -55,8 +56,11 @@ afterAll(() => {
   provider.stop(true);
 });
 
-test("a watched slot runs a Session until the Explorer finds the Codeword", async () => {
+test.each([true, false])("a watched slot runs a Session until the Explorer finds the Codeword (message text logged: %p)", async (isMessageTextLogged) => {
+  await valkey.adminClient.send("FLUSHALL", []);
+  requests.length = 0;
   const config = loadRunnerConfig({
+    LOG_MESSAGE_TEXT: String(isMessageTextLogged),
     EXPLORER_MODEL: "test/explorer",
     PRETENDER_MODEL: "test/pretender",
     LLM_BASE_URL: `http://localhost:${provider.port}/v1`,
@@ -76,6 +80,16 @@ test("a watched slot runs a Session until the Explorer finds the Codeword", asyn
     REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "1000000",
   });
   const store = new ValkeyStore(client);
+  const callLines: Record<string, unknown>[] = [];
+  const pacingLines: Record<string, unknown>[] = [];
+  const log = {
+    info: (msg: string, fields?: Record<string, unknown>) => {
+      if (msg === "Session pacing") pacingLines.push(fields!);
+      if (msg === "model call finished") callLines.push(fields!);
+    },
+    warn: () => {},
+    error: () => {},
+  };
   const slots = new SlotLoops({
     store,
     slotCount: config.slotCount,
@@ -89,6 +103,7 @@ test("a watched slot runs a Session until the Explorer finds the Codeword", asyn
       store,
       prompts: await loadPrompts(),
       words: await loadWordLists("terminal"),
+      log,
     }),
   });
 
@@ -114,6 +129,13 @@ test("a watched slot runs a Session until the Explorer finds the Codeword", asyn
   ]);
   expect((await slotStates())[0]).toEqual({ state: "intermission", sessionId });
   expect(Number(await valkey.adminClient.send("GET", [spendKey(utcDate())]))).toBeCloseTo(3 * COST_PER_CALL_DOLLARS);
+
+  // The run's pacing, and one line per call, for the trial-run report.
+  expect(pacingLines).toEqual([{ slot: 0, sessionId, pacingFactor: PACING_FACTOR, revealRateCharsPerSecond: { explorer: 1000000, pretender: 1000000 } }]);
+  expect(callLines).toHaveLength(3);
+  expect(callLines[0]).toMatchObject({ sessionId, role: "explorer", model: "test/explorer", outcome: "ok", wasCutOff: false, answerChars: 2, costDollars: COST_PER_CALL_DOLLARS, isCostEstimated: false });
+  expect(callLines[0]!.durationMs).toBeGreaterThanOrEqual(0);
+  expect(callLines[0]!.messageText).toBe(isMessageTextLogged ? "ls" : undefined);
 
   // The provider got each role's own model, with the API key.
   expect(requests.map((r) => r.model)).toEqual(["test/explorer", "test/pretender", "test/explorer"]);

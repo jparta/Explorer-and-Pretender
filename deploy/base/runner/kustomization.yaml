@@ -26,5 +26,7 @@ configMapGenerator:
       # of Pretender and role (D80). Placeholders until measured (docs/changes.md).
       - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.01
       - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.01
+      # Verbose logging: "true" adds each message's text to the log.
+      - LOG_MESSAGE_TEXT=false
       - VALKEY_HOST=valkey
       - VALKEY_PORT=6379

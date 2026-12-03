@@ -8,7 +8,7 @@ import { makeCodeword, type WordLists } from "./codeword.ts";
 import type { RunnerConfig } from "./config.ts";
 import { callModel } from "./llm.ts";
 import { log as defaultLog } from "./log.ts";
-import { fillPrompt, runSession } from "./session.ts";
+import { fillPrompt, PACING_FACTOR, runSession } from "./session.ts";
 import type { RunSession } from "./slots.ts";
 import type { ValkeyStore } from "./store.ts";
 
@@ -43,6 +43,8 @@ export function makeRunSession(options: {
     const codeword = makeCodeword(words);
     // Logged for debugging, such as checking why a Session did or didn't end as found.
     log.info("Codeword chosen", { slot: slotIndex, sessionId, codeword });
+    // For the trial-run report: pauses are worked out from the run's own pacing.
+    log.info("Session pacing", { slot: slotIndex, sessionId, pacingFactor: PACING_FACTOR, revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond });
     return runSession(
       {
         codeword,
@@ -56,6 +58,7 @@ export function makeRunSession(options: {
       },
       {
         callModel: async (role, messages, signal) => {
+          const startedAtMs = Date.now();
           const result = await callModel({
             client: modelClient,
             model: config.model[role],
@@ -69,6 +72,24 @@ export function makeRunSession(options: {
             log.warn("model call failed", { slot: slotIndex, sessionId, role, reason: result.reason, error: result.errorMessage });
           }
           if (result.ok && result.wasCutOff) log.info("message cut off at the length cap", { slot: slotIndex, sessionId, role });
+          // Everything the trial-run report needs about one call, on one line.
+          const { inputTokens, outputTokens, reasoningTokens, costDollars, isCostEstimated = false } = result;
+          log.info("model call finished", {
+            slot: slotIndex,
+            sessionId,
+            role,
+            model: config.model[role],
+            outcome: result.ok ? "ok" : result.reason,
+            wasCutOff: result.wasCutOff ?? false,
+            durationMs: Date.now() - startedAtMs,
+            answerChars: result.ok ? result.text.length : 0,
+            inputTokens,
+            outputTokens,
+            reasoningTokens,
+            costDollars,
+            isCostEstimated,
+            ...(config.isMessageTextLogged && result.ok ? { messageText: result.text } : {}),
+          });
           return result;
         },
         write: (event) => store.writeEvent(sessionId, event),

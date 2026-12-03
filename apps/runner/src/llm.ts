@@ -21,18 +21,23 @@ export const MODEL_CALL_TIMEOUT_MS = 5 * 60_000;
 export const REASONING_EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
-export type ModelResult =
+// What an answered call used, as far as the provider reports it.
+export type TokenCounts = { inputTokens?: number; outputTokens?: number; reasoningTokens?: number };
+
+export type ModelResult = TokenCounts & ModelOutcome;
+
+type ModelOutcome =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
   | { ok: true; text: string; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
   // retryAfterSeconds: how long the provider asked to wait before the next try.
-  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number };
+  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number; wasCutOff?: true };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
 // they're only missing from its types.
-type OpenRouterUsage = { cost?: number };
+type OpenRouterUsage = { cost?: number; prompt_tokens?: number; completion_tokens?: number; completion_tokens_details?: { reasoning_tokens?: number } };
 type OpenRouterError = { metadata?: { limit_source?: string } };
 
 export function createModelClient(options: { baseUrl: string; apiKey: string; timeoutMs: number }): OpenAI {
@@ -73,7 +78,9 @@ export async function callModel(request: {
     return toFailedResult(error, request.costDollarsIfUnknown);
   }
 
-  const reportedCostDollars = (completion?.usage as OpenRouterUsage | undefined)?.cost;
+  const usage = completion?.usage as OpenRouterUsage | undefined;
+  const tokenCounts = readTokenCounts(usage);
+  const reportedCostDollars = usage?.cost;
   // The spend cap then rests on an estimate (D80), so it's worth a warning.
   if (reportedCostDollars === undefined) (request.log ?? defaultLog).warn("model call reported no cost", { model: request.model });
   const costDollars = reportedCostDollars ?? request.costDollarsIfUnknown;
@@ -87,12 +94,18 @@ export async function callModel(request: {
   // cap on reasoning), is a failure to retry; it may still have cost money. So is an
   // answer the provider ended with an error, whatever text it got before that.
   if (choice?.finish_reason === ("error" as string)) {
-    return { ok: false, reason: "failed", errorMessage: "the provider ended the answer with an error (finish_reason error)", costDollars, ...isCostEstimatedField };
+    return { ok: false, reason: "failed", errorMessage: "the provider ended the answer with an error (finish_reason error)", costDollars, ...isCostEstimatedField, ...tokenCounts };
   }
   if (text === "") {
-    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...isCostEstimatedField };
+    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
-  return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField };
+  return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+}
+
+// Only the counts the provider reports, so a missing one isn't taken for zero.
+function readTokenCounts(usage: OpenRouterUsage | undefined): TokenCounts {
+  const counts = { inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens, reasoningTokens: usage?.completion_tokens_details?.reasoning_tokens };
+  return Object.fromEntries(Object.entries(counts).filter(([, count]) => count !== undefined));
 }
 
 function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResult {
