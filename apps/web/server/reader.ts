@@ -55,7 +55,10 @@ export class ReaderLoop {
       client: RedisClient;
       log: Logger;
       blockMs: number; // how long one read waits for a new entry before it reads again
-      retryPauseMs: number; // the pause after an error other than a dropped connection
+      // The pause after an error other than a dropped connection: this long after the first,
+      // doubling with each further failed read in a row, up to the maximum.
+      firstRetryPauseMs: number;
+      maxRetryPauseMs: number;
     },
   ) {}
 
@@ -115,12 +118,14 @@ export class ReaderLoop {
   }
 
   private async readUntilStopped(): Promise<void> {
-    const { client, log, blockMs, retryPauseMs } = this.options;
+    const { client, log, blockMs, firstRetryPauseMs, maxRetryPauseMs } = this.options;
+    let nextPauseMs = firstRetryPauseMs;
     while (!this.isStopping) {
       const keys = [...this.lastIdByStream.keys()];
       const ids = [...this.lastIdByStream.values()];
       try {
         const reply = await client.send("XREAD", ["BLOCK", String(blockMs), "STREAMS", ...keys, ...ids]);
+        nextPauseMs = firstRetryPauseMs;
         if (reply) this.handleReadReply(reply);
       } catch (error) {
         if (this.isStopping) break;
@@ -131,7 +136,8 @@ export class ReaderLoop {
           continue;
         }
         log.error("reader: read failed, retrying", errorFields(error));
-        await Bun.sleep(retryPauseMs);
+        await Bun.sleep(nextPauseMs);
+        nextPauseMs = Math.min(nextPauseMs * 2, maxRetryPauseMs);
       }
     }
   }

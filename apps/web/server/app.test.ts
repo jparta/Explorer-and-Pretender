@@ -31,6 +31,10 @@ let readerClient: RedisClient;
 let commandsClient: RedisClient;
 let reader: ReaderLoop;
 let web: WebApp;
+let clockMs = 0;
+// Far above what the other tests need; the limit tests set their own.
+const NO_PRACTICAL_LIMITS = { openConnectionsPerAddress: 1_000, requestsPerWindow: 1_000, requestWindowMs: 10_000 };
+let limits = NO_PRACTICAL_LIMITS;
 
 beforeEach(async () => {
   await valkey.adminClient.send("FLUSHALL", []);
@@ -45,7 +49,7 @@ afterEach(async () => {
 });
 
 async function startServer(options: { commands?: RedisClient; startReader?: boolean } = {}) {
-  reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, retryPauseMs: 50 });
+  reader = new ReaderLoop({ client: readerClient, log: quietLog, blockMs: 200, firstRetryPauseMs: 50, maxRetryPauseMs: 200 });
   if (options.startReader !== false) await reader.start();
   web = createApp({
     commandsClient: options.commands ?? commandsClient,
@@ -54,6 +58,9 @@ async function startServer(options: { commands?: RedisClient; startReader?: bool
     keepAliveMs: 1_000,
     testPageHtml: "<p>test page</p>",
     log: quietLog,
+    limits,
+    clientAddressOf: (c) => c.req.header("x-test-address") ?? "10.0.0.1",
+    nowMs: () => clockMs,
   });
 }
 
@@ -299,5 +306,45 @@ describe("health checks", () => {
   test("/ serves the test page", async () => {
     await startServer();
     expect(await (await web.app.request("/")).text()).toBe("<p>test page</p>");
+  });
+});
+
+describe("limits per client address (D81)", () => {
+  beforeEach(() => {
+    limits = { openConnectionsPerAddress: 2, requestsPerWindow: 5, requestWindowMs: 10_000 };
+  });
+  afterEach(() => {
+    limits = NO_PRACTICAL_LIMITS;
+  });
+  const get = (address: string, path = "/") => web.app.request(path, { headers: { "x-test-address": address } });
+
+  test("refuses requests beyond the limit until the window has passed, for that address only", async () => {
+    await startServer();
+    for (let i = 0; i < 5; i++) expect((await get("a")).status).toBe(200);
+    expect((await get("a")).status).toBe(429);
+    expect((await get("b")).status).toBe(200);
+    clockMs += 10_000;
+    expect((await get("a")).status).toBe(200);
+  });
+
+  test("never limits the health checks", async () => {
+    await startServer();
+    for (let i = 0; i < 8; i++) expect((await get("a", "/livez")).status).toBe(200);
+  });
+
+  test("a HEAD request for the events opens no connection, so it uses up none of the limit", async () => {
+    await startServer();
+    for (let i = 0; i < 3; i++) await web.app.request("/events", { method: "HEAD", headers: { "x-test-address": "d" } });
+    expect((await get("d", "/events")).status).toBe(200);
+  });
+
+  test("refuses more open event connections than the limit, and allows one again once one closes", async () => {
+    await startServer();
+    const open = [await get("c", "/events"), await get("c", "/events")];
+    expect(open.map((response) => response.status)).toEqual([200, 200]);
+    expect((await get("c", "/events")).status).toBe(429);
+    await open[0]!.body!.cancel();
+    await Bun.sleep(50);
+    expect((await get("c", "/events")).status).toBe(200);
   });
 });

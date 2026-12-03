@@ -3,9 +3,10 @@
 // and the reader loop are passed in, so the tests can run it against a throwaway Valkey.
 import type { RedisClient } from "bun";
 import { describeError, errorFields, type Logger, PRESENCE_KEY, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
+import { ClientLimits, type ClientAddressLimits } from "./client-limits.ts";
 import { ConnectionHandler } from "./events.ts";
 import type { ReaderLoop } from "./reader.ts";
 
@@ -15,7 +16,7 @@ const PresenceRequest = z.object({ focusedSlot: z.number().int().nonnegative() }
 
 export type WebApp = {
   app: Hono;
-  // Ends every open SSE connection, as on shutdown (section 2.5).
+  // Ends every open SSE connection, as on shutdown (section 2.6).
   closeAllConnections: () => void;
 };
 
@@ -26,6 +27,9 @@ export function createApp(options: {
   keepAliveMs: number; // how often a quiet SSE connection gets a comment line, to stay open
   testPageHtml: string;
   log: Logger;
+  limits: ClientAddressLimits;
+  clientAddressOf: (c: Context) => string;
+  nowMs: () => number;
 }): WebApp {
   const { commandsClient, reader, log } = options;
   const app = new Hono();
@@ -40,10 +44,23 @@ export function createApp(options: {
     return c.text("internal error", 500);
   });
 
+  const clientLimits = new ClientLimits(options.limits, options.nowMs);
+  // Every request but the kubelet's health checks counts towards its address's limit (D81).
+  app.use(async (c, next) => {
+    if (c.req.path === "/livez" || c.req.path === "/readyz") return next();
+    if (!clientLimits.countRequestAndCheckLimit(options.clientAddressOf(c))) return c.text("too many requests", 429);
+    return next();
+  });
+
   app.get("/", (c) => c.html(options.testPageHtml));
 
-  app.get("/events", (c) =>
-    streamSSE(c, async (stream) => {
+  app.get("/events", (c) => {
+    // Hono answers HEAD with the GET handler and drops the body, so a stream opened for it
+    // would never be closed.
+    if (c.req.method === "HEAD") return c.body(null);
+    const uncountConnection = clientLimits.countConnectionIfWithinLimit(options.clientAddressOf(c));
+    if (!uncountConnection) return c.text("too many open connections", 429);
+    return streamSSE(c, async (stream) => {
       const handler = new ConnectionHandler({
         commandsClient,
         reader,
@@ -68,10 +85,11 @@ export function createApp(options: {
         clearInterval(keepAlive);
         handler.stop();
         closeFunctions.delete(close);
+        uncountConnection();
         log.info("SSE connection closed", { open: closeFunctions.size });
       }
-    }),
-  );
+    });
+  });
 
   app.post("/presence", async (c) => {
     const slotCount = reader.latestSlotStates()?.length;
