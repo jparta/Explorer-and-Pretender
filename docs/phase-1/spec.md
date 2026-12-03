@@ -67,7 +67,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 ## 6. Cost limits
 
-- **S6.1** Daily spend cap: $2, counted by the exhibition from the cost the provider reports for each call. The count resets at midnight UTC.
+- **S6.1** Daily spend cap: $2, counted by the exhibition from the cost the provider reports for each call, or an estimate when it's unknown (D80). The count resets at midnight UTC.
 - **S6.2** When the cap is reached, the machine sleeps until the day resets: no new Sessions start, and Sessions already running finish. Once a slot has nothing running, it shows a notice saying "Machine is sleeping, come back tomorrow" in place of the waiting state. If the provider's key limit (S6.3) is reached first, or the prepaid credit (S6.4) runs out, a running Session cannot continue: it stops, and the same notice appears below its last message. The notice is friendlier than the grey ending box, looks the way the slot's style dictates, and stays until the day resets, without fading.
 - **S6.3** The API key also has a daily limit at the provider, 10% above the cap, as a backstop in case the exhibition's count goes wrong. The margin leaves room for running Sessions to finish after the cap is reached.
 - **S6.4** The provider account runs on prepaid credit without automatic top-up, so the balance is the absolute ceiling.

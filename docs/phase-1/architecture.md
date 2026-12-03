@@ -134,6 +134,8 @@ The web component serves all of these (D14, D20).
 | `GET /events` | One SSE connection per page, carrying all slots (D21) |
 | `POST /presence` | Body `{ focusedSlot: number }`. Sent when focus or tab visibility changes, and every 5 s while the tab is active. Refreshes `presence` and `watching:{focusedSlot}` |
 
+The web server limits each client address's requests and open event connections, and answers `429` beyond them (D81).
+
 A hidden tab stops sending heartbeats but keeps `/events` open, so its Session keeps appearing at the normal pace (S4.9).
 
 ### 5.1 The SSE stream
@@ -254,7 +256,7 @@ A connected browser receives every event as soon as it is written, so its buffer
 
 ## 8. Spend and sleeping
 
-After each call, the runner reads the cost OpenRouter reports (`usage.cost`, D13). It adds that cost to `spend:{date}` and logs both numbers (S6.5).
+After each call, the runner reads the cost OpenRouter reports (`usage.cost`, D13). It adds that cost, or the configured estimate when the cost is unknown (D80), to `spend:{date}` and logs both numbers (S6.5).
 
 **When the day's spend reaches the cap:**
 - No new Session starts.

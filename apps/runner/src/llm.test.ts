@@ -33,6 +33,7 @@ const call = (options: { timeoutMs?: number; signal?: AbortSignal } = {}) =>
     reasoningEffort: "low",
     messages: [{ role: "user", content: "hello" }],
     signal: options.signal ?? new AbortController().signal,
+    costDollarsIfUnknown: 0.05,
     log,
   });
 
@@ -61,9 +62,9 @@ describe("callModel", () => {
     });
   });
 
-  test("counts a missing cost as 0, for providers that don't report one, and warns, since the spend cap then can't work", async () => {
+  test("counts the configured cost when the answer reports none, and warns (D80)", async () => {
     respond = () => answer("pwd", "stop", {});
-    expect(await call()).toMatchObject({ ok: true, costDollars: 0 });
+    expect(await call()).toMatchObject({ ok: true, costDollars: 0.05 });
     expect(warnings).toEqual([{ msg: "model call reported no cost", fields: { model: "vendor/model" } }]);
   });
 
@@ -113,7 +114,8 @@ describe("callModel", () => {
     ] as const) {
       respond = response;
       const result = await call();
-      expect(result).toMatchObject({ ok: false, reason: "failed" });
+      // A refused call is probably not billed, so it counts nothing (D80).
+      expect(result).toMatchObject({ ok: false, reason: "failed", costDollars: 0 });
       expect(!result.ok && result.errorMessage).toContain(status);
     }
   });
@@ -140,7 +142,7 @@ describe("callModel", () => {
       await Bun.sleep(500);
       return answer("late");
     };
-    expect(await call({ timeoutMs: 50 })).toMatchObject({ ok: false, reason: "failed" });
+    expect(await call({ timeoutMs: 50 })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05 });
   });
 
   test("stops when the Session is stopped", async () => {
@@ -150,7 +152,8 @@ describe("callModel", () => {
     };
     const stop = new AbortController();
     const result = call({ signal: stop.signal });
+    await Bun.sleep(50);
     stop.abort();
-    expect(await result).toMatchObject({ ok: false, reason: "failed" });
+    expect(await result).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05 });
   });
 });

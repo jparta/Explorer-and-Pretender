@@ -3,7 +3,7 @@
 // each Session. Tested end to end in runner.test.ts.
 import { setTimeout as sleepUnlessAborted } from "node:timers/promises";
 import type OpenAI from "openai";
-import { type Logger, utcDate } from "@exhibition/shared";
+import { type Logger, PretenderKind, utcDate } from "@exhibition/shared";
 import { makeCodeword, type WordLists } from "./codeword.ts";
 import type { RunnerConfig } from "./config.ts";
 import { callModel } from "./llm.ts";
@@ -17,15 +17,14 @@ const RETRY_WAIT_MS = 2_000; // long enough for a brief provider hiccup to pass,
 
 const promptsDir = new URL("../prompts/", import.meta.url);
 
-// The Explorer's prompt and the terminal Pretender's, with <Codeword> where the
+// The Explorer's prompt and each kind of Pretender's, with <Codeword> where the
 // Codeword goes (architecture 12).
-export type Prompts = { explorer: string; terminal: string };
+export type Prompts = { explorer: string } & Record<PretenderKind, string>;
 
 export async function loadPrompts(dir: URL = promptsDir): Promise<Prompts> {
-  return {
-    explorer: await Bun.file(new URL("explorer.md", dir)).text(),
-    terminal: await Bun.file(new URL("terminal.md", dir)).text(),
-  };
+  const readPrompt = (name: string) => Bun.file(new URL(`${name}.md`, dir)).text();
+  const kindPrompts = await Promise.all(PretenderKind.options.map(async (kind) => [kind, await readPrompt(kind)]));
+  return { explorer: await readPrompt("explorer"), ...(Object.fromEntries(kindPrompts) as Record<PretenderKind, string>) };
 }
 
 export function makeRunSession(options: {
@@ -62,6 +61,7 @@ export function makeRunSession(options: {
             reasoningEffort: config.reasoningEffort[role],
             messages,
             signal,
+            costDollarsIfUnknown: config.p95CostDollars.terminal[role],
           });
           if (!result.ok && !signal.aborted) {
             log.warn("model call failed", { slot: slotIndex, sessionId, role, reason: result.reason, error: result.errorMessage });
@@ -71,9 +71,9 @@ export function makeRunSession(options: {
         },
         write: (event) => store.writeEvent(sessionId, event),
         // Each call's cost and the day's total go to the logs (S6.5).
-        addSpend: async (costDollars) => {
+        addSpend: async (costDollars, role) => {
           const spendTodayDollars = await store.addSpend(utcDate(), costDollars);
-          log.info("call cost", { slot: slotIndex, sessionId, costDollars, spendTodayDollars });
+          log.info("call cost", { slot: slotIndex, sessionId, role, costDollars, spendTodayDollars });
         },
         nowMs: Date.now,
         sleep: abortableSleep,

@@ -15,7 +15,6 @@ export type SlotLoopsOptions = {
   store: ValkeyStore;
   slotCount: number;
   intermissionSeconds: number;
-  presenceExpireSeconds: number;
   dailySpendCapDollars: number;
   slotStatesRetryPauseMs: number; // the pause before writing the slot states again after a failure
   nowMs: () => number; // since the epoch
@@ -24,7 +23,8 @@ export type SlotLoopsOptions = {
   log?: Logger;
 };
 
-// Why the runner stopped a Session: nobody was present, or the runner is shutting down.
+// Why the runner stopped a Session: nobody was present (or presence couldn't be
+// checked), or the runner is shutting down.
 type StopReason = "absent" | "shutdown";
 
 // A Session that has ended, and why.
@@ -35,7 +35,6 @@ type Running = {
   sessionId: string;
   abortController: AbortController;
   stopReason?: StopReason;
-  presenceConfirmedAtMs: number; // when presence was last confirmed
   endingHandled: Promise<void>;
 };
 
@@ -153,7 +152,7 @@ export class SlotLoops {
         else if (await store.isWatched(slotIndex)) await this.startSession(slotIndex);
         return;
       case "running":
-        await this.stopIfNobodyPresent(slot);
+        await this.stopUnlessPresenceConfirmed(slot);
         return;
       case "intermission":
         if (slot.unrecordedEnding) await this.endSessionAndSetNextState(slotIndex, slot.unrecordedEnding);
@@ -178,19 +177,17 @@ export class SlotLoops {
     return (await store.isSleeping(date)) || (await store.readSpendDollars(date)) >= dailySpendCapDollars;
   }
 
-  // Nobody present: stop the Session. Presence that can't be checked because of an error
-  // counts as present until the timeout runs out (runner component doc, section 2.5).
-  private async stopIfNobodyPresent(slot: Running): Promise<void> {
-    const { store, nowMs, presenceExpireSeconds } = this.options;
+  // Nobody present, or presence can't be checked because of an error: stop the Session
+  // (runner component doc, section 2.5).
+  private async stopUnlessPresenceConfirmed(slot: Running): Promise<void> {
     let present: boolean;
     try {
-      present = await store.isPresent();
+      present = await this.options.store.isPresent();
     } catch (error) {
-      if (nowMs() - slot.presenceConfirmedAtMs > presenceExpireSeconds * 1000) this.stop(slot, "absent");
+      this.stop(slot, "absent");
       throw error;
     }
-    if (present) slot.presenceConfirmedAtMs = nowMs();
-    else this.stop(slot, "absent");
+    if (!present) this.stop(slot, "absent");
   }
 
   private stop(slot: Running, reason: StopReason): void {
@@ -201,11 +198,11 @@ export class SlotLoops {
   // Announces a new Session: the stream first, then the slot state, so the stream
   // exists before anyone is told about it (architecture 6.2).
   private async startSession(slotIndex: number): Promise<void> {
-    const { store, nowMs, runSession } = this.options;
+    const { store, runSession } = this.options;
     const sessionId = this.newSessionId();
     await store.startSession(sessionId, slotIndex);
     const abortController = new AbortController();
-    const running: Running = { state: "running", sessionId, abortController, presenceConfirmedAtMs: nowMs(), endingHandled: Promise.resolve() };
+    const running: Running = { state: "running", sessionId, abortController, endingHandled: Promise.resolve() };
     // The conversation starts once Valkey shows the slot running, however long that
     // takes, so it only starts once everyone can know about it. endingHandled covers the
     // wait too, so a shutdown meanwhile waits for this Session's ending; the conversation

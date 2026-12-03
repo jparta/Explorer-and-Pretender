@@ -7,8 +7,8 @@ import { log as defaultLog } from "./log.ts";
 export type ChatMessage = OpenAI.Chat.ChatCompletionMessageParam;
 
 // Per model call: generous while the models are tried, so slow reasoning isn't cut off
-// (a timed-out call is still billed, but counts as nothing towards the spend). Three tries
-// of this, plus the waits between them, is the longest a Session can stand still before
+// (a timed-out call may still be billed). Three tries of
+// this, plus the waits between them, is the longest a Session can stand still before
 // it ends as interrupted (runner component doc, section 2.3).
 export const MODEL_CALL_TIMEOUT_MS = 5 * 60_000;
 
@@ -24,7 +24,8 @@ export type ModelResult =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
   | { ok: true; text: string; costDollars: number; wasCutOff: boolean }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
-  // prepaid credit is spent (D59). costDollars: what the call cost anyway, if anything.
+  // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
+  // if it's unknown (D80), or 0.
   | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
@@ -50,6 +51,8 @@ export async function callModel(request: {
   reasoningEffort: ReasoningEffort;
   messages: ChatMessage[];
   signal: AbortSignal;
+  // Counted when the call may be billed but its cost is unknown (D80).
+  costDollarsIfUnknown: number;
   log?: Logger;
 }): Promise<ModelResult> {
   let completion: OpenAI.Chat.ChatCompletion;
@@ -65,13 +68,13 @@ export async function callModel(request: {
       { signal: request.signal },
     );
   } catch (error) {
-    return toFailedResult(error);
+    return toFailedResult(error, request.costDollarsIfUnknown);
   }
 
   const reportedCostDollars = (completion.usage as OpenRouterUsage | undefined)?.cost;
-  // Without a cost, the spend cap can't work (S6.1), so it's worth a warning.
+  // The spend cap then rests on an estimate (D80), so it's worth a warning.
   if (reportedCostDollars === undefined) (request.log ?? defaultLog).warn("model call reported no cost", { model: request.model });
-  const costDollars = reportedCostDollars ?? 0;
+  const costDollars = reportedCostDollars ?? request.costDollarsIfUnknown;
   // Some provider errors arrive as a 200 response without choices.
   const choice = completion.choices?.[0];
 
@@ -88,7 +91,7 @@ export async function callModel(request: {
   return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length" };
 }
 
-function toFailedResult(error: unknown): ModelResult {
+function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResult {
   if (error instanceof OpenAI.APIError && error.status !== undefined) {
     // OpenRouter names the limit that refused the call. Its docs disagree on whether the
     // status is 402 or 403, so only the name is used.
@@ -99,6 +102,8 @@ function toFailedResult(error: unknown): ModelResult {
     const message = error.message.startsWith(String(error.status)) ? error.message : `${error.status} ${error.message}`;
     return { ok: false, reason, errorMessage: message, costDollars: 0 };
   }
-  // No HTTP status: a connection error, a timeout or a stop.
-  return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: 0 };
+  // No HTTP status. A call that timed out or was stopped may have reached the model and be
+  // billed (D80); after another connection error it counts as not billed, like a refusal.
+  const mayBeBilled = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
+  return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: mayBeBilled ? costDollarsIfUnknown : 0 };
 }

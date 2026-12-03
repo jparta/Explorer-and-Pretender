@@ -19,6 +19,8 @@ const env = {
   REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "120",
   EXPLORER_REASONING_EFFORT: "low",
   PRETENDER_REASONING_EFFORT: "none",
+  TERMINAL_EXPLORER_P95_COST_DOLLARS: "0.002",
+  TERMINAL_PRETENDER_P95_COST_DOLLARS: "0.003",
 };
 
 describe("loadRunnerConfig", () => {
@@ -60,6 +62,12 @@ describe("loadRunnerConfig", () => {
 
   test("takes each role's reasoning effort, from OpenRouter's values", () => {
     expect(loadRunnerConfig(env).reasoningEffort).toEqual({ explorer: "low", pretender: "none" });
+  });
+
+  test("takes the cost to count for an unknown one, per kind and role, and refuses to start without it (D80)", () => {
+    expect(loadRunnerConfig(env).p95CostDollars).toEqual({ terminal: { explorer: 0.002, pretender: 0.003 } });
+    const { TERMINAL_PRETENDER_P95_COST_DOLLARS: _, ...withoutOne } = env;
+    expect(() => loadRunnerConfig(withoutOne)).toThrow(/TERMINAL_PRETENDER_P95_COST_DOLLARS/);
   });
 
   test("refuses a reasoning effort OpenRouter doesn't know", () => {

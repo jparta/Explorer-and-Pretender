@@ -76,7 +76,6 @@ try {
     events.at(-1)?.type !== "session-end" && "the stream doesn't close with session-end",
     messages.length === 0 && "no messages",
     !SUCCESSFUL_ENDINGS.includes(ending) && `the Session ended as ${ending}`,
-    spentDollars <= 0 && "no cost was counted",
   ].filter((problem) => problem !== false);
   if (problems.length > 0) {
     console.error(["FAILED:", ...problems.map((problem) => `- ${problem}`)].join("\n"));

@@ -22,7 +22,7 @@ async function runScriptedSession(
   answer: (role: Role, call: number) => ModelResult | Promise<ModelResult>,
   options: {
     setup?: Partial<SessionSetup>;
-    generationMs?: number;
+    addSpend?: (role: string) => void; generationMs?: number;
     signal?: AbortSignal;
     write?: (event: MessageEvent) => Promise<void>;
   } = {},
@@ -44,8 +44,9 @@ async function runScriptedSession(
         written.push({ event, atMs: clockMs });
         await options.write?.(event);
       },
-      addSpend: async (costDollars) => {
+      addSpend: async (costDollars, role) => {
         spentDollars.push(costDollars);
+        options.addSpend?.(role);
       },
       nowMs: () => clockMs,
       sleep: async (ms, signal) => {
@@ -132,6 +133,12 @@ describe("runSession", () => {
   test("adds each call's cost to the spend", async () => {
     const { spentDollars } = await runScriptedSession((_role, call) => ok("x", call / 1000));
     expect(spentDollars).toEqual([0.001, 0.002, 0.003, 0.004, 0.005, 0.006]);
+  });
+
+  test("says which role each cost was for, so costs can be measured per role", async () => {
+    const roles: string[] = [];
+    await runScriptedSession((_role, call) => ok("x", call / 1000), { addSpend: (role) => void roles.push(role) });
+    expect(roles.slice(0, 4)).toEqual(["explorer", "pretender", "explorer", "pretender"]);
   });
 
   test("every call's cost is counted and logged, failed calls included, even when it's 0 (S6.5)", async () => {

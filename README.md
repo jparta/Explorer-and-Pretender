@@ -9,6 +9,7 @@ This is a learning project by Joonatan Partanen.
 - [Description](docs/description.md)
 - [Glossary](docs/glossary.md)
 - [Decisions](docs/decisions.md)
+- [Changes guidance](docs/changes.md)
 - [Phase 1 spec](docs/phase-1/spec.md) and [architecture](docs/phase-1/architecture.md)
 
 The documents, and comments in the code and manifests, refer to decisions by number, such as D36, and to spec requirements the same way, such as S2.4.

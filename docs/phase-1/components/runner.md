@@ -27,7 +27,7 @@ Each slot has its own loop. Once a second, the loop checks its slot and moves it
 
 The state of each slot is kept in the runner's memory, and written to Valkey on every change. Since only one runner exists at a time (D24), its memory is the truth; Valkey's copy is for the web server, and for the next runner after a restart.
 
-**A Session runs alongside its loop.** Starting one launches the conversation in the background, and the loop keeps ticking meanwhile: when nobody is present, it stops the Session through an *abort signal*, a standard JavaScript object that the conversation, its waits and its in-flight call all listen to. The conversation then returns *interrupted* at once.
+**A Session runs alongside its loop.** Starting one launches the conversation in the background, and the loop keeps ticking meanwhile: when nobody is present, or presence can't be checked ([§2.5](#25-when-valkey-is-away)), it stops the Session through an *abort signal*, a standard JavaScript object that the conversation, its waits and its in-flight call all listen to. The conversation then returns *interrupted* at once.
 
 **Every ending is written in one place.** The conversation only writes messages. When it returns its ending, the slot loop writes `session-end`, sets the stream to expire, and moves the slot on:
 
@@ -57,7 +57,7 @@ As in [architecture §6.2](../architecture.md#62-one-session-step-by-step):
 - **Pacing ([architecture §7](../architecture.md#7-pacing)):** a message is written only once the previous one has been revealed in browsers, with 10% slack (`PACING_FACTOR`). The next call starts as soon as a message is written, so generating overlaps with revealing. The first message is written as soon as it arrives. The ending waits the same way for the last message to be revealed (D66), so the intermission and the next Session don't start while it's still typing; a Session stopped from outside ends at once, since nobody is there to see it.
 - **Found:** an Explorer message containing the Codeword exactly, case included. The Codeword in a Pretender message doesn't count.
 - **Retries:** a failed call is tried again after a short wait; the third failure in a row for the same message ends the Session as interrupted (S2.5).
-- **Spend:** every call's cost is added to the day's spend: failed calls too, since some still cost money (a reported cost of 0 adds nothing), and calls answered after the Session was stopped. The cost and the day's total go to the log (S6.5).
+- **Spend:** every call's cost is added to the day's spend: failed calls too, since some still cost money (a reported cost of 0 adds nothing), and calls answered after the Session was stopped. The cost and the day's total go to the log (S6.5). A call that may be billed but whose cost is unknown counts as the configured cost for its kind of Pretender and role (D80, [section 2.3](#23-calling-the-model-provider)).
 
 **The Codeword** is an adjective, a noun and a verb, drawn at random from the word lists of the Pretender's kind, in `apps/runner/words/<kind>/`, such as `verbose-keepalive-hibernates` (D63). The author chooses and checks the lists, which is how offensive words are kept out (S3.2), and themes them per kind. An empty list stops the runner at start-up, rather than failing later when a Codeword is drawn. The Pretender's prompt has `<Codeword>` where the Codeword goes.
 
@@ -66,8 +66,8 @@ As in [architecture §6.2](../architecture.md#62-one-session-step-by-step):
 `llm.ts` calls the chat completions API through the `openai` package, with its base URL set to `LLM_BASE_URL` (D13), so any OpenAI-compatible API works (S5.2). The package gives request and response types and error classes.
 
 - **No retries of its own:** the package retries some failures twice more by default; that's turned off, since the runner retries on its own (§2.2) and the two would multiply.
-- **Timeout:** generous while the models are tried, so that slow reasoning isn't cut off. A call that times out is still billed by the provider, but the runner never learns its cost, so it counts as nothing towards the day's spend; the key's daily limit at the provider (S6.3) is the backstop. The longest a Session can stand still before it ends as interrupted is three timed-out tries plus the waits between them, a frozen screen of many minutes. To be shortened once the trial runs show how long calls really take.
-- **Cost:** OpenRouter puts each call's cost in `usage.cost`. The package keeps the field but its types don't know it, so `llm.ts` has a small type for it (D13). A provider that doesn't report a cost counts as 0, with a warning in the log, since the spend cap can't work without it.
+- **Timeout:** generous while the models are tried, so that slow reasoning isn't cut off. A call that times out may still be billed, and the runner never learns its cost, so it counts as the configured cost (see **Cost**). The longest a Session can stand still before it ends as interrupted is three timed-out tries plus the waits between them, a frozen screen of many minutes. To be shortened once the trial runs show how long calls really take.
+- **Cost:** OpenRouter puts each call's cost in `usage.cost`. The package keeps the field but its types don't know it, so `llm.ts` has a small type for it (D13). When the cost is unknown, the call counts as the 95th percentile of earlier costs for its kind of Pretender and role, set in the runner's config, so that the daily cap isn't overshot (D80): an answer without a cost (also logged as a warning), a timed-out call, and a call cancelled because its Session was stopped. A refused call and other connection errors count as nothing. A call cancelled before it reached the provider is still counted, so the total can err upwards. The values are placeholders until measured ([changes guidance](../../changes.md#model-changes)).
 - **Cut-off messages:** `max_tokens` caps a message's length (S5.3). A message that reached the cap (`finish_reason` `length`) is kept as it was cut, and logged. An empty one is a failure to retry: a reasoning model can spend the whole cap on reasoning and answer nothing. So is an answer without a message, or one the provider ended with an error (`finish_reason` `error`), whatever text came before it.
 - **Limit refusals:** OpenRouter names the limit in `error.metadata.limit_source`. `openrouter_key_limit` (the key's daily limit, S6.3) and `openrouter_credits` (prepaid credit spent, D59) aren't retried: the Session ends as *sleeping*, and the runner sets `sleeping:{date}`. OpenRouter's docs disagree on whether the status is 402 or 403, so only the name is used; the tests check both.
 - **Everything else** is a failure to retry, logged with its HTTP status when there is one.
@@ -123,7 +123,7 @@ sequenceDiagram
 
 **Why not exit instead.** The alternative is to make the runner exit as soon as Valkey is gone, and let Kubernetes restart it. Two problems: the client reports every lost connection the same way, so a lasting failure can't be told apart from a short drop that would heal by itself; and a container that keeps exiting while Valkey stays down goes into *CrashLoopBackOff*, where Kubernetes waits longer and longer between restarts, up to 5 minutes, so the runner could come back minutes after Valkey does.
 
-**Presence during an outage.** A running slot checks presence ([glossary](../../glossary.md)) on every tick. During an outage, that check waits like any other command. If it fails with an error instead, for some other reason, the runner counts viewers as present until the time without viewers runs out, rather than stopping the Session at the first error.
+**Presence during an outage.** A running slot checks presence ([glossary](../../glossary.md)) on every tick. During an outage, that check waits like any other command. If it fails with an error instead, the runner stops the Session at once and logs the error: without knowing that anyone is watching, it doesn't keep spending.
 
 ## 3. Logs
 
@@ -147,6 +147,7 @@ The runner has no readiness probe, since nothing sends it traffic (D29).
 | Exchange cap | `EXCHANGE_CAP` | S2.4 |
 | Intermission, in seconds | `INTERMISSION_SECONDS` | S2.8 |
 | Daily spend cap, in dollars | `DAILY_SPEND_CAP_DOLLARS` | S6.1 |
+| Cost counted for a call of unknown cost, per kind of Pretender and role, in dollars | `<KIND>_<ROLE>_P95_COST_DOLLARS` | D80 |
 | Maximum message length, in tokens | `MAX_MESSAGE_TOKENS` | S5.3. Set high in `runner-config` while trying the models, so it cuts neither messages nor reasoning short; set properly after the trial runs |
 | Provider endpoint | `LLM_BASE_URL` | S5.2 |
 | Explorer's model | `EXPLORER_MODEL` | S5.1 |
@@ -213,7 +214,8 @@ bun test apps/runner
 The tests need Docker: those touching Valkey start a throwaway Valkey container from the cluster's image, with the cluster's user list (`@exhibition/shared/testing`), and log in as the runner's own user. They take a few seconds. Each test file starts with a comment saying what it covers. In short:
 
 - **Each part on its own:** settings and Secret files, Codewords and their word lists, the health check.
-- **Model calls,** against a fake provider: the request, cost, cut-off messages, OpenRouter's limit refusals under either status, failures with their status, timeouts and stopping.
+- **Model calls,** against a fake provider: the request, cost, cut-off messages, OpenRouter's limit refusals under either status, failures with their status, timeouts and stopping, and which of these count the configured cost.
+- **Kinds of Pretender:** every kind has a prompt, word lists and, in the deployed config, a cost per role.
 - **A Session,** with scripted models on a fake clock, where sleeping only moves the clock, so pacing is checked exactly and the tests take no time.
 - **Valkey operations:** every read and write, expiry times and the fallbacks for unreadable data included.
 - **Slot loops,** with fake Sessions that end or fail when the test says.
@@ -223,7 +225,7 @@ The fake provider runs inside the test process, on this machine, outside the clu
 
 `main.ts` has no tests of its own: it only starts and stops the parts. Its wait for Valkey is in `startup.ts`, which has. Running it in the cluster checks it (below).
 
-**The live test** (`bun run test:live`, `apps/runner/scripts/live-session.ts`) runs one Session through the runner's own code against the real provider, with the API key from `.env`, the settings from both ConfigMaps, and a throwaway Valkey. It has a short exchange cap (`SHORT_EXCHANGE_CAP` in the script), or the full one with `--full`, and no pacing. It checks the shape (session-start, messages, session-end, an ending that isn't interrupted or sleeping, a cost above 0) and prints the conversation. It's run by hand, never in `check:all`, since it costs money, its answers vary, and it needs the real key. First run: ran its course, 4 messages, $0.0012.
+**The live test** (`bun run test:live`, `apps/runner/scripts/live-session.ts`) runs one Session through the runner's own code against the real provider, with the API key from `.env`, the settings from both ConfigMaps, and a throwaway Valkey. It has a short exchange cap (`SHORT_EXCHANGE_CAP` in the script), or the full one with `--full`, and no pacing. It checks the shape (session-start, messages, session-end, an ending that isn't interrupted or sleeping) and prints the conversation. It's run by hand, never in `check:all`, since it costs money, its answers vary, and it needs the real key. First run: ran its course, 4 messages, $0.0012.
 
 **Checked in the cluster with real models:** one full-length Session in slot 0 ran its course in 15 exchanges (30 calls), took about 6 minutes and cost $0.0144. Its `session-end` was written and the stream got its expiry (D19).
 

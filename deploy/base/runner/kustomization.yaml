@@ -22,5 +22,9 @@ configMapGenerator:
       # Haiku 5.5's default on OpenRouter; to be tried lower and higher in the trial runs.
       - EXPLORER_REASONING_EFFORT=medium
       - PRETENDER_REASONING_EFFORT=medium
+      # The cost counted for a call whose cost is unknown: the 95th percentile for its kind
+      # of Pretender and role (D80). Placeholders until measured (docs/changes.md).
+      - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.01
+      - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.01
       - VALKEY_HOST=valkey
       - VALKEY_PORT=6379
