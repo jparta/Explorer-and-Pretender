@@ -766,3 +766,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Alternatives:** Ready whenever Valkey answers, as D29 and D76 had it.
 
 **Why:** If there is a gap between listening for incoming requests and reading where the streams stand, messages that arrive in the gap are lost. The gap can last past Valkey's return if Valkey is offline when web comes up: the reader's reads of where each stream stands wait until Valkey is back and only then run, one after another, so for a moment Valkey already answers while the reader doesn't yet know where to start, and the runner can be writing.
+
+## D80 — A model call without a known cost counts as its kind and role's 95th-percentile cost
+
+**Decision:** When a call's cost isn't known, the runner adds a configured cost to the day's spend instead of nothing: the 95th-percentile cost of calls for that kind of Pretender and role, set in the runner's configuration. This covers calls answered without a reported cost, calls that time out and calls cancelled by a stop. It doesn't cover calls the provider refuses with an error.
+
+**Alternatives:** Counting such calls as 0, with a warning for an answer without a cost, as the runner did until now; charging refused calls too.
+
+**Why:** So that the daily cap isn't overshot because of an error in cost tracking. A refused call is probably not billed, which isn't verified.
+
+**Watch out:** A percentile needs measured calls, so the trial runs set the values, and they must be set again whenever a model changes.
