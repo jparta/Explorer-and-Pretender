@@ -141,6 +141,11 @@ describe("callModel", () => {
     expect(await call()).not.toHaveProperty("retryAfterSeconds");
   });
 
+  test("counts the configured cost when the answer can't be read: it may have been billed (D80)", async () => {
+    respond = () => new Response('{"id": "gen-1", "cho', { headers: { "content-type": "application/json" } });
+    expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
+  });
+
   test("never retries by itself: the runner does its own retries", async () => {
     respond = () => new Response("unavailable", { status: 503 });
     await call();

@@ -106,9 +106,10 @@ function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResu
     const retryAfterSeconds = readRetryAfterSeconds(error.headers);
     return { ok: false, reason, errorMessage: message, costDollars: 0, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
   }
-  // No HTTP status. A call that timed out or was stopped may have reached the model and be
-  // billed (D80); a failed connection counts as nothing, like a refusal.
-  const mayBeBilled = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
+  // No HTTP status. A failed connection counts as nothing, like a refusal. Anything else
+  // (a timeout, a stop, an answer that can't be read) may have reached the model and be
+  // billed (D80). The package's timeout error is a kind of its connection error.
+  const mayBeBilled = !(error instanceof OpenAI.APIConnectionError) || error instanceof OpenAI.APIConnectionTimeoutError;
   if (!mayBeBilled) return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: 0 };
   return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: costDollarsIfUnknown, isCostEstimated: true };
 }
