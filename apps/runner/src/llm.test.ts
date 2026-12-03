@@ -131,6 +131,16 @@ describe("callModel", () => {
     expect(await call()).toMatchObject({ ok: false, reason: "failed" });
   });
 
+  test("passes on how long a refusal asks to wait before retrying", async () => {
+    respond = () => new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
+    expect(await call()).toMatchObject({ ok: false, reason: "failed", retryAfterSeconds: 30 });
+  });
+
+  test.each([undefined, "", "soon", "Thu, 03 Dec 2026 12:00:00 GMT"])("asks for no particular wait when Retry-After is %p", async (header) => {
+    respond = () => new Response("unavailable", { status: 503, headers: header === undefined ? {} : { "retry-after": header } });
+    expect(await call()).not.toHaveProperty("retryAfterSeconds");
+  });
+
   test("never retries by itself: the runner does its own retries", async () => {
     respond = () => new Response("unavailable", { status: 503 });
     await call();

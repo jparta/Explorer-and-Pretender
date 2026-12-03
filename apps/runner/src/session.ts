@@ -126,6 +126,8 @@ async function callModelWithRetries(
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };
-    await deps.sleep(retry.retryWaitMs, signal);
+    // The provider's own wait, when it names one, replaces ours.
+    const waitMs = result.retryAfterSeconds === undefined ? retry.retryWaitMs : result.retryAfterSeconds * 1000;
+    await deps.sleep(waitMs, signal);
   }
 }

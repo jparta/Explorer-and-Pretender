@@ -220,6 +220,11 @@ describe("runSession", () => {
     expect(calls[3]!.atMs - calls[2]!.atMs).toBe(setup.retryWaitMs);
   });
 
+  test("waits as long as the provider asks before retrying", async () => {
+    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 30 } : chatter(role, call)));
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(30_000);
+  });
+
   test("interrupted: the same message fails three times in a row (S2.5)", async () => {
     const { ending, calls, written } = await runScriptedSession((role, call) => (call >= 2 ? failed : chatter(role, call)));
     expect(ending).toBe("interrupted");

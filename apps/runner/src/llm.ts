@@ -8,8 +8,9 @@ export type ChatMessage = OpenAI.Chat.ChatCompletionMessageParam;
 
 // Per model call: generous while the models are tried, so slow reasoning isn't cut off
 // (a timed-out call may still be billed). Three tries of
-// this, plus the waits between them, is the longest a Session can stand still before
-// it ends as interrupted (runner component doc, section 2.3).
+// this, plus the waits between them (which the provider can lengthen with Retry-After),
+// is the longest a Session can stand still before it ends as interrupted (runner
+// component doc, section 2.3).
 export const MODEL_CALL_TIMEOUT_MS = 5 * 60_000;
 
 // How much a model reasons before answering, as OpenRouter names the levels. For Claude
@@ -26,7 +27,8 @@ export type ModelResult =
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
-  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true };
+  // retryAfterSeconds: how long the provider asked to wait before the next try.
+  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
 // they're only missing from its types.
@@ -101,11 +103,18 @@ function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResu
       limitSource === "openrouter_key_limit" ? "key-limit-reached" : limitSource === "openrouter_credits" ? "credits-spent" : "failed";
     // The package's message usually starts with the status already.
     const message = error.message.startsWith(String(error.status)) ? error.message : `${error.status} ${error.message}`;
-    return { ok: false, reason, errorMessage: message, costDollars: 0 };
+    const retryAfterSeconds = readRetryAfterSeconds(error.headers);
+    return { ok: false, reason, errorMessage: message, costDollars: 0, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
   }
   // No HTTP status. A call that timed out or was stopped may have reached the model and be
   // billed (D80); a failed connection counts as nothing, like a refusal.
   const mayBeBilled = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
   if (!mayBeBilled) return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: 0 };
   return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: costDollarsIfUnknown, isCostEstimated: true };
+}
+
+// The Retry-After header as a number of seconds. Its other form, a date, is ignored.
+function readRetryAfterSeconds(headers: Headers | undefined): number | undefined {
+  const value = headers?.get("retry-after");
+  return value && /^\d+$/.test(value) ? Number(value) : undefined;
 }
