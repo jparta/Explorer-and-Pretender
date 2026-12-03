@@ -776,3 +776,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** So that the daily cap isn't overshot because of an error in cost tracking. A refused call is probably not billed, which isn't verified.
 
 **Watch out:** A percentile needs measured calls, so the trial runs set the values, and they must be set again whenever a model changes.
+
+## D81 — The web server limits connections and requests per address; presence isn't tied to a connection
+
+**Decision:** The web server allows each client address at most 20 open event connections and 100 requests per 10 seconds. A presence request still needs no open connection.
+
+**Alternatives:** Also giving each event connection an ID that presence requests must carry, kept in Valkey so either pod can check it; no limits; limits in a proxy in front of the server.
+
+**Why:** In the age of coding agents, making a denial-of-service somewhat more burdensome isn't much help, so tying presence to a connection isn't worth building; the effort goes into rate limits.
+
+**Watch out:** Anyone can still keep Sessions running with one presence request every few seconds, well within the limits; the daily spend cap is what bounds that. Each web pod counts on its own, so with two pods an address can get up to twice the limits. Behind a proxy or gateway, every visitor shares the proxy's address unless the server is told which header to trust, which Phase 2 has to settle.
