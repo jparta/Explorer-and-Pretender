@@ -22,7 +22,7 @@ async function runScriptedSession(
   answer: (role: Role, call: number) => ModelResult | Promise<ModelResult>,
   options: {
     setup?: Partial<SessionSetup>;
-    addSpend?: (role: string) => void; generationMs?: number;
+    addSpend?: (role: string, isCostEstimated: boolean) => void; generationMs?: number;
     signal?: AbortSignal;
     write?: (event: MessageEvent) => Promise<void>;
   } = {},
@@ -44,9 +44,9 @@ async function runScriptedSession(
         written.push({ event, atMs: clockMs });
         await options.write?.(event);
       },
-      addSpend: async (costDollars, role) => {
+      addSpend: async (costDollars, role, isCostEstimated) => {
         spentDollars.push(costDollars);
-        options.addSpend?.(role);
+        options.addSpend?.(role, isCostEstimated);
       },
       nowMs: () => clockMs,
       sleep: async (ms, signal) => {
@@ -139,6 +139,14 @@ describe("runSession", () => {
     const roles: string[] = [];
     await runScriptedSession((_role, call) => ok("x", call / 1000), { addSpend: (role) => void roles.push(role) });
     expect(roles.slice(0, 4)).toEqual(["explorer", "pretender", "explorer", "pretender"]);
+  });
+
+  test("says which costs are estimates, so they can be left out of measurements", async () => {
+    const estimateFlags: boolean[] = [];
+    await runScriptedSession((_role, call) => (call === 1 ? { ...ok("x", 0.01), isCostEstimated: true } : ok("x", 0.001)), {
+      addSpend: (_role, isCostEstimated) => void estimateFlags.push(isCostEstimated),
+    });
+    expect(estimateFlags.slice(0, 3)).toEqual([true, false, false]);
   });
 
   test("every call's cost is counted and logged, failed calls included, even when it's 0 (S6.5)", async () => {

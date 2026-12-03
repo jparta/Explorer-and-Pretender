@@ -14,9 +14,7 @@ const TEST_PAGE_FILE = new URL("../test-page/index.html", import.meta.url);
 const SHUTDOWN_WAIT_MS = 5_000; // D74: long enough for every node's routing to drop the pod
 const READ_BLOCK_MS = 5_000; // how long one blocking read waits before the reader loop reads again
 const FIRST_READ_RETRY_PAUSE_MS = 1_000; // the first pause after a read error other than a dropped connection
-const MAX_READ_RETRY_PAUSE_MS = 16_000; // the pause doubles with each failed read in a row, up to this
-// What one client address may do (D81).
-const CLIENT_ADDRESS_LIMITS = { openConnectionsPerAddress: 20, requestsPerWindow: 100, requestWindowMs: 10_000 };
+const MAX_READ_RETRY_PAUSE_MS = 32_000; // the pause doubles with each failed read in a row, up to this
 // A quiet SSE connection gets a comment line this often. Bun closes a connection that has
 // sent nothing for its idle timeout, 10 s by default.
 const KEEP_ALIVE_MS = 5_000;
@@ -41,11 +39,11 @@ async function startWebServer() {
   const web = createApp({
     commandsClient,
     reader,
-    presenceExpireSeconds: config.sharedSettings.presenceExpireSeconds,
+    presenceExpireSeconds: config.presenceExpireSeconds,
     keepAliveMs: KEEP_ALIVE_MS,
     testPageHtml: fillInTestPage(await Bun.file(TEST_PAGE_FILE).text(), HEARTBEAT_INTERVAL_SECONDS * 1000),
     log,
-    limits: CLIENT_ADDRESS_LIMITS,
+    limits: config.clientAddressLimits,
     clientAddressOf: (c) => getConnInfo(c).remote.address ?? "unknown",
     nowMs: Date.now,
   });

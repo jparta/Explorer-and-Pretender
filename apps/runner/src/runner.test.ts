@@ -67,7 +67,6 @@ test("a watched slot runs a Session until the Explorer finds the Codeword", asyn
     MAX_MESSAGE_TOKENS: "1000",
     VALKEY_HOST: "localhost", // not used: the test connects to its own Valkey
     VALKEY_PORT: "6379",
-    PRESENCE_EXPIRE_SECONDS: "30",
     TERMINAL_EXPLORER_P95_COST_DOLLARS: "0.01",
     TERMINAL_PRETENDER_P95_COST_DOLLARS: "0.01",
     EXPLORER_REASONING_EFFORT: "low",

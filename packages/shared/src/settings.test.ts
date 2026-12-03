@@ -2,21 +2,18 @@ import { expect, test } from "bun:test";
 import { loadSharedSettings } from "./settings.ts";
 
 const sharedEnv = {
-  PRESENCE_EXPIRE_SECONDS: "45",
   REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "20",
   REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "200",
 };
 
 test("refuses to start with settings missing, naming each: the values live only in the ConfigMap", () => {
-  const load = () => loadSharedSettings({ PRESENCE_EXPIRE_SECONDS: "45" });
-  expect(load).toThrow(/REVEAL_RATE_EXPLORER_CHARS_PER_SECOND/);
+  const load = () => loadSharedSettings({ REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "20" });
   expect(load).toThrow(/REVEAL_RATE_PRETENDER_CHARS_PER_SECOND/);
 });
 
 test("takes each value from its environment variable", () => {
   const settings = loadSharedSettings(sharedEnv);
   expect(settings).toEqual({
-    presenceExpireSeconds: 45,
     revealRateCharsPerSecond: { explorer: 20, pretender: 200 },
   });
 });
@@ -26,13 +23,12 @@ test("ignores unrelated variables", () => {
 });
 
 test.each(["0", "-1", "2.5", "abc", ""])("refuses %p", (value) => {
-  expect(() => loadSharedSettings({ ...sharedEnv, PRESENCE_EXPIRE_SECONDS: value })).toThrow(/PRESENCE_EXPIRE_SECONDS/);
+  expect(() => loadSharedSettings({ ...sharedEnv, REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: value })).toThrow(/REVEAL_RATE_EXPLORER_CHARS_PER_SECOND/);
 });
 
 test("one error names every invalid variable", () => {
   const load = () =>
-    loadSharedSettings({ PRESENCE_EXPIRE_SECONDS: "abc", REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "2.5", REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "0" });
-  expect(load).toThrow(/PRESENCE_EXPIRE_SECONDS/);
+    loadSharedSettings({ REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "2.5", REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: "0" });
   expect(load).toThrow(/REVEAL_RATE_EXPLORER_CHARS_PER_SECOND/);
   expect(load).toThrow(/REVEAL_RATE_PRETENDER_CHARS_PER_SECOND/);
 });

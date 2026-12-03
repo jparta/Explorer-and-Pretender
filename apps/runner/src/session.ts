@@ -26,7 +26,7 @@ export type SessionSetup = {
 export type SessionDeps = {
   callModel: (role: Role, messages: ChatMessage[], signal: AbortSignal) => Promise<ModelResult>;
   write: (event: MessageEvent) => Promise<void>;
-  addSpend: (costDollars: number, role: Role) => Promise<void>;
+  addSpend: (costDollars: number, role: Role, isCostEstimated: boolean) => Promise<void>;
   nowMs: () => number;
   // Rejects when the signal is aborted.
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -119,7 +119,7 @@ async function callModelWithRetries(
     const result = await deps.callModel(role, messages, signal);
     // Every call's cost is counted and logged (S6.5): failed calls too, since some still
     // cost money, and calls answered after the Session was stopped.
-    await deps.addSpend(result.costDollars, role);
+    await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
     if (result.ok) return { kind: "text", text: result.text };

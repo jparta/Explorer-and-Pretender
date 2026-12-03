@@ -22,11 +22,11 @@ export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 export type ModelResult =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
-  | { ok: true; text: string; costDollars: number; wasCutOff: boolean }
+  | { ok: true; text: string; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
-  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number };
+  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
 // they're only missing from its types.
@@ -77,18 +77,19 @@ export async function callModel(request: {
   const costDollars = reportedCostDollars ?? request.costDollarsIfUnknown;
   // Some provider errors arrive as a 200 response without choices.
   const choice = completion.choices?.[0];
+  const isCostEstimatedField = reportedCostDollars === undefined ? ({ isCostEstimated: true } as const) : {};
 
   const text = choice?.message?.content ?? "";
   // An empty answer, even one cut off at the cap (a reasoning model can spend the whole
   // cap on reasoning), is a failure to retry; it may still have cost money. So is an
   // answer the provider ended with an error, whatever text it got before that.
   if (choice?.finish_reason === ("error" as string)) {
-    return { ok: false, reason: "failed", errorMessage: "the provider ended the answer with an error (finish_reason error)", costDollars };
+    return { ok: false, reason: "failed", errorMessage: "the provider ended the answer with an error (finish_reason error)", costDollars, ...isCostEstimatedField };
   }
   if (text === "") {
-    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars };
+    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...isCostEstimatedField };
   }
-  return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length" };
+  return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField };
 }
 
 function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResult {
@@ -102,8 +103,7 @@ function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResu
     const message = error.message.startsWith(String(error.status)) ? error.message : `${error.status} ${error.message}`;
     return { ok: false, reason, errorMessage: message, costDollars: 0 };
   }
-  // No HTTP status. A call that timed out or was stopped may have reached the model and be
-  // billed (D80); after another connection error it counts as not billed, like a refusal.
-  const mayBeBilled = error instanceof OpenAI.APIConnectionTimeoutError || error instanceof OpenAI.APIUserAbortError;
-  return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: mayBeBilled ? costDollarsIfUnknown : 0 };
+  // No HTTP status: a connection error, a timeout or a stop. The call may have reached the
+  // model and be billed; only a refusal is taken to be free (D80).
+  return { ok: false, reason: "failed", errorMessage: describeError(error), costDollars: costDollarsIfUnknown, isCostEstimated: true };
 }

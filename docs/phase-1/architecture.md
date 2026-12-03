@@ -63,7 +63,7 @@ The front end lives inside `apps/web`, because the web server serves it (D20) an
 | `spend:{date}` | String (number) | runner | runner | The day's spend in dollars (D11), with the date in UTC | Expires after 2 days |
 | `sleeping:{date}` | String | runner | runner | Set when the provider refuses a call because the key's daily limit (S6.2) or the prepaid credit (D59) is spent | Expires after 2 days |
 
-Key names, expiry times and limits are in `packages/shared`: constants, apart from `presence`'s lifetime, which is a shared setting.
+Key names, expiry times and limits are in `packages/shared`: constants, apart from `presence`'s lifetime, which is a setting of the web server.
 
 **The slot count** is the runner's setting, and it reaches the web server and the page as the length of the slot states list (§4.2), so the two can't disagree (D65). A lowered count is a shorter list.
 

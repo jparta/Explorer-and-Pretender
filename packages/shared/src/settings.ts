@@ -8,7 +8,6 @@ export const positiveWholeNumber = z.coerce.number().int().positive();
 // Exported so a component can extend it with its own settings and check everything in
 // one go, getting one error that names every missing or invalid variable.
 export const SharedEnvironment = z.object({
-  PRESENCE_EXPIRE_SECONDS: positiveWholeNumber,
   REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: positiveWholeNumber,
   REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: positiveWholeNumber,
 });
@@ -18,7 +17,6 @@ export type SharedSettings = ReturnType<typeof toSettings>;
 // From checked variables to the settings object.
 export function toSettings(parsedEnv: z.infer<typeof SharedEnvironment>) {
   return {
-    presenceExpireSeconds: parsedEnv.PRESENCE_EXPIRE_SECONDS,
     revealRateCharsPerSecond: { explorer: parsedEnv.REVEAL_RATE_EXPLORER_CHARS_PER_SECOND, pretender: parsedEnv.REVEAL_RATE_PRETENDER_CHARS_PER_SECOND },
   };
 }

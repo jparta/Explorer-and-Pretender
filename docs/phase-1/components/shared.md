@@ -49,11 +49,11 @@ Each key of architecture §3 has a constant or a small function that builds its 
 |---|---|
 | `session:{id}` | Expires 60 s after the Session ends, or a day after it starts if its ending is never written (D68); at most 10,000 entries |
 | `slots` | At most 1,000 entries |
-| `presence` | Expires after the time without viewers setting (§4), 30 s to start with |
+| `presence` | Expires after the web server's time without viewers setting, 30 s to start with |
 | `watching:{n}` | Expires 10 s after the last heartbeat |
 | `spend:{date}`, `sleeping:{date}` | Expire after 2 days |
 
-`presence` takes its lifetime from a setting; the others are constants. §4.1 says why.
+`presence` takes its lifetime from a setting of the web server; the others are constants. §4.1 says why.
 
 **Checked against Valkey's user list.** Valkey's user list (`deploy/base/valkey/users.acl`, D46) must refuse what no component should do with these keys. A test starts a throwaway Valkey container from the cluster's image, loads the user list into it as the start-up script does, and asks Valkey itself with `ACL DRYRUN <user> <command> <key>`, which answers whether that command would be allowed without running it. Key patterns, command lists and rule order then count exactly as they do in the cluster.
 
@@ -74,7 +74,6 @@ Only the settings that more than one component reads are here. The rest are sett
 
 | Setting | Environment variable | Read by |
 |---|---|---|
-| Time without viewers before a Session stops | `PRESENCE_EXPIRE_SECONDS` | web only (the `presence` key's expiry); it stays here although the runner no longer uses it |
 | Reveal rate, Explorer | `REVEAL_RATE_EXPLORER_CHARS_PER_SECOND` | runner (pacing), front end (typing, through web) |
 | Reveal rate, Pretender | `REVEAL_RATE_PRETENDER_CHARS_PER_SECOND` | the same |
 

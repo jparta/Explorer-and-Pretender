@@ -48,7 +48,7 @@ export function createApp(options: {
   // Every request but the kubelet's health checks counts towards its address's limit (D81).
   app.use(async (c, next) => {
     if (c.req.path === "/livez" || c.req.path === "/readyz") return next();
-    if (!clientLimits.countRequestAndCheckLimit(options.clientAddressOf(c))) return c.text("too many requests", 429);
+    if (!clientLimits.countRequestIfWithinLimit(options.clientAddressOf(c))) return c.text("too many requests", 429);
     return next();
   });
 

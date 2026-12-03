@@ -110,14 +110,14 @@ The body is `{ focusedSlot: number }` ([architecture §5 HTTP endpoints](../arch
 
 It then sets two keys, each with its expiry:
 
-- `presence`, expiring after `PRESENCE_EXPIRE_SECONDS` (a setting in `settings`);
+- `presence`, expiring after `PRESENCE_EXPIRE_SECONDS` (a setting in `web-config`);
 - `watching:{focusedSlot}`, expiring after `WATCHING_EXPIRE_SECONDS` (a constant in the shared package).
 
 It answers `204 No Content`, or `400 Bad Request` naming what's wrong with the body. Right after start-up, before the reader loop has seen any slot states, the slot count isn't known yet; it then answers `503 Service Unavailable`, and the page's next heartbeat tries again. The keys only expire; the handler never deletes them, since another viewer may still be refreshing the same key ([architecture §3 Valkey contract](../architecture.md#3-valkey-contract)).
 
 ### 2.5 Limits per client address (D81)
 
-Each pod limits, per client address, how many event connections are open at once and how many requests arrive in a window of time; the values are constants in `main.ts`. Beyond either limit the answer is `429`. The health checks don't count.
+Each pod limits, per client address, how many event connections are open at once and how many requests arrive in a window of time; the values are in `web-config`. The window slides: a request counts for one window's length from when it was made, and a refused one doesn't count. Beyond either limit the answer is `429`. The health checks don't count.
 
 Consequences:
 
@@ -159,7 +159,8 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 
 | Setting | Variable | Where it's set |
 |---|---|---|
-| Time without viewers before a Session stops | `PRESENCE_EXPIRE_SECONDS` | `settings` |
+| Time without viewers before a Session stops | `PRESENCE_EXPIRE_SECONDS` | `web-config` |
+| What one client address may do (D81) | `CLIENT_MAX_OPEN_CONNECTIONS`, `CLIENT_MAX_REQUESTS_PER_WINDOW`, `CLIENT_REQUEST_WINDOW_SECONDS` | `web-config` |
 | Valkey's address | `VALKEY_HOST`, `VALKEY_PORT` | `web-config` |
 | The port the server listens on | `PORT` | `web-config` |
 

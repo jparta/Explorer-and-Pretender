@@ -64,7 +64,7 @@ describe("callModel", () => {
 
   test("counts the configured cost when the answer reports none, and warns (D80)", async () => {
     respond = () => answer("pwd", "stop", {});
-    expect(await call()).toMatchObject({ ok: true, costDollars: 0.05 });
+    expect(await call()).toMatchObject({ ok: true, costDollars: 0.05, isCostEstimated: true });
     expect(warnings).toEqual([{ msg: "model call reported no cost", fields: { model: "vendor/model" } }]);
   });
 
@@ -155,5 +155,18 @@ describe("callModel", () => {
     await Bun.sleep(50);
     stop.abort();
     expect(await result).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05 });
+  });
+
+  test("counts the configured cost when the connection fails: only a refusal is known to be free (D80)", async () => {
+    const result = await callModel({
+      client: createModelClient({ baseUrl: "http://localhost:1", apiKey: "test", timeoutMs: 5_000 }),
+      model: "test-model",
+      maxTokens: 10,
+      reasoningEffort: "none",
+      messages: [],
+      signal: new AbortController().signal,
+      costDollarsIfUnknown: 0.05,
+    });
+    expect(result).toMatchObject({ ok: false, costDollars: 0.05, isCostEstimated: true });
   });
 });

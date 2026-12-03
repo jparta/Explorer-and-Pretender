@@ -13,6 +13,5 @@ resources:
 configMapGenerator:
   - name: settings
     literals:
-      - PRESENCE_EXPIRE_SECONDS=30
       - REVEAL_RATE_EXPLORER_CHARS_PER_SECOND=30
       - REVEAL_RATE_PRETENDER_CHARS_PER_SECOND=120

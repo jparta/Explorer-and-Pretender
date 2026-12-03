@@ -9,6 +9,9 @@ const env = {
   VALKEY_HOST: "valkey",
   VALKEY_PORT: "6379",
   PORT: "3000",
+  CLIENT_MAX_OPEN_CONNECTIONS: "20",
+  CLIENT_MAX_REQUESTS_PER_WINDOW: "100",
+  CLIENT_REQUEST_WINDOW_SECONDS: "10",
 };
 
 test("takes each value from its variable, its own and the shared ones", () => {
@@ -16,13 +19,15 @@ test("takes each value from its variable, its own and the shared ones", () => {
     valkeyHost: "valkey",
     valkeyPort: 6379,
     port: 3000,
-    sharedSettings: { presenceExpireSeconds: 30 },
+    presenceExpireSeconds: 30,
+    sharedSettings: { revealRateCharsPerSecond: { explorer: 30, pretender: 120 } },
+    clientAddressLimits: { openConnectionsPerAddress: 20, requestsPerWindow: 100, requestWindowSeconds: 10 },
   });
 });
 
 test("refuses to start with settings missing, naming each: the values live only in the ConfigMaps", () => {
-  const load = () => loadWebConfig({ PRESENCE_EXPIRE_SECONDS: "30" });
-  for (const name of ["VALKEY_HOST", "VALKEY_PORT", "PORT", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
+  const load = () => loadWebConfig({});
+  for (const name of ["VALKEY_HOST", "VALKEY_PORT", "PORT", "CLIENT_MAX_OPEN_CONNECTIONS", "PRESENCE_EXPIRE_SECONDS", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
     expect(load).toThrow(new RegExp(name));
   }
 });

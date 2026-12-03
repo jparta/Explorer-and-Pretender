@@ -23,6 +23,7 @@ Ground rules for AI assistants working on Explorer & Pretender.
 
 ## Making a change
 
+- **Changing a model or a prompt?** Follow the [changes guidance](docs/changes.md).
 - **Test first.** Before changing behaviour, in code or in configuration, write down what it must do, add or change the tests to match and see them fail; then make the change that turns them green. A new test for behaviour that already works passes at once, so break that behaviour on purpose once to see that the test can fail.
 - **Tests check behaviour at the boundaries, not the implementation.** No change detectors: a refactor that keeps the behaviour keeps the tests green.
 - **Names make sense where they're read,** without looking up their definition:

@@ -33,7 +33,7 @@ let reader: ReaderLoop;
 let web: WebApp;
 let clockMs = 0;
 // Far above what the other tests need; the limit tests set their own.
-const NO_PRACTICAL_LIMITS = { openConnectionsPerAddress: 1_000, requestsPerWindow: 1_000, requestWindowMs: 10_000 };
+const NO_PRACTICAL_LIMITS = { openConnectionsPerAddress: 1_000, requestsPerWindow: 1_000, requestWindowSeconds: 10 };
 let limits = NO_PRACTICAL_LIMITS;
 
 beforeEach(async () => {
@@ -311,7 +311,7 @@ describe("health checks", () => {
 
 describe("limits per client address (D81)", () => {
   beforeEach(() => {
-    limits = { openConnectionsPerAddress: 2, requestsPerWindow: 5, requestWindowMs: 10_000 };
+    limits = { openConnectionsPerAddress: 2, requestsPerWindow: 5, requestWindowSeconds: 10 };
   });
   afterEach(() => {
     limits = NO_PRACTICAL_LIMITS;
@@ -325,6 +325,17 @@ describe("limits per client address (D81)", () => {
     expect((await get("b")).status).toBe(200);
     clockMs += 10_000;
     expect((await get("a")).status).toBe(200);
+  });
+
+  test("the window slides: each request counts for one window's length from when it was made", async () => {
+    await startServer();
+    for (let i = 0; i < 3; i++) await get("e");
+    clockMs += 9_000;
+    for (let i = 0; i < 2; i++) await get("e");
+    clockMs += 1_000;
+    const statuses: number[] = [];
+    for (let i = 0; i < 4; i++) statuses.push((await get("e")).status);
+    expect(statuses).toEqual([200, 200, 200, 429]);
   });
 
   test("never limits the health checks", async () => {

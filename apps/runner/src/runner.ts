@@ -71,9 +71,9 @@ export function makeRunSession(options: {
         },
         write: (event) => store.writeEvent(sessionId, event),
         // Each call's cost and the day's total go to the logs (S6.5).
-        addSpend: async (costDollars, role) => {
+        addSpend: async (costDollars, role, isCostEstimated) => {
           const spendTodayDollars = await store.addSpend(utcDate(), costDollars);
-          log.info("call cost", { slot: slotIndex, sessionId, role, costDollars, spendTodayDollars });
+          log.info("call cost", { slot: slotIndex, sessionId, role, costDollars, isCostEstimated, spendTodayDollars });
         },
         nowMs: Date.now,
         sleep: abortableSleep,

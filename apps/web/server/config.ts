@@ -8,6 +8,10 @@ const WebEnvironment = SharedEnvironment.extend({
   VALKEY_HOST: z.string().min(1),
   VALKEY_PORT: positiveWholeNumber,
   PORT: positiveWholeNumber, // the port the server listens on
+  PRESENCE_EXPIRE_SECONDS: positiveWholeNumber,
+  CLIENT_MAX_OPEN_CONNECTIONS: positiveWholeNumber,
+  CLIENT_MAX_REQUESTS_PER_WINDOW: positiveWholeNumber,
+  CLIENT_REQUEST_WINDOW_SECONDS: positiveWholeNumber,
 });
 
 export type WebConfig = ReturnType<typeof loadWebConfig>;
@@ -19,5 +23,11 @@ export function loadWebConfig(env: Record<string, string | undefined> = process.
     valkeyHost: parsedEnv.VALKEY_HOST,
     valkeyPort: parsedEnv.VALKEY_PORT,
     port: parsedEnv.PORT,
+    presenceExpireSeconds: parsedEnv.PRESENCE_EXPIRE_SECONDS,
+    clientAddressLimits: {
+      openConnectionsPerAddress: parsedEnv.CLIENT_MAX_OPEN_CONNECTIONS,
+      requestsPerWindow: parsedEnv.CLIENT_MAX_REQUESTS_PER_WINDOW,
+      requestWindowSeconds: parsedEnv.CLIENT_REQUEST_WINDOW_SECONDS,
+    },
   };
 }
