@@ -786,3 +786,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** In the age of coding agents, making a denial-of-service somewhat more burdensome isn't much help, so tying presence to a connection isn't worth building; the effort goes into rate limits.
 
 **Watch out:** Anyone can still keep Sessions running with one presence request every few seconds, well within the limits; the daily spend cap is what bounds that. Each web pod counts on its own, so with two pods an address can get up to twice the limits. Behind a proxy or gateway, every visitor shares the proxy's address unless the server is told which header to trust, which Phase 2 has to settle.
+
+## D82 — Trial runs are judged from the runner's log, not a monitoring tool
+
+**Decision:** For now, the trial-run figures come from saved runner logs, through the report script. No monitoring tool is added.
+
+**Alternatives:** A monitoring tool in the cluster that collects, stores and graphs the runner's figures.
+
+**Why:** To keep it light.
+
+**Watch out:** A pod's log is lost when the pod is replaced, so figures exist only for logs that were saved. Nothing shows them over time.
