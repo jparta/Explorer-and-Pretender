@@ -14,6 +14,7 @@ import type { ValkeyStore } from "./store.ts";
 
 const MAX_ATTEMPTS = 3; // tries per message before the Session is interrupted (S2.5)
 const RETRY_WAIT_MS = 2_000; // long enough for a brief provider hiccup to pass, short enough not to show
+const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watched slot
 
 const promptsDir = new URL("../prompts/", import.meta.url);
 
@@ -51,6 +52,7 @@ export function makeRunSession(options: {
         revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
         maxAttempts: MAX_ATTEMPTS,
         retryWaitMs: RETRY_WAIT_MS,
+        maxRetryWaitMs: MAX_RETRY_WAIT_MS,
       },
       {
         callModel: async (role, messages, signal) => {

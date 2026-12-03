@@ -14,6 +14,7 @@ const setup: SessionSetup = {
   revealRateCharsPerSecond: { explorer: 10, pretender: 40 },
   maxAttempts: 3,
   retryWaitMs: 1_000,
+  maxRetryWaitMs: 60_000,
 };
 
 // Runs a Session against scripted models on a fake clock: sleeping only moves the
@@ -223,6 +224,11 @@ describe("runSession", () => {
   test("waits as long as the provider asks before retrying", async () => {
     const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 30 } : chatter(role, call)));
     expect(calls[2]!.atMs - calls[1]!.atMs).toBe(30_000);
+  });
+
+  test("never waits longer than the maximum, whatever the provider asks", async () => {
+    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 3600 } : chatter(role, call)));
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.maxRetryWaitMs);
   });
 
   test("interrupted: the same message fails three times in a row (S2.5)", async () => {

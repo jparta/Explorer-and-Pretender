@@ -21,6 +21,7 @@ export type SessionSetup = {
   revealRateCharsPerSecond: Record<Role, number>;
   maxAttempts: number; // tries per message before the Session is interrupted (S2.5)
   retryWaitMs: number;
+  maxRetryWaitMs: number; // the longest wait the provider can ask for
 };
 
 export type SessionDeps = {
@@ -110,7 +111,7 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { maxAttempts: number; retryWaitMs: number },
+  retry: { maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
 ): Promise<{ kind: "text"; text: string } | { kind: "ending"; ending: Ending }> {
@@ -126,8 +127,8 @@ async function callModelWithRetries(
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };
-    // The provider's own wait, when it names one, replaces ours.
-    const waitMs = result.retryAfterSeconds === undefined ? retry.retryWaitMs : result.retryAfterSeconds * 1000;
+    // The provider's own wait, when it names one, replaces ours, up to the maximum.
+    const waitMs = result.retryAfterSeconds === undefined ? retry.retryWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
     await deps.sleep(waitMs, signal);
   }
 }
