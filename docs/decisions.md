@@ -1018,3 +1018,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Watch out:** Each restart takes about 5 s, because the server first waits as on any shutdown (D74), and drops the SSE connections meanwhile. Tilt downloads the extension from its GitHub repository, and the development image gets a small wrapper program.
 
 **Sources:** [Tilt: Live Update reference](https://docs.tilt.dev/live_update_reference), [tilt-extensions](https://github.com/tilt-dev/tilt-extensions) (checked December 2026).
+
+## D103 — Phases by what is essential: Public, then Robust, then More worlds
+
+**Decision:** After Phase 1 (Local), Phase 2 makes the exhibition public: routing through the Gateway API, OpenTofu, k3s on a cloud VM, a domain with TLS. Phase 3 makes it robust: first a scripted fake model, then Sessions as Jobs with resuming after a restart, and the restructurings deferred from Phase 1. Phase 4 adds more kinds of Pretender and narrow screens; Phase 5 is operations (GitOps, image digests, metrics). The [roadmap](../ROADMAP.md) lists the items. This replaces the earlier order, in which Phase 2 was Sessions as Jobs with routing and the fake model, and hosting came in Phase 3; earlier entries keep their phase numbers as written.
+
+**Alternatives:** The earlier order; Sessions as Jobs in Phase 2 together with hosting; the fake model in Phase 2.
+
+**Why:** This is a portfolio project that people should be able to look at easily, and the hosted site is what they look at. The fake model would let people run the exhibition without an API key and exercise the normal code paths, but it isn't needed for the public site, so it comes first in Phase 3. More kinds of Pretender are not essential either. The order keeps attention on what is essential for the next step.
+
+**Watch out:** Until Phase 3, every deploy or runner restart interrupts the Sessions running on the public site (D22). Sessions as Jobs seems important, and may move into Phase 2 if it turns out small.
