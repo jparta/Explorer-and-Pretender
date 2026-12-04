@@ -14,6 +14,12 @@ export const SharedEnvironment = z.object({
 
 export type SharedSettings = ReturnType<typeof toSettings>;
 
+// What GET /settings gives the page (D87).
+export const PageSettings = z.object({
+  revealRateCharsPerSecond: z.object({ explorer: z.number().positive(), pretender: z.number().positive() }),
+});
+export type PageSettings = z.infer<typeof PageSettings>;
+
 // From checked variables to the settings object.
 export function toSettings(parsedEnv: z.infer<typeof SharedEnvironment>) {
   return {
