@@ -279,7 +279,7 @@ After each call, the runner reads the cost OpenRouter reports (`usage.cost`, D13
 |---|---|---|
 | web pod restarts (deploy, crash) | A short pause, then the text continues with nothing missing or repeated (S4.12) | Browsers reconnect with their cursor. The new pod reads Valkey (§5.1) |
 | A viewer's connection drops | The same | The same |
-| runner restarts | Running Sessions end as *interrupted* | On shutdown, the runner writes `session-end: interrupted` to each running Session and starts its slot's intermission. On start-up it does the same for anything a crashed runner left running. Resuming instead comes in Phase 2 (D22) |
+| runner restarts | Running Sessions end as *interrupted* | On shutdown, the runner writes `session-end: interrupted` to each running Session and starts its slot's intermission. On start-up it does the same for anything a crashed runner left running. Resuming instead comes in Phase 3 (D22, D103) |
 | valkey restarts | A stall of a few seconds, then everything continues. If Valkey stays away for longer than about 40 s, running Sessions end as *interrupted* | The append-only file (D23) keeps the spend count, slot states and streams. The runner and web server reconnect and send their waiting commands. During a longer outage, the runner's liveness probe fails and Kubernetes restarts it; once Valkey is back, the new runner ends the Sessions left running ([runner component doc](components/runner.md#25-when-valkey-is-away)) |
 | OpenRouter keeps failing | The *interrupted* ending | §6.2 |
 
@@ -303,7 +303,7 @@ The manifests are a Kustomize base, with one folder per component under `deploy/
 
 - **web:** a Deployment with two replicas (D25), reached through a ClusterIP Service inside the cluster, and from this machine through Tilt's port forward, which goes to one pod.
 - **runner:** a Deployment with one replica and the Recreate strategy (D24). It needs no Service, because nothing connects to it. Its NetworkPolicy lets no other pod connect in, and lets it connect out only to DNS, to Valkey, and to port 443 on any public address (D57). The node's liveness probes still get in. Details are in its [component doc](components/runner.md).
-- **valkey:** a StatefulSet with one replica (D28), keeping an append-only file on its volume (D23), reached through a headless Service named `valkey`. k3s provides volumes out of the box through its built-in `local-path` storage class, locally and in Phase 3. A NetworkPolicy lets only web and runner pods connect to it (D42). Details are in its [component doc](components/valkey.md).
+- **valkey:** a StatefulSet with one replica (D28), keeping an append-only file on its volume (D23), reached through a headless Service named `valkey`. k3s provides volumes out of the box through its built-in `local-path` storage class, locally and in the cloud (Phase 2). A NetworkPolicy lets only web and runner pods connect to it (D42). Details are in its [component doc](components/valkey.md).
 - **Health checks (D29):** web has readiness on `/readyz` (its reader loop has started and Valkey answers, D79) and liveness on `/livez` (the process only); valkey uses `valkey-cli ping` for both, timed as in D44; the runner has liveness on its own `/livez`, which fails when a slot loop stops ticking.
 - **Memory:** request equal to limit, 128 MiB for web and runner, 64 MiB for Valkey (D26).
 - **CPU:** a request of 50m per container and no limit (D30).

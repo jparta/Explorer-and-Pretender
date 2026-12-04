@@ -91,8 +91,8 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 ## 8. Not in Phase 1
 
-- A scripted stand-in model, so the exhibition runs without an API key (Phase 2)
-- Routing through the Gateway API, Sessions as Jobs (Phase 2)
-- Public hosting, domain, TLS (Phase 3)
+- Routing through the Gateway API; public hosting, domain, TLS (Phase 2)
+- A scripted fake model, so the exhibition runs without an API key; Sessions as Jobs (Phase 3)
+- Phases as in the [roadmap](../../ROADMAP.md) (D103)
 - Recap for late joiners (parked in the roadmap's ideas)
 - Viewing past Sessions

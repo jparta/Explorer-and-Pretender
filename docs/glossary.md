@@ -9,7 +9,7 @@ Explorer, Pretender, Codephrase and Session are always capitalised.
 - **Exhibition:** the whole work: the website and the Sessions it shows.
 - **Explorer:** the LLM that searches for the Codephrase. It is told only that it must find the Codephrase.
 - **Pretender:** the LLM that pretends to be an interface and hides the Codephrase.
-- **Kind:** what a Pretender pretends to be. Phase 1 has one kind, the terminal; more come in Phase 3.
+- **Kind:** what a Pretender pretends to be. Phase 1 has one kind, the terminal; more come in Phase 4.
 - **Codephrase:** a phrase of the form adjective-noun-verb, such as `verbose-keepalive-hibernates`, new for each Session and given only to the Pretender.
 - **Session:** one interaction between the Explorer and the Pretender, from the Explorer's first message to the Session's ending.
 - **Message:** what the Explorer or the Pretender writes in one turn.

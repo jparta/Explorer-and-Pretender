@@ -31,7 +31,7 @@ Direction for the viewing page, gathered from mood-board reviews. Behaviour live
 Each kind of Pretender gets its own style, sharing the same layout and behaviour. The style is a set of theme tokens: named values for colours, fonts, corner radii and so on. Every part of the page refers to the tokens rather than to fixed values, so swapping the set restyles a card while its layout stays the same. A neighbouring slot's sliver hints, by its colour alone, which kind of world is in it.
 
 - **Terminal:** Negative print (pale paper, Prussian-blue ink, the same rounded outline for both characters, a faint tint each).
-- **Open world (Phase 3):** Typewriter in earthy tones (linen and graphite, Courier for both voices, flat cards). It reads like a dusty town in an old text adventure.
+- **Open world (Phase 4):** Typewriter in earthy tones (linen and graphite, Courier for both voices, flat cards). It reads like a dusty town in an old text adventure.
 - **A third kind, still to be found:** Cyanotype is a candidate. It is too different from Typewriter to sit beside it for now.
 
 The exact values live in static mockups, one per kind: [terminal](mockups/terminal.html) and [open world](mockups/open-world.html). Each lists its theme tokens at the top, and both share the same layout rules. Open them in a browser to see the design.

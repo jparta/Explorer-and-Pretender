@@ -1,36 +1,44 @@
 # Roadmap
 
-## Phase 1 — Runs on local Kubernetes
+Phases are cut by what is essential for the next step: first a public exhibition, then robustness, then more to see (D103).
 
-- [ ] Explorer and Pretender hold a Session; it ends when the Explorer sounds out the Codephrase, or at a turn limit
-- [ ] 3 slots in a looping horizontal carousel; a Session starts when someone watches its slot
-- [ ] Sessions are viewable live in the browser
-- [ ] Runner and web run as Deployments, and Valkey as a StatefulSet, on a local cluster
-- [ ] `tilt up` builds and starts everything, with live updates while developing
+## Phase 1 — Local
 
-## Phase 2 — Sessions as Kubernetes Jobs
+- [x] Explorer and Pretender hold a Session; it ends when the Explorer sounds out the Codephrase, or at a turn limit
+- [x] 3 slots in a looping horizontal carousel; a Session starts when someone watches its slot
+- [x] Sessions are viewable live in the browser
+- [x] Runner and web run as Deployments, and Valkey as a StatefulSet, on a local cluster
+- [x] `tilt up` builds and starts everything, with live updates while developing
 
-- [ ] Each Session runs as a Kubernetes Job
-- [ ] A session controller creates the Jobs, with least-privilege RBAC
-- [ ] Traffic enters through the Gateway API
-- [ ] A scripted stand-in model runs the exhibition without an API key
-- [ ] A Session survives a restart of its Job's pod: it resumes where it was instead of being interrupted
-- [ ] Writes that belong together go to Valkey as one transaction (`MULTI`/`EXEC`), such as `session-start` with its expiry, so a crash between them can't leave half of it
+## Phase 2 — Public
 
-## Phase 3 — Public, in the cloud
-
+- [ ] Traffic enters through the Gateway API, with the per-address limits reading the visitor's own address
 - [ ] Infrastructure defined with OpenTofu
 - [ ] Self-managed k3s on a cloud VM
 - [ ] Public website with a domain and TLS
+- [ ] Images built and pushed to a registry; Secrets on the VM, never in the repository
 - [ ] Rebuildable from scratch with documented commands
-- [ ] More kinds of Pretender alongside the terminal, each quite different from the others: one is an open world (a single one), others still to be found. Each Session gets a kind at random, independently per slot, so all three slots may show the same kind
+- [ ] Basic operations: OS updates, a backup of Valkey's volume
 
-## Phase 4 — Operations
+## Phase 3 — Robust
+
+- [ ] A scripted fake model runs the exhibition without an API key, first in this phase
+- [ ] Each Session runs as a Kubernetes Job
+- [ ] A session controller creates the Jobs, with least-privilege RBAC
+- [ ] A Session survives a restart of its Job's pod: it resumes where it was instead of being interrupted
+- [ ] Writes that belong together go to Valkey as one transaction (`MULTI`/`EXEC`), such as `session-start` with its expiry, so a crash between them can't leave half of it
+- [ ] The restructurings deferred from Phase 1's simplify pass ([docs/deferred.md](docs/deferred.md))
+
+## Phase 4 — More worlds
+
+- [ ] More kinds of Pretender alongside the terminal, each quite different from the others: one is an open world (a single one), others still to be found. Each Session gets a kind at random, independently per slot, so all three slots may show the same kind
+- [ ] Narrow screens and resizing (D85)
+
+## Phase 5 — Operations
 
 - [ ] Deployed with GitOps (Flux or Argo CD): the cluster follows the repository by itself, and removes what is no longer in it, such as old hash-named ConfigMaps and the old values they held
 - [ ] Images pinned by digest, kept up to date by a bot that opens pull requests (D39)
 - [ ] Metrics and dashboards, sized against the VM's memory (D47)
-- [ ] The page adapts to window sizes, narrow screens such as phones included (D85)
 
 ## Ideas, not promises
 
