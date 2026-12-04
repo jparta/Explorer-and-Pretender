@@ -8,7 +8,7 @@ const env = {
   ...models,
   SLOT_COUNT: "2",
   EXCHANGE_CAP: "4",
-  INTERMISSION_SECONDS: "7",
+  ENDING_AND_INTERMISSION_SECONDS: "7",
   DAILY_SPEND_CAP_DOLLARS: "0.5",
   MAX_MESSAGE_TOKENS: "300",
   LLM_BASE_URL: "http://localhost:11434/v1",
@@ -26,7 +26,7 @@ const env = {
 describe("loadRunnerConfig", () => {
   test("refuses to start with settings missing, naming each: the values live only in the ConfigMaps", () => {
     const load = () => loadRunnerConfig(models);
-    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "INTERMISSION_SECONDS", "VALKEY_HOST", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
+    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "ENDING_AND_INTERMISSION_SECONDS", "VALKEY_HOST", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
       expect(load).toThrow(new RegExp(name));
     }
   });
@@ -36,7 +36,7 @@ describe("loadRunnerConfig", () => {
     expect(config).toMatchObject({
       slotCount: 2,
       exchangeCap: 4,
-      intermissionSeconds: 7,
+      endingAndIntermissionSeconds: 7,
       dailySpendCapDollars: 0.5,
       maxMessageTokens: 300,
       llmBaseUrl: "http://localhost:11434/v1",

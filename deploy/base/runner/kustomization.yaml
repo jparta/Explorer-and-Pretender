@@ -11,7 +11,8 @@ configMapGenerator:
     literals:
       - SLOT_COUNT=3  # the runner owns the slot count; the web server learns it from the slots stream (D65)
       - EXCHANGE_CAP=15
-      - INTERMISSION_SECONDS=10
+      # Counted from session-end, so it includes the 7 s the page shows the ending and fade (D90).
+      - ENDING_AND_INTERMISSION_SECONDS=17
       - DAILY_SPEND_CAP_DOLLARS=2
       # High while trying the models, so the cap doesn't cut messages or reasoning short;
       # set after the trial runs show normal message lengths (S5.3).

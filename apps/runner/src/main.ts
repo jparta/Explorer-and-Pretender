@@ -42,7 +42,7 @@ async function startRunner() {
   const slotLoops = new SlotLoops({
     store,
     slotCount: config.slotCount,
-    intermissionSeconds: config.intermissionSeconds,
+    endingAndIntermissionSeconds: config.endingAndIntermissionSeconds,
     dailySpendCapDollars: config.dailySpendCapDollars,
     slotStatesRetryPauseMs: SLOT_STATES_RETRY_PAUSE_MS,
     nowMs: Date.now,

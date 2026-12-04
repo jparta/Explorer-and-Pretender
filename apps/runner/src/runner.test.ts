@@ -66,7 +66,7 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
     LLM_BASE_URL: `http://localhost:${provider.port}/v1`,
     SLOT_COUNT: "3",
     EXCHANGE_CAP: "15",
-    INTERMISSION_SECONDS: "10",
+    ENDING_AND_INTERMISSION_SECONDS: "10",
     DAILY_SPEND_CAP_DOLLARS: "2",
     MAX_MESSAGE_TOKENS: "1000",
     VALKEY_HOST: "localhost", // not used: the test connects to its own Valkey
@@ -93,7 +93,7 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   const slots = new SlotLoops({
     store,
     slotCount: config.slotCount,
-    intermissionSeconds: config.intermissionSeconds,
+    endingAndIntermissionSeconds: config.endingAndIntermissionSeconds,
     dailySpendCapDollars: config.dailySpendCapDollars,
     slotStatesRetryPauseMs: 100,
     nowMs: Date.now,

@@ -14,7 +14,7 @@ export type RunSession = (slotIndex: number, sessionId: string, signal: AbortSig
 export type SlotLoopsOptions = {
   store: ValkeyStore;
   slotCount: number;
-  intermissionSeconds: number;
+  endingAndIntermissionSeconds: number;
   dailySpendCapDollars: number;
   slotStatesRetryPauseMs: number; // the pause before writing the slot states again after a failure
   nowMs: () => number; // since the epoch
@@ -256,7 +256,7 @@ export class SlotLoops {
     return {
       state: "intermission",
       ...(sessionId ? { sessionId } : {}),
-      intermissionEndsAtMs: this.options.nowMs() + this.options.intermissionSeconds * 1000,
+      intermissionEndsAtMs: this.options.nowMs() + this.options.endingAndIntermissionSeconds * 1000,
     };
   }
 

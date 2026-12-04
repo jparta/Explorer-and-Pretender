@@ -27,7 +27,7 @@ Ground rules for AI assistants working on Explorer & Pretender.
 - **Test first.** Before changing behaviour, in code or in configuration, write down what it must do, add or change the tests to match and see them fail; then make the change that turns them green. A new test for behaviour that already works passes at once, so break that behaviour on purpose once to see that the test can fail.
 - **Tests check behaviour at the boundaries, not the implementation.** No change detectors: a refactor that keeps the behaviour keeps the tests green.
 - **Names make sense where they're read,** without looking up their definition:
-  - every number carries its unit, in code, environment variables and config alike (`costDollars`, `INTERMISSION_SECONDS`); keep a value in its unit until the point of use, and convert there;
+  - every number carries its unit, in code, environment variables and config alike (`costDollars`, `ENDING_AND_INTERMISSION_SECONDS`); keep a value in its unit until the point of use, and convert there;
   - a function says what it does, side effects included (`stopUnlessPresenceConfirmed`, not `checkPresence`); a yes/no value reads as a question (`wasCutOff`);
   - how explicit a name must be depends on its scope: the bigger the scope, and the more similar things in it, the more the name must say which one (`valkeyClient` where there's also a model client), while a short helper such as `ValkeyStore.addSpend`, four lines long, can call its result `totalDollars` rather than `totalSpendForTodayDollars`;
   - generic words can take a local meaning, but the project's own terms (Session, Codeword, slot, intermission) keep theirs;

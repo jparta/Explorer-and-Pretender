@@ -145,7 +145,7 @@ The runner has no readiness probe, since nothing sends it traffic (D29).
 |---|---|---|
 | Slot count | `SLOT_COUNT` | D65 |
 | Exchange cap | `EXCHANGE_CAP` | S2.4 |
-| Intermission, in seconds | `INTERMISSION_SECONDS` | S2.8 |
+| Ending, fade and intermission together, in seconds | `ENDING_AND_INTERMISSION_SECONDS` | S2.8, D90 |
 | Daily spend cap, in dollars | `DAILY_SPEND_CAP_DOLLARS` | S6.1 |
 | Cost counted for a call of unknown cost, per kind of Pretender and role, in dollars | `<KIND>_<ROLE>_P95_COST_DOLLARS` | D80 |
 | Maximum message length, in tokens | `MAX_MESSAGE_TOKENS` | S5.3. Set high in `runner-config` while trying the models, so it cuts neither messages nor reasoning short; set properly after the trial runs |
