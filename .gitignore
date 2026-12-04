@@ -10,3 +10,6 @@ node_modules/
 
 # Review guides, one per review round (AGENTS.md)
 .review/
+
+# Local builds
+dist/

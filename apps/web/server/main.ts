@@ -2,15 +2,14 @@
 // opens its two Valkey connections (section 2.1), serves the endpoints, starts the reader
 // loop, and on SIGTERM shuts down as in section 2.6 (D74). app.test.ts covers the
 // rest; running it in the cluster checks this file.
-import { connectValkey, errorFields, HEARTBEAT_INTERVAL_SECONDS, makeLogger } from "@exhibition/shared";
+import { connectValkey, errorFields, makeLogger } from "@exhibition/shared";
 import { getConnInfo } from "hono/bun";
+import page from "../client/index.html";
 import { createApp } from "./app.ts";
 import { loadWebConfig } from "./config.ts";
 import { ReaderLoop } from "./reader.ts";
-import { fillInTestPage } from "./test-page.ts";
 
 const VALKEY_PASSWORD_FILE = "/etc/valkey-password/web"; // mounted from its Secret (D37)
-const TEST_PAGE_FILE = new URL("../test-page/index.html", import.meta.url);
 const SHUTDOWN_WAIT_MS = 5_000; // D74: long enough for every node's routing to drop the pod
 const READ_BLOCK_MS = 5_000; // how long one blocking read waits before the reader loop reads again
 const FIRST_READ_RETRY_PAUSE_MS = 1_000; // the first pause after a read error other than a dropped connection
@@ -41,13 +40,20 @@ async function startWebServer() {
     reader,
     presenceExpireSeconds: config.presenceExpireSeconds,
     keepAliveMs: KEEP_ALIVE_MS,
-    testPageHtml: fillInTestPage(await Bun.file(TEST_PAGE_FILE).text(), HEARTBEAT_INTERVAL_SECONDS * 1000),
+    revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
     log,
     limits: config.clientAddressLimits,
     clientAddressOf: (c) => getConnInfo(c).remote.address ?? "unknown",
     nowMs: Date.now,
   });
-  const server = Bun.serve({ port: config.port, fetch: web.app.fetch });
+  // Bun serves the page and its files (D88); everything else goes to the app. The
+  // production build sets NODE_ENV, which turns off the dev server and hot reloading.
+  const server = Bun.serve({
+    port: config.port,
+    routes: { "/": page },
+    fetch: web.app.fetch,
+    development: process.env.NODE_ENV !== "production",
+  });
   log.info("web server started", { port: server.port });
   // The reader loop starts after the server is listening, because its start waits for Valkey
   // if it's away: a pod that isn't listening fails /livez and gets restarted, while one

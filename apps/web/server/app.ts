@@ -1,8 +1,9 @@
-// The web server's endpoints (architecture 5): the test page, GET /events, POST /presence,
-// and the health checks. Doesn't open connections or listen itself: the Valkey clients
+// The web server's endpoints (architecture 5): GET /events, GET /settings, POST /presence
+// and the health checks. The page itself is served by Bun, not by this app (D88).
+// Doesn't open connections or listen itself: the Valkey clients
 // and the reader loop are passed in, so the tests can run it against a throwaway Valkey.
 import type { RedisClient } from "bun";
-import { describeError, errorFields, type Logger, PRESENCE_KEY, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
+import { describeError, errorFields, type Logger, PRESENCE_KEY, type PageSettings, WATCHING_EXPIRE_SECONDS, watchingKey } from "@exhibition/shared";
 import { type Context, Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { z } from "zod";
@@ -25,7 +26,7 @@ export function createApp(options: {
   reader: ReaderLoop;
   presenceExpireSeconds: number;
   keepAliveMs: number; // how often a quiet SSE connection gets a comment line, to stay open
-  testPageHtml: string;
+  revealRateCharsPerSecond: PageSettings["revealRateCharsPerSecond"];
   log: Logger;
   limits: ClientAddressLimits;
   clientAddressOf: (c: Context) => string;
@@ -52,7 +53,7 @@ export function createApp(options: {
     return next();
   });
 
-  app.get("/", (c) => c.html(options.testPageHtml));
+  app.get("/settings", (c) => c.json({ revealRateCharsPerSecond: options.revealRateCharsPerSecond } satisfies PageSettings));
 
   app.get("/events", (c) => {
     // Hono answers HEAD with the GET handler and drops the body, so a stream opened for it

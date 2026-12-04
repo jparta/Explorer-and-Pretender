@@ -56,7 +56,7 @@ async function startServer(options: { commands?: RedisClient; startReader?: bool
     reader,
     presenceExpireSeconds: PRESENCE_EXPIRE_SECONDS,
     keepAliveMs: 1_000,
-    testPageHtml: "<p>test page</p>",
+    revealRateCharsPerSecond: { explorer: 30, pretender: 120 },
     log: quietLog,
     limits,
     clientAddressOf: (c) => c.req.header("x-test-address") ?? "10.0.0.1",
@@ -303,9 +303,9 @@ describe("health checks", () => {
     expect((await web.app.request("/readyz")).status).toBe(200);
   });
 
-  test("/ serves the test page", async () => {
+  test("/settings gives the page the reveal rates (D87)", async () => {
     await startServer();
-    expect(await (await web.app.request("/")).text()).toBe("<p>test page</p>");
+    expect(await (await web.app.request("/settings")).json()).toEqual({ revealRateCharsPerSecond: { explorer: 30, pretender: 120 } });
   });
 });
 
@@ -316,7 +316,7 @@ describe("limits per client address (D81)", () => {
   afterEach(() => {
     limits = NO_PRACTICAL_LIMITS;
   });
-  const get = (address: string, path = "/") => web.app.request(path, { headers: { "x-test-address": address } });
+  const get = (address: string, path = "/settings") => web.app.request(path, { headers: { "x-test-address": address } });
 
   test("refuses requests beyond the limit until the window has passed, for that address only", async () => {
     await startServer();

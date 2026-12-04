@@ -42,7 +42,10 @@ docker_build(
     '.',
     dockerfile='apps/web/Dockerfile',
     only=['package.json', 'bun.lock', 'packages/shared', 'apps/web'],
-    entrypoint=['bun', '--watch', 'apps/web/server/main.ts'],
+    # The image's own command serves the built page; in development the server runs from
+    # source with Bun's dev server, for hot reloading (D16; not working yet, see the front end doc). The image sets NODE_ENV to
+    # production, so it is set back here.
+    entrypoint=['env', 'NODE_ENV=development', 'bun', '--watch', '/app/apps/web/server/main.ts'],
     live_update=[
         sync('packages/shared/src', '/app/packages/shared/src'),
         sync('apps/web', '/app/apps/web'),

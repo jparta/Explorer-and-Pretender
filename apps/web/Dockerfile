@@ -13,4 +13,9 @@ RUN bun install --frozen-lockfile --production --filter @exhibition/web
 COPY packages/shared/src packages/shared/src
 COPY apps/web apps/web
 
-CMD ["bun", "apps/web/server/main.ts"]
+# The server and the page, built ahead (D88). The built server finds the page's files
+# relative to its working directory.
+RUN bun build --target=bun --production --outdir=apps/web/dist apps/web/server/main.ts
+ENV NODE_ENV=production
+WORKDIR /app/apps/web/dist
+CMD ["bun", "main.js"]
