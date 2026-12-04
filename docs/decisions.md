@@ -1042,3 +1042,68 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Defaults accepted:** the runner waits up to `SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS`, 600 s, then ends the rest as interrupted itself, so their endings are recorded at once; the grace period is the wait plus 30 s. Locally the wait is 0, so a code change doesn't wait for Sessions. No new Session starts during the wait. The Deployment keeps the Recreate strategy (D24), so there is never more than one runner.
 
 **Watch out:** A runner deploy takes up to 10 minutes, and no new Sessions start meanwhile. The waiting code is replaced once Sessions run as Jobs. A VM or node restart still interrupts Sessions.
+
+## D105 — The VM is a DigitalOcean droplet
+
+**Decision:** Phase 2's k3s VM (D6) is a DigitalOcean droplet, provisioned with OpenTofu's DigitalOcean provider.
+
+**Alternatives:** Hetzner Cloud, about €5.49 a month for 2 vCPU and 4 GB after the 2026 price rise, but often unavailable to order; AWS Lightsail, $24 a month for the same size; Oracle Cloud's free tier, ARM machines with capacity often short.
+
+**Why:** The author's preference for DigitalOcean. Visitors don't see the host, so the choice matters mainly for running it.
+
+**Watch out:** A Basic 2 vCPU / 4 GB droplet costs $24 a month, several times Hetzner's price ([DigitalOcean pricing](https://www.digitalocean.com/pricing/droplets), checked December 2026).
+
+## D106 — OpenTofu's state is committed to the repository, encrypted
+
+**Decision:** OpenTofu encrypts its state with its own state encryption, and the encrypted state file is committed to the repository. The author keeps the key outside the repository.
+
+**Alternatives:** A state file kept only on the author's machine; object storage at the provider.
+
+**Why:** The state is versioned and close to the code, and the author can keep the key safe.
+
+**Watch out:** The repository is public, so anyone can copy the encrypted state and try to break it offline: the key must be long and random, not a memorable passphrase. A lost key makes the state unreadable; the resources then have to be imported again.
+
+## D107 — Images go to GitHub's container registry (GHCR)
+
+**Decision:** The web and runner images are pushed to GHCR, next to the repository.
+
+**Alternatives:** Docker Hub; DigitalOcean's container registry.
+
+**Why:** It's convenient and free.
+
+**Watch out:** Pushing needs a GitHub token with `write:packages` on the author's machine. The images are public, like the repository.
+
+## D108 — Deploys run from the author's machine for now
+
+**Decision:** In Phase 2, the author builds and pushes the images and applies the manifests from their own machine, with documented commands. A pipeline comes later.
+
+**Alternatives:** GitHub Actions on a push to `main`, with the cluster's credentials stored in GitHub.
+
+**Why:** It's the quickest way to get the public site working; deploying through a pipeline can follow.
+
+**Watch out:** A deploy depends on the state of the author's machine, and the cluster's admin credentials live there.
+
+## D109 — DNS records are managed with OpenTofu
+
+**Decision:** The domain's DNS records are OpenTofu resources, applied together with the VM.
+
+**Alternatives:** Records set by hand at the registrar's or DNS provider's site.
+
+**Why:** They are defined in code, and changes are versioned.
+
+## D110 — Phase 2's platform: Traefik, Let's Encrypt, and the accepted defaults
+
+**Decision:**
+- **Gateway:** k3s's bundled Traefik implements the Gateway API (D5), switched on through a HelmChartConfig.
+- **TLS:** cert-manager gets the certificate from Let's Encrypt, proving the domain over HTTP (HTTP-01) through the Gateway.
+- **Visitor's address:** Traefik keeps the visitor's source address, and the web server trusts `X-Forwarded-For` only from Traefik, so the per-address limits (D81) count each visitor.
+- **Secrets:** created with `kubectl create secret` from files on the author's machine, with a documented command.
+- **VM:** 2 vCPU and 4 GB; Ubuntu LTS with automatic security updates, rebooting at night only when needed.
+- **Firewall:** the provider's firewall opens 80 and 443; SSH and the Kubernetes API only from the author's address.
+- **No Valkey backup for now.**
+
+**Alternatives:** Envoy Gateway; Traefik's own certificate handling; trusting the header from anyone; SOPS-encrypted Secrets in the repository; a 2 GB VM; updates by hand; a daily copy of Valkey's data.
+
+**Why:** These were the recommended defaults, accepted by the author. Traefik comes with k3s, so there's nothing more to run. cert-manager works with any Gateway implementation. Trusting the header from anyone would let visitors fake their address. Creating Secrets with kubectl needs no tools beyond kubectl, as Tilt does from `.env` in Phase 1. A backup protects little: Session streams last a minute, and losing the day's spend count only resets that day's cap.
+
+**Watch out:** Without a backup, rebuilding the VM loses Valkey's data.
