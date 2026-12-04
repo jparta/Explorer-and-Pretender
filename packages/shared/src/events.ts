@@ -26,8 +26,11 @@ export const SessionEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("message"),
     role: Role,
+    // What the other model is given: the whole of a Pretender's message, the Explorer's action.
     text: z.string(),
-    // Set when this Explorer message contains the Codeword (architecture section 6.3).
+    // The Explorer's commentary, shown to viewers only, before its action.
+    commentary: z.string().optional(),
+    // Set when this Explorer message's commentary contains the Codeword (architecture section 6.3).
     codeword: z.string().min(1).optional(),
   }),
   z.object({

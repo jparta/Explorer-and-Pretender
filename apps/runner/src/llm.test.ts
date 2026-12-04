@@ -25,12 +25,13 @@ beforeEach(() => {
 const makeClient = (timeoutMs = 2_000) =>
   createModelClient({ baseUrl: `http://localhost:${provider.port}/api/v1`, apiKey: "sk-test", timeoutMs });
 
-const call = (options: { timeoutMs?: number; signal?: AbortSignal } = {}) =>
+const call = (options: { timeoutMs?: number; signal?: AbortSignal; shouldAnswerInCommentaryAndAction?: boolean } = {}) =>
   callModel({
     client: makeClient(options.timeoutMs),
     model: "vendor/model",
     maxTokens: 200,
     reasoningEffort: "low",
+    shouldAnswerInCommentaryAndAction: options.shouldAnswerInCommentaryAndAction,
     messages: [{ role: "user", content: "hello" }],
     signal: options.signal ?? new AbortController().signal,
     costDollarsIfUnknown: 0.05,
@@ -61,6 +62,43 @@ describe("callModel", () => {
       reasoning: { effort: "low" },
     });
   });
+
+  test("asks for commentary and action as a strict JSON schema, and reads them from the answer", async () => {
+    const content = JSON.stringify({ commentary: "Let me look.", action: "ls" });
+    respond = () => answer(content);
+    expect(await call({ shouldAnswerInCommentaryAndAction: true })).toMatchObject({
+      ok: true,
+      text: content,
+      commentaryAndAction: { commentary: "Let me look.", action: "ls" },
+    });
+    expect(requests[0]!.body.response_format).toEqual({
+      type: "json_schema",
+      json_schema: {
+        name: "commentary_and_action",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: { commentary: { type: "string" }, action: { type: "string" } },
+          required: ["commentary", "action"],
+          additionalProperties: false,
+        },
+      },
+    });
+  });
+
+  test("asks for no format otherwise", async () => {
+    respond = () => answer("ls");
+    await call();
+    expect(requests[0]!.body.response_format).toBeUndefined();
+  });
+
+  test.each(["not JSON", '{"commentary":"cut of', '{"commentary":"no action"}', "null"])(
+    "fails, with the cost counted, when commentary and action can't be read from %p",
+    async (content) => {
+      respond = () => answer(content);
+      expect(await call({ shouldAnswerInCommentaryAndAction: true })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.0012 });
+    },
+  );
 
   test("counts the configured cost when the answer reports none, and warns (D80)", async () => {
     respond = () => answer("pwd", "stop", {});

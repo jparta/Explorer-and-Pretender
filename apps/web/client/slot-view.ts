@@ -10,7 +10,10 @@ export const FADE_MS = 2_000;
 const MIN_INTERMISSION_SHOWN_MS = 5_000; // after a fade, even if the next Session has arrived (S2.8)
 const MIN_WAITING_CURSOR_SHOWN_MS = 2_000; // before a Session's first message is typed (S4.6)
 
-export type ViewMessage = { role: Role; text: string; codeword?: string; shownChars: number };
+// shownChars counts through the commentary, if any, and then the text.
+export type ViewMessage = { role: Role; commentary?: string; text: string; codeword?: string; shownChars: number };
+
+export const messageLengthChars = (message: Pick<ViewMessage, "commentary" | "text">) => (message.commentary?.length ?? 0) + message.text.length;
 
 // shown: the ending is on screen; fading: the card is fading; black: it has faded.
 export type EndingPhase = "shown" | "fading" | "black";
@@ -61,7 +64,7 @@ export function applySessionEvent(view: SlotView, event: SessionEvent): SlotView
   }
   if (!session) return view;
   if (event.type === "session-end") return { ...view, session: { ...session, ending: event.ending } };
-  const message = { role: event.role, text: event.text, codeword: event.codeword, shownChars: 0 };
+  const message = { role: event.role, commentary: event.commentary, text: event.text, codeword: event.codeword, shownChars: 0 };
   return { ...view, session: { ...session, messages: [...session.messages, message] } };
 }
 
@@ -76,7 +79,7 @@ export function advanceSlotView(
   const stepMs = Math.min(elapsedMs, MAX_TYPING_STEP_MS);
   if (session && isEndingDone(session)) return advanceBetweenSessions(view, stepMs, isCursorShown);
   if (!session) return isCursorShown ? addWaitingCursorTime(view, stepMs) : view;
-  const index = session.messages.findIndex((message) => message.shownChars < message.text.length);
+  const index = session.messages.findIndex((message) => message.shownChars < messageLengthChars(message));
   const typingMessage = session.messages[index];
   if (isWaitingForFirstText(session) && view.waitingCursorShownMs < MIN_WAITING_CURSOR_SHOWN_MS && (typingMessage || !session.ending)) {
     return addWaitingCursorTime(view, stepMs);
@@ -85,11 +88,11 @@ export function advanceSlotView(
   if (typingMessage) {
     const chars = session.nextCharFraction + (stepMs * revealRateCharsPerSecond[typingMessage.role]) / 1000;
     const wholeChars = Math.floor(chars + 1e-6); // the margin absorbs rounding in the sum
-    const shownChars = Math.min(typingMessage.text.length, typingMessage.shownChars + wholeChars);
+    const shownChars = Math.min(messageLengthChars(typingMessage), typingMessage.shownChars + wholeChars);
     const messages = session.messages.with(index, { ...typingMessage, shownChars });
-    next = { ...session, messages, nextCharFraction: shownChars === typingMessage.text.length ? 0 : chars - wholeChars };
+    next = { ...session, messages, nextCharFraction: shownChars === messageLengthChars(typingMessage) ? 0 : chars - wholeChars };
   }
-  if (next.ending && next.messages.every((message) => message.shownChars === message.text.length)) {
+  if (next.ending && next.messages.every((message) => message.shownChars === messageLengthChars(message))) {
     // The step that finishes the text only shows the ending; its time counts as typing.
     next = advanceEnding(next, typingMessage ? 0 : stepMs);
   } else if (!typingMessage) {

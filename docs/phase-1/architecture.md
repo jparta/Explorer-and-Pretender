@@ -86,13 +86,13 @@ type Role = "explorer" | "pretender";
 
 type SessionEvent =
   | { type: "session-start"; sessionId: string; slot: number; kind: "terminal" }
-  | { type: "message"; role: Role; text: string; codeword?: string }  // codeword: see §6.3
+  | { type: "message"; role: Role; text: string; commentary?: string; codeword?: string }  // commentary: the Explorer's; codeword: see §6.3
   | { type: "session-end"; ending: Ending };
 
 type Ending = "found" | "ran-its-course" | "interrupted" | "no-viewers" | "sleeping";
 ```
 
-Each `message` event holds one whole message (D31). The browser opens a message box for the role and types the text into it (§7).
+Each `message` event holds one whole message (D31). An Explorer message has its `commentary`, and its action in `text`. The browser opens a message box for the role and types the text into it (§7).
 
 `found`, `ran-its-course`, `interrupted` and `no-viewers` are the glossary's four endings. `sleeping` means the provider's key limit, or the prepaid credit running out (D59), stopped the Session partway through; the slot shows the sleeping notice below its last message (S6.2).
 
@@ -223,18 +223,18 @@ sequenceDiagram
 
 **Each turn:**
 
-1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. The call is an ordinary request, not streamed: the answer arrives whole (D31).
+1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. The Explorer is asked for its answer as JSON with `commentary` and `action` (OpenRouter's [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)): it gets its whole answers back, and the Pretender gets only the actions. An answer the two can't be read from, or with an empty action and no Codeword, is generated again like a failed call. The call is an ordinary request, not streamed: the answer arrives whole (D31).
 2. While the model generates, browsers are still revealing the previous message. When the answer arrives, the runner waits out the pacing (§7), then writes it as one `message` event.
 
 **Endings:**
 
-- **Found:** an Explorer message contains the Codeword exactly (S2.3).
+- **Found:** the commentary of an Explorer message contains the Codeword exactly (S2.3).
 - **Ran its course:** the 15th exchange ends without the Codeword having been found (S2.4).
 - **Interrupted:** the call to the model provider for one message fails three times in a row, with a short wait between tries (S2.5).
 
 ### 6.3 The Codeword in the browser
 
-The shimmer starts at the Codeword's first character (S4.15), so the browser must know the Codeword before it types it. The runner checks each whole Explorer message before writing it. When the message contains the Codeword, the `message` event carries it in its `codeword` field, and `session-end` with the ending `found` follows.
+The shimmer starts at the Codeword's first character (S4.15), so the browser must know the Codeword before it types it. The runner checks each whole Explorer message before writing it. When its commentary contains the Codeword, the `message` event carries it in its `codeword` field, and `session-end` with the ending `found` follows.
 
 The browser therefore knows the Codeword before typing the first character of that message. As it types the Codeword, it lights up the same characters wherever the Codeword appeared earlier in the Pretender's output, in step.
 

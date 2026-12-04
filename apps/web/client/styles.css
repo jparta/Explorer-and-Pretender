@@ -86,6 +86,10 @@ header h1 { margin: 0; font: 600 26px 'Quicksand', sans-serif; }
 .message.explorer { align-self: flex-start; max-width: 72%; background: var(--explorer-bg); font-size: var(--explorer-size); line-height: var(--explorer-leading); }
 .message.pretender { align-self: flex-end; max-width: 88%; background: var(--pretender-bg); font-size: var(--pretender-size); line-height: var(--pretender-leading); }
 
+/* The Explorer's commentary is set apart from what it does. */
+.commentary { font-style: italic; opacity: 0.7; }
+.commentary + .action { margin-top: 8px; }
+
 .codeword { color: var(--codeword-ink); font-weight: 500; border-radius: 3px; background: linear-gradient(100deg, transparent 35%, var(--codeword-sheen) 50%, transparent 65%); background-size: 300% 100%; animation: sheen 2s ease-in-out infinite; }
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .cursor { display: inline-block; width: 0.6em; height: 2px; vertical-align: -0.1em; background: var(--ink); animation: blink 1s steps(1) infinite; }

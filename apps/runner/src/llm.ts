@@ -30,9 +30,28 @@ export type ReasoningDetails = unknown[];
 
 export type ModelResult = TokenCounts & ModelOutcome;
 
+// The Explorer's answer in its two fields: what it says to viewers, and what it does.
+export type CommentaryAndAction = { commentary: string; action: string };
+
+// OpenRouter's structured outputs: the provider holds the answer to this schema.
+const COMMENTARY_AND_ACTION_FORMAT = {
+  type: "json_schema",
+  json_schema: {
+    name: "commentary_and_action",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: { commentary: { type: "string" }, action: { type: "string" } },
+      required: ["commentary", "action"],
+      additionalProperties: false,
+    },
+  },
+} as const;
+
 type ModelOutcome =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
-  | { ok: true; text: string; reasoningDetails?: ReasoningDetails; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
+  // text: the answer as the model wrote it. commentaryAndAction: its two fields, when asked for.
+  | { ok: true; text: string; commentaryAndAction?: CommentaryAndAction; reasoningDetails?: ReasoningDetails; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
@@ -61,6 +80,7 @@ export async function callModel(request: {
   maxTokens: number;
   reasoningEffort: ReasoningEffort;
   messages: ChatMessage[];
+  shouldAnswerInCommentaryAndAction?: boolean;
   signal: AbortSignal;
   // Counted when the call may be billed but its cost is unknown (D80).
   costDollarsIfUnknown: number;
@@ -73,6 +93,7 @@ export async function callModel(request: {
         model: request.model,
         max_tokens: request.maxTokens,
         messages: request.messages,
+        ...(request.shouldAnswerInCommentaryAndAction ? { response_format: COMMENTARY_AND_ACTION_FORMAT } : {}),
         // OpenRouter's field (D13), missing from the package's types.
         ...({ reasoning: { effort: request.reasoningEffort } } as object),
       },
@@ -103,9 +124,24 @@ export async function callModel(request: {
   if (text === "") {
     return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
+  const commentaryAndAction = request.shouldAnswerInCommentaryAndAction ? readCommentaryAndAction(text) : undefined;
+  // An answer cut off at the cap ends mid-JSON, so it lands here too and is retried.
+  if (commentaryAndAction === null) {
+    return { ok: false, reason: "failed", errorMessage: `no commentary and action in the answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
+  }
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
-  return { ok: true, text, ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+  return { ok: true, text, ...(commentaryAndAction ? { commentaryAndAction } : {}), ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+}
+
+// null when the answer isn't JSON with both fields.
+function readCommentaryAndAction(text: string): CommentaryAndAction | null {
+  try {
+    const { commentary, action } = (JSON.parse(text) ?? {}) as Partial<CommentaryAndAction>;
+    return typeof commentary === "string" && typeof action === "string" ? { commentary, action } : null;
+  } catch {
+    return null;
+  }
 }
 
 // Only the counts the provider reports, so a missing one isn't taken for zero.

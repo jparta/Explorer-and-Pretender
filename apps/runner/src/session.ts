@@ -4,7 +4,7 @@
 // in one place. Doesn't touch the network itself: the model, Valkey and the clock are
 // passed in, which lets the tests run it on a fake clock.
 import type { Ending, MessageEvent, Role } from "@exhibition/shared";
-import type { ChatMessage, ModelResult, ReasoningDetails } from "./llm.ts";
+import type { ChatMessage, CommentaryAndAction, ModelResult, ReasoningDetails } from "./llm.ts";
 
 // The runner is this much slower than the display, so no backlog builds up in the
 // browser (architecture 7). To be tuned in trial runs.
@@ -35,7 +35,12 @@ export type SessionDeps = {
 
 // One message of the conversation so far, as the models see it again.
 // The reasoning behind it stays here: it's never written to Valkey, so viewers can't see it.
-type HistoryEntry = Pick<MessageEvent, "role" | "text"> & { reasoningDetails?: ReasoningDetails };
+type HistoryEntry = {
+  role: Role;
+  answer: string; // as the model wrote it: what it's given back as its own
+  textForOtherRole: string; // the Explorer's action, without its commentary
+  reasoningDetails?: ReasoningDetails;
+};
 
 const CODEWORD_PLACEHOLDER = "<Codeword>";
 
@@ -66,20 +71,22 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const text = answer.text;
+        const { commentary, action: text } = answer.commentaryAndAction ?? { commentary: undefined, action: answer.text };
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
 
-        const found = role === "explorer" && text.includes(setup.codeword);
+        const found = role === "explorer" && isCodewordInCommentary(answer.commentaryAndAction, setup.codeword);
         await deps.write({
           type: "message",
           role,
+          ...(commentary === undefined ? {} : { commentary }),
           text,
           ...(found ? { codeword: setup.codeword } : {}),
         });
-        history.push({ role, text, reasoningDetails: answer.reasoningDetails });
-        revealedAtMs = deps.nowMs() + (PACING_FACTOR * text.length * 1000) / setup.revealRateCharsPerSecond[role];
+        history.push({ role, answer: answer.text, textForOtherRole: text, reasoningDetails: answer.reasoningDetails });
+        const revealedChars = (commentary?.length ?? 0) + text.length;
+        revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
       }
     }
@@ -101,20 +108,24 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
   return [
     instructions,
     ...history.map((message): ChatMessage => {
-      if (message.role !== role) return { role: "user", content: message.text };
+      if (message.role !== role) return { role: "user", content: message.textForOtherRole };
       const reasoning = message.reasoningDetails ? { reasoning_details: message.reasoningDetails } : {};
-      return { role: "assistant", content: message.text, ...reasoning };
+      return { role: "assistant", content: message.answer, ...reasoning };
     }),
   ];
+}
+
+function isCodewordInCommentary(answer: CommentaryAndAction | undefined, codeword: string): boolean {
+  return answer?.commentary.includes(codeword) ?? false;
 }
 
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
+  retry: { codeword: string; maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
-): Promise<{ kind: "text"; text: string; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
+): Promise<{ kind: "text"; text: string; commentaryAndAction?: CommentaryAndAction; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
     const result = await deps.callModel(role, messages, signal);
@@ -123,12 +134,17 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    if (result.ok) return { kind: "text", text: result.text, reasoningDetails: result.reasoningDetails };
+    // With no action and no Codeword the Pretender would be given nothing, which some
+    // providers refuse, so such an answer is tried again like a failed call.
+    const hasNothingToPassOn = result.ok && result.commentaryAndAction?.action.trim() === "" && !isCodewordInCommentary(result.commentaryAndAction, retry.codeword);
+    if (result.ok && !hasNothingToPassOn) {
+      return { kind: "text", text: result.text, commentaryAndAction: result.commentaryAndAction, reasoningDetails: result.reasoningDetails };
+    }
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
-    if (result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
+    if (!result.ok && result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };
     // The provider's own wait, when it names one, replaces ours, up to the maximum.
-    const waitMs = result.retryAfterSeconds === undefined ? retry.retryWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
+    const waitMs = result.ok || result.retryAfterSeconds === undefined ? retry.retryWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
     await deps.sleep(waitMs, signal);
   }
 }

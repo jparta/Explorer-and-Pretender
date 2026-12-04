@@ -4,28 +4,35 @@ import type { ViewMessage } from "./slot-view.ts";
 
 export type Segment = { text: string; isCodeword: boolean };
 
-type Message = Pick<ViewMessage, "role" | "text" | "codeword" | "shownChars">;
+type Message = Pick<ViewMessage, "role" | "commentary" | "text" | "codeword" | "shownChars">;
 
-export function splitIntoSegments(messages: Message[]): Segment[][] {
+export type MessageSegments = { commentary: Segment[]; text: Segment[] };
+
+export function splitIntoSegments(messages: Message[]): MessageSegments[] {
   const foundIndex = messages.findIndex((message) => message.codeword !== undefined);
   const found = messages[foundIndex];
   const codeword = found?.codeword ?? "";
   // How many of the Codeword's characters the Explorer has typed.
-  const litChars = found ? Math.max(0, Math.min(codeword.length, found.shownChars - found.text.indexOf(codeword))) : 0;
+  const foundIn = found?.commentary ?? found?.text ?? "";
+  const litChars = found ? Math.max(0, Math.min(codeword.length, found.shownChars - foundIn.indexOf(codeword))) : 0;
 
   return messages.map((message, index) => {
-    const shown = message.text.slice(0, message.shownChars);
     const shouldLight = litChars > 0 && (index === foundIndex || (index < foundIndex && message.role === "pretender"));
-    if (!shouldLight) return shown ? [{ text: shown, isCodeword: false }] : [];
+    const split = (whole: string, shownChars: number): Segment[] => {
+      const shown = whole.slice(0, Math.max(0, shownChars));
+      if (!shouldLight) return shown ? [{ text: shown, isCodeword: false }] : [];
 
-    const segments: Segment[] = [];
-    let from = 0;
-    for (let at = message.text.indexOf(codeword); at !== -1 && at < shown.length; at = message.text.indexOf(codeword, at + codeword.length)) {
-      if (at > from) segments.push({ text: shown.slice(from, at), isCodeword: false });
-      segments.push({ text: shown.slice(at, at + litChars), isCodeword: true });
-      from = at + litChars;
-    }
-    if (from < shown.length) segments.push({ text: shown.slice(from), isCodeword: false });
-    return segments;
+      const segments: Segment[] = [];
+      let from = 0;
+      for (let at = whole.indexOf(codeword); at !== -1 && at < shown.length; at = whole.indexOf(codeword, at + codeword.length)) {
+        if (at > from) segments.push({ text: shown.slice(from, at), isCodeword: false });
+        segments.push({ text: shown.slice(at, at + litChars), isCodeword: true });
+        from = at + litChars;
+      }
+      if (from < shown.length) segments.push({ text: shown.slice(from), isCodeword: false });
+      return segments;
+    };
+    const commentaryChars = message.commentary?.length ?? 0;
+    return { commentary: split(message.commentary ?? "", message.shownChars), text: split(message.text, message.shownChars - commentaryChars) };
   });
 }

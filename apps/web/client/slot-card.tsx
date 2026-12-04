@@ -2,8 +2,8 @@
 import type { Ending, SlotStateWithSession } from "@exhibition/shared/events";
 import { type CSSProperties, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cardMode } from "./page-state.ts";
-import { splitIntoSegments } from "./segments.ts";
-import { FADE_MS, type SessionView, type SlotView } from "./slot-view.ts";
+import { type Segment, splitIntoSegments } from "./segments.ts";
+import { FADE_MS, messageLengthChars, type SessionView, type SlotView } from "./slot-view.ts";
 import { tornOutline } from "./torn-edge.ts";
 
 const AT_EDGE_PX = 4; // this close to an edge of the chat counts as at it
@@ -79,7 +79,7 @@ function Chat({ session }: { session: SessionView }) {
   });
 
   const segments = splitIntoSegments(session.messages);
-  const typingIndex = session.messages.findIndex((message) => message.shownChars < message.text.length);
+  const typingIndex = session.messages.findIndex((message) => message.shownChars < messageLengthChars(message));
   const endingText = session.endingPhase && session.ending ? ENDING_TEXT[session.ending] : undefined;
   return (
     <>
@@ -94,17 +94,31 @@ function Chat({ session }: { session: SessionView }) {
       >
         {session.messages.map((message, index) => {
           if (typingIndex !== -1 && index > typingIndex) return null;
+          const cursor = index === typingIndex && <span className="cursor solid" />;
+          const parts = segments[index];
           return (
             // Messages are only ever appended, so the index identifies one.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
             <div key={index} className={`message ${message.role}`}>
-              {segments[index]?.map((segment, segmentIndex) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: segments have no identity of their own
-                <span key={segmentIndex} className={segment.isCodeword ? "codeword" : undefined}>
-                  {segment.text}
-                </span>
-              ))}
-              {index === typingIndex && <span className="cursor solid" />}
+              {message.commentary === undefined ? (
+                <>
+                  <Segments of={parts?.text} />
+                  {cursor}
+                </>
+              ) : (
+                <>
+                  <div className="commentary">
+                    <Segments of={parts?.commentary} />
+                    {message.shownChars < message.commentary.length && cursor}
+                  </div>
+                  {message.shownChars >= message.commentary.length && message.text && (
+                    <div className="action">
+                      <Segments of={parts?.text} />
+                      {cursor}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           );
         })}
@@ -128,6 +142,15 @@ function Chat({ session }: { session: SessionView }) {
       )}
     </>
   );
+}
+
+function Segments({ of: segments = [] }: { of?: Segment[] }) {
+  return segments.map((segment, index) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: segments have no identity of their own
+    <span key={index} className={segment.isCodeword ? "codeword" : undefined}>
+      {segment.text}
+    </span>
+  ));
 }
 
 function EndingBox({ text }: { text: string }) {

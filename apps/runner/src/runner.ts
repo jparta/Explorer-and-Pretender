@@ -65,6 +65,7 @@ export function makeRunSession(options: {
             maxTokens: config.maxMessageTokens,
             reasoningEffort: config.reasoningEffort[role],
             messages,
+            shouldAnswerInCommentaryAndAction: role === "explorer",
             signal,
             costDollarsIfUnknown: config.p95CostDollars.terminal[role],
           });

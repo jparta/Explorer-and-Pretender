@@ -13,8 +13,8 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 ## 2. Sessions
 
 - **S2.1** There are 3 slots. Each slot shows at most one Session at a time.
-- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first.
-- **S2.3** *Found:* the Session ends when an Explorer message contains the Codeword exactly as given.
+- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each Explorer message has two parts: *commentary*, which viewers see and the Pretender doesn't, and the *action*, which the Pretender answers.
+- **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codeword exactly as given.
 - **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codeword being found.
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
 - **S2.6** A Session starts in a slot only when someone is watching that slot and it is idle.
@@ -62,7 +62,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S5.1** The Explorer's and the Pretender's models are set in configuration, independently.
 - **S5.2** Any provider with an OpenAI-compatible chat API, hosted or local, can be used by changing configuration only.
-- **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths.
+- **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths. A Pretender message that reaches it is cut there; an Explorer message that reaches it can't be split into its two parts, so it is generated again.
 - **S5.4** Both models see the full history of the Session's messages. Each also gets its own earlier reasoning back, never the other's; viewers see none.
 
 ## 6. Cost limits

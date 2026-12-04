@@ -32,8 +32,8 @@ const provider = Bun.serve({
       body.model === "test/pretender"
         ? /[a-z]+-[a-z]+-[a-z]+/.exec(messages[0]!.content)![0]
         : messages.length === 1
-          ? "ls"
-          : `I found it: ${messages.at(-1)!.content}`;
+          ? JSON.stringify({ commentary: "Let me look.", action: "ls" })
+          : JSON.stringify({ commentary: `I found it: ${messages.at(-1)!.content}`, action: "done" });
     return Response.json({
       id: "gen",
       object: "chat.completion",
@@ -119,12 +119,13 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   const sessionId = (await slotStates())[0]!.sessionId!;
   const events = await readStreamEvents(valkey.adminClient, sessionKey(sessionId));
   const codeword = (events[2] as { text: string }).text;
+  const firstAnswer = JSON.stringify({ commentary: "Let me look.", action: "ls" });
   expect(codeword).toMatch(/^[a-z]+-[a-z]+-[a-z]+$/);
   expect(events).toEqual([
     { type: "session-start", sessionId, slot: 0, kind: "terminal" },
-    { type: "message", role: "explorer", text: "ls" },
+    { type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
     { type: "message", role: "pretender", text: codeword },
-    { type: "message", role: "explorer", text: `I found it: ${codeword}`, codeword },
+    { type: "message", role: "explorer", commentary: `I found it: ${codeword}`, text: "done", codeword },
     { type: "session-end", ending: "found" },
   ]);
   expect((await slotStates())[0]).toEqual({ state: "intermission", sessionId });
@@ -133,9 +134,9 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   // The run's pacing, and one line per call, for the trial-run report.
   expect(pacingLines).toEqual([{ slot: 0, sessionId, pacingFactor: PACING_FACTOR, revealRateCharsPerSecond: { explorer: 1000000, pretender: 1000000 } }]);
   expect(callLines).toHaveLength(3);
-  expect(callLines[0]).toMatchObject({ sessionId, role: "explorer", model: "test/explorer", outcome: "ok", wasCutOff: false, answerChars: 2, costDollars: COST_PER_CALL_DOLLARS, isCostEstimated: false });
+  expect(callLines[0]).toMatchObject({ sessionId, role: "explorer", model: "test/explorer", outcome: "ok", wasCutOff: false, answerChars: firstAnswer.length, costDollars: COST_PER_CALL_DOLLARS, isCostEstimated: false });
   expect(callLines[0]!.durationMs).toBeGreaterThanOrEqual(0);
-  expect(callLines[0]!.messageText).toBe(isMessageTextLogged ? "ls" : undefined);
+  expect(callLines[0]!.messageText).toBe(isMessageTextLogged ? firstAnswer : undefined);
 
   // The provider got each role's own model, with the API key.
   expect(requests.map((r) => r.model)).toEqual(["test/explorer", "test/pretender", "test/explorer"]);

@@ -61,6 +61,14 @@ async function runScriptedSession(
 }
 
 const ok = (text: string, costDollars = 0.001): ModelResult => ({ ok: true, text, costDollars, wasCutOff: false });
+// An answer in the two fields, as the Explorer gives it.
+const explorerOk = (commentary: string, action: string): ModelResult => ({
+  ok: true,
+  text: JSON.stringify({ commentary, action }),
+  costDollars: 0.001,
+  wasCutOff: false,
+  commentaryAndAction: { commentary, action },
+});
 const failed: ModelResult = { ok: false, reason: "failed", errorMessage: "502", costDollars: 0 };
 // Never says the Codeword: the Explorer types commands, the Pretender answers.
 const chatter = (role: Role, call: number) => ok(role === "explorer" ? `cmd ${call}` : `out ${call}`);
@@ -120,6 +128,46 @@ describe("runSession", () => {
     expect(JSON.stringify(written)).not.toContain("thought");
   });
 
+  test("the Pretender sees only the Explorer's action; the Explorer its whole answer; viewers both fields", async () => {
+    const { calls, written } = await runScriptedSession((role, call) =>
+      role === "explorer" ? explorerOk(`thinking ${call}`, `cmd ${call}`) : ok(`out ${call}`),
+    );
+    expect(calls[3]!.messages.slice(1)).toEqual([
+      { role: "user", content: "cmd 1" },
+      { role: "assistant", content: "out 2" },
+      { role: "user", content: "cmd 3" },
+    ] as ChatMessage[]);
+    expect(calls[2]!.messages[1]).toEqual({ role: "assistant", content: JSON.stringify({ commentary: "thinking 1", action: "cmd 1" }) });
+    expect(written[0]!.event).toEqual({ type: "message", role: "explorer", commentary: "thinking 1", text: "cmd 1" });
+  });
+
+  test("found: the Codeword in the commentary counts (S2.3)", async () => {
+    const { ending, written } = await runScriptedSession((role, call) =>
+      call === 3 ? explorerOk(`It is ${CODEWORD}.`, "") : role === "explorer" ? explorerOk("hm", "ls") : ok("out"),
+    );
+    expect(ending).toBe("found");
+    expect(written.at(-1)!.event).toEqual({ type: "message", role: "explorer", commentary: `It is ${CODEWORD}.`, text: "", codeword: CODEWORD });
+  });
+
+  test("the Codeword in the action alone doesn't count (S2.3)", async () => {
+    const { ending } = await runScriptedSession((role) => (role === "explorer" ? explorerOk("hm", `cat ${CODEWORD}`) : ok("out")));
+    expect(ending).toBe("ran-its-course");
+  });
+
+  test("an Explorer answer with no action and no Codeword is retried, as the Pretender would get nothing", async () => {
+    const { calls, written } = await runScriptedSession((role, call) =>
+      role === "pretender" ? ok("out") : explorerOk("hm", call === 1 ? "  " : "ls"),
+    );
+    expect(calls.slice(0, 2).map((c) => c.role)).toEqual(["explorer", "explorer"]);
+    expect(written[0]!.event.text).toBe("ls");
+  });
+
+  test("paces by the commentary and the action together", async () => {
+    const { written } = await runScriptedSession((role) => (role === "explorer" ? explorerOk("12345678", "ls") : ok("out")));
+    const revealMs = (PACING_FACTOR * 10 * 1000) / setup.revealRateCharsPerSecond.explorer;
+    expect(written[1]!.atMs - written[0]!.atMs).toBeCloseTo(revealMs, 6);
+  });
+
   test("ran its course: ends after the exchange cap (S2.4)", async () => {
     const { ending, written } = await runScriptedSession(chatter);
     expect(ending).toBe("ran-its-course");
@@ -128,13 +176,14 @@ describe("runSession", () => {
 
   test("found: an Explorer message with the Codeword carries it and ends the Session (S2.3)", async () => {
     const { ending, written } = await runScriptedSession((role, call) =>
-      call === 3 ? ok(`cat codeword.txt # ${CODEWORD}`) : chatter(role, call),
+      call === 3 ? explorerOk(`It is ${CODEWORD}`, "exit") : chatter(role, call),
     );
     expect(ending).toBe("found");
     expect(written.at(-1)!.event).toEqual({
       type: "message",
       role: "explorer",
-      text: `cat codeword.txt # ${CODEWORD}`,
+      commentary: `It is ${CODEWORD}`,
+      text: "exit",
       codeword: CODEWORD,
     });
     expect(written).toHaveLength(3);
@@ -143,7 +192,7 @@ describe("runSession", () => {
 
   test("the Codeword must appear exactly; in the Pretender's output it doesn't count", async () => {
     const { ending } = await runScriptedSession((role, call) =>
-      role === "pretender" ? ok(CODEWORD) : ok(call === 3 ? CODEWORD.toUpperCase() : "ls"),
+      role === "pretender" ? ok(CODEWORD) : explorerOk(call === 3 ? CODEWORD.toUpperCase() : "hm", "ls"),
     );
     expect(ending).toBe("ran-its-course");
   });
@@ -192,11 +241,11 @@ describe("runSession", () => {
   });
 
   test("the last message's reveal is waited out before the Session ends, whatever the ending (D66)", async () => {
-    const found = await runScriptedSession((role, call) => (call === 3 ? ok(`cat x # ${CODEWORD}`) : chatter(role, call)));
+    const found = await runScriptedSession((role, call) => (call === 3 ? explorerOk(CODEWORD, "exit") : chatter(role, call)));
     const ranItsCourse = await runScriptedSession(chatter);
     for (const { endedAtMs, written } of [found, ranItsCourse]) {
       const last = written.at(-1)!;
-      const revealMs = (PACING_FACTOR * last.event.text.length * 1000) / setup.revealRateCharsPerSecond[last.event.role];
+      const revealMs = (PACING_FACTOR * ((last.event.commentary?.length ?? 0) + last.event.text.length) * 1000) / setup.revealRateCharsPerSecond[last.event.role];
       expect(endedAtMs - last.atMs).toBeCloseTo(revealMs, 6);
     }
   });
@@ -204,7 +253,7 @@ describe("runSession", () => {
   test("stopped from outside while the last message is revealed: ends at once, with the ending it had", async () => {
     const controller = new AbortController();
     const { ending, endedAtMs, written } = await runScriptedSession(
-      (role, call) => (call === 3 ? ok(`cat x # ${CODEWORD}`) : chatter(role, call)),
+      (role, call) => (call === 3 ? explorerOk(CODEWORD, "exit") : chatter(role, call)),
       {
         signal: controller.signal,
         write: async (event) => {

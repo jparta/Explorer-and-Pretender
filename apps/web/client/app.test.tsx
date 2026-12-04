@@ -140,6 +140,17 @@ describe("the page", () => {
     await testing.waitFor(() => expect(button()).not.toBeNull());
   });
 
+  test("shows the Explorer's commentary apart from its action", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
+      { slot: 0, type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
+    );
+    await testing.waitFor(() => expect(view.container.querySelector(".action")?.textContent).toBe("ls"), WAIT_FOR_TYPING_OPTIONS);
+    expect(view.container.querySelector(".commentary")?.textContent).toBe("Let me look.");
+  });
+
   test("says a Session ended because nobody was watching (S4.16)", async () => {
     const { view, receive } = renderPage();
     await receive(
