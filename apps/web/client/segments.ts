@@ -4,16 +4,16 @@ import type { ViewMessage } from "./slot-view.ts";
 
 export type Segment = { text: string; isCodephrase: boolean };
 
-type Message = Pick<ViewMessage, "role" | "commentary" | "text" | "codephrase" | "shownChars">;
+type Message = Pick<ViewMessage, "role" | "viewersOnlyText" | "text" | "codephrase" | "shownChars">;
 
-export type MessageSegments = { commentary: Segment[]; text: Segment[] };
+export type MessageSegments = { viewersOnly: Segment[]; text: Segment[] };
 
 export function splitIntoSegments(messages: Message[]): MessageSegments[] {
   const foundIndex = messages.findIndex((message) => message.codephrase !== undefined);
   const found = messages[foundIndex];
   const codephrase = found?.codephrase ?? "";
   // How many of the Codephrase's characters the Explorer has typed.
-  const foundIn = found?.commentary ?? found?.text ?? "";
+  const foundIn = found?.viewersOnlyText ?? found?.text ?? "";
   const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - foundIn.indexOf(codephrase))) : 0;
 
   return messages.map((message, index) => {
@@ -32,7 +32,7 @@ export function splitIntoSegments(messages: Message[]): MessageSegments[] {
       if (from < shown.length) segments.push({ text: shown.slice(from), isCodephrase: false });
       return segments;
     };
-    const commentaryChars = message.commentary?.length ?? 0;
-    return { commentary: split(message.commentary ?? "", message.shownChars), text: split(message.text, message.shownChars - commentaryChars) };
+    const viewersOnlyChars = message.viewersOnlyText?.length ?? 0;
+    return { viewersOnly: split(message.viewersOnlyText ?? "", message.shownChars), text: split(message.text, message.shownChars - viewersOnlyChars) };
   });
 }

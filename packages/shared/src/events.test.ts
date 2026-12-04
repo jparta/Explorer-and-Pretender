@@ -13,7 +13,7 @@ const sessionEvents: SessionEvent[] = [
   { type: "message", role: "explorer", text: "ls -la" },
   { type: "message", role: "explorer", text: "cat verbose-keepalive-hibernates", codephrase: "verbose-keepalive-hibernates" },
   { type: "message", role: "pretender", text: "total 0" },
-  { type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
+  { type: "message", role: "explorer", viewersOnlyText: "Let me look.", text: "ls" },
   { type: "session-end", ending: "found" },
   { type: "session-end", ending: "sleeping" },
 ];

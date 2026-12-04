@@ -138,7 +138,7 @@ describe("runSession", () => {
       { role: "user", content: "cmd 3" },
     ] as ChatMessage[]);
     expect(calls[2]!.messages[1]).toEqual({ role: "assistant", content: JSON.stringify({ commentary: "thinking 1", action: "cmd 1" }) });
-    expect(written[0]!.event).toEqual({ type: "message", role: "explorer", commentary: "thinking 1", text: "cmd 1" });
+    expect(written[0]!.event).toEqual({ type: "message", role: "explorer", viewersOnlyText: "thinking 1", text: "cmd 1" });
   });
 
   test("found: the Codephrase in the commentary counts (S2.3)", async () => {
@@ -146,7 +146,7 @@ describe("runSession", () => {
       call === 3 ? explorerOk(`It is ${CODEPHRASE}.`, "") : role === "explorer" ? explorerOk("hm", "ls") : ok("out"),
     );
     expect(ending).toBe("found");
-    expect(written.at(-1)!.event).toEqual({ type: "message", role: "explorer", commentary: `It is ${CODEPHRASE}.`, text: "", codephrase: CODEPHRASE });
+    expect(written.at(-1)!.event).toEqual({ type: "message", role: "explorer", viewersOnlyText: `It is ${CODEPHRASE}.`, text: "", codephrase: CODEPHRASE });
   });
 
   test("the Codephrase in the action alone doesn't count (S2.3)", async () => {
@@ -182,7 +182,7 @@ describe("runSession", () => {
     expect(written.at(-1)!.event).toEqual({
       type: "message",
       role: "explorer",
-      commentary: `It is ${CODEPHRASE}`,
+      viewersOnlyText: `It is ${CODEPHRASE}`,
       text: "exit",
       codephrase: CODEPHRASE,
     });
@@ -245,7 +245,7 @@ describe("runSession", () => {
     const ranItsCourse = await runScriptedSession(chatter);
     for (const { endedAtMs, written } of [found, ranItsCourse]) {
       const last = written.at(-1)!;
-      const revealMs = (PACING_FACTOR * ((last.event.commentary?.length ?? 0) + last.event.text.length) * 1000) / setup.revealRateCharsPerSecond[last.event.role];
+      const revealMs = (PACING_FACTOR * ((last.event.viewersOnlyText?.length ?? 0) + last.event.text.length) * 1000) / setup.revealRateCharsPerSecond[last.event.role];
       expect(endedAtMs - last.atMs).toBeCloseTo(revealMs, 6);
     }
   });

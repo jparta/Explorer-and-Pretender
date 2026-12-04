@@ -10,10 +10,10 @@ export const FADE_MS = 2_000;
 const MIN_INTERMISSION_SHOWN_MS = 5_000; // after a fade, even if the next Session has arrived (S2.8)
 const MIN_WAITING_CURSOR_SHOWN_MS = 2_000; // before a Session's first message is typed (S4.6)
 
-// shownChars counts through the commentary, if any, and then the text.
-export type ViewMessage = { role: Role; commentary?: string; text: string; codephrase?: string; shownChars: number };
+// shownChars counts through the viewers-only text, if any, and then the text.
+export type ViewMessage = { role: Role; viewersOnlyText?: string; text: string; codephrase?: string; shownChars: number };
 
-export const messageLengthChars = (message: Pick<ViewMessage, "commentary" | "text">) => (message.commentary?.length ?? 0) + message.text.length;
+export const messageLengthChars = (message: Pick<ViewMessage, "viewersOnlyText" | "text">) => (message.viewersOnlyText?.length ?? 0) + message.text.length;
 
 // shown: the ending is on screen; fading: the card is fading; black: it has faded.
 export type EndingPhase = "shown" | "fading" | "black";
@@ -64,7 +64,7 @@ export function applySessionEvent(view: SlotView, event: SessionEvent): SlotView
   }
   if (!session) return view;
   if (event.type === "session-end") return { ...view, session: { ...session, ending: event.ending } };
-  const message = { role: event.role, commentary: event.commentary, text: event.text, codephrase: event.codephrase, shownChars: 0 };
+  const message = { role: event.role, viewersOnlyText: event.viewersOnlyText, text: event.text, codephrase: event.codephrase, shownChars: 0 };
   return { ...view, session: { ...session, messages: [...session.messages, message] } };
 }
 

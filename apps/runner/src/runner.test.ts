@@ -123,9 +123,9 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   expect(codephrase).toMatch(/^[a-z]+-[a-z]+-[a-z]+$/);
   expect(events).toEqual([
     { type: "session-start", sessionId, slot: 0, kind: "terminal" },
-    { type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
+    { type: "message", role: "explorer", viewersOnlyText: "Let me look.", text: "ls" },
     { type: "message", role: "pretender", text: codephrase },
-    { type: "message", role: "explorer", commentary: `I found it: ${codephrase}`, text: "done", codephrase },
+    { type: "message", role: "explorer", viewersOnlyText: `I found it: ${codephrase}`, text: "done", codephrase },
     { type: "session-end", ending: "found" },
   ]);
   expect((await slotStates())[0]).toEqual({ state: "intermission", sessionId });

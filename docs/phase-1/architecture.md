@@ -86,13 +86,13 @@ type Role = "explorer" | "pretender";
 
 type SessionEvent =
   | { type: "session-start"; sessionId: string; slot: number; kind: "terminal" }
-  | { type: "message"; role: Role; text: string; commentary?: string; codephrase?: string }  // commentary: the Explorer's; codephrase: see §6.3
+  | { type: "message"; role: Role; text: string; viewersOnlyText?: string; codephrase?: string }  // viewersOnlyText: the Explorer's commentary; codephrase: see §6.3
   | { type: "session-end"; ending: Ending };
 
 type Ending = "found" | "ran-its-course" | "interrupted" | "no-viewers" | "sleeping";
 ```
 
-Each `message` event holds one whole message (D31). An Explorer message has its `commentary`, and its action in `text`. The browser opens a message box for the role and types the text into it (§7).
+Each `message` event holds one whole message (D31). An Explorer message has its commentary in `viewersOnlyText`, and its action in `text`. The browser opens a message box for the role and types the text into it (§7).
 
 `found`, `ran-its-course`, `interrupted` and `no-viewers` are the glossary's four endings. `sleeping` means the provider's key limit, or the prepaid credit running out (D59), stopped the Session partway through; the slot shows the sleeping notice below its last message (S6.2).
 

@@ -145,10 +145,10 @@ describe("the page", () => {
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
-      { slot: 0, type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
+      { slot: 0, type: "message", role: "explorer", viewersOnlyText: "Let me look.", text: "ls" },
     );
-    await testing.waitFor(() => expect(view.container.querySelector(".action")?.textContent).toBe("ls"), WAIT_FOR_TYPING_OPTIONS);
-    expect(view.container.querySelector(".commentary")?.textContent).toBe("Let me look.");
+    await testing.waitFor(() => expect(view.container.querySelector(".passed-on")?.textContent).toBe("ls"), WAIT_FOR_TYPING_OPTIONS);
+    expect(view.container.querySelector(".viewers-only")?.textContent).toBe("Let me look.");
   });
 
   test("leaves out an empty commentary", async () => {
@@ -156,10 +156,10 @@ describe("the page", () => {
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
-      { slot: 0, type: "message", role: "explorer", commentary: "", text: "ls" },
+      { slot: 0, type: "message", role: "explorer", viewersOnlyText: "", text: "ls" },
     );
     await testing.waitFor(() => expect(view.container.textContent).toContain("ls"), WAIT_FOR_TYPING_OPTIONS);
-    expect(view.container.querySelector(".commentary")).toBeNull();
+    expect(view.container.querySelector(".viewers-only")).toBeNull();
   });
 
   test("says a Session ended because nobody was watching (S4.16)", async () => {

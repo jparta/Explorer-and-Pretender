@@ -71,7 +71,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const { commentary, action: text } = answer.commentaryAndAction ?? { commentary: undefined, action: answer.text };
+        const { commentary: viewersOnlyText, action: text } = answer.commentaryAndAction ?? { commentary: undefined, action: answer.text };
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
@@ -80,12 +80,12 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         await deps.write({
           type: "message",
           role,
-          ...(commentary === undefined ? {} : { commentary }),
+          ...(viewersOnlyText === undefined ? {} : { viewersOnlyText }),
           text,
           ...(found ? { codephrase: setup.codephrase } : {}),
         });
         history.push({ role, answer: answer.text, textForOtherRole: text, reasoningDetails: answer.reasoningDetails });
-        const revealedChars = (commentary?.length ?? 0) + text.length;
+        const revealedChars = (viewersOnlyText?.length ?? 0) + text.length;
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
       }

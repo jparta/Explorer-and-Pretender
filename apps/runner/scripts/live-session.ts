@@ -65,8 +65,9 @@ try {
   const events = (await readStreamEvents(valkey.adminClient, sessionKey(sessionId))) as SessionEvent[];
   const messages = events.filter((event) => event.type === "message");
   for (const message of messages) {
-    const commentary = message.commentary === undefined ? "" : `[commentary] ${message.commentary}\n[action] `;
-    console.log(`\n--- ${message.role}\n${commentary}${message.text}`);
+    const viewersOnly = message.viewersOnlyText === undefined ? "" : `[viewers only] ${message.viewersOnlyText}
+[passed on] `;
+    console.log(`\n--- ${message.role}\n${viewersOnly}${message.text}`);
   }
   const spentDollars = await store.readSpendDollars(utcDate());
   console.log(`\nEnding: ${ending}, ${messages.length} messages, ${minutes} min, $${spentDollars.toFixed(4)}`);
