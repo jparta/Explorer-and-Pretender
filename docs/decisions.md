@@ -1006,3 +1006,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** Scroll-back after a reload is the point of D92.
 
 **Watch out:** The page builds a cursor in the server's format, so the format is now shared by both. Each reload reads the whole Session streams from Valkey. If the slot has moved on, the viewer sees the rest of the saved Session and its ending first, while its stream lasts (D19).
+
+## D102 — In development, Tilt restarts the web server after each sync
+
+**Decision:** Tilt builds the web image with `docker_build_with_restart` from its `restart_process` extension, which restarts the server process after every synced change, instead of `bun --watch`. The runner keeps `bun --watch`.
+
+**Alternatives:** Stop syncing page files, so that a change to them rebuilds the image; or keep running `tilt trigger web` by hand.
+
+**Why:** It is an official route offered by Tilt, and it is fast: a change shows after about 5 s, much faster than a rebuild of about 40 s. Bun's dev server stops noticing a page file once Tilt's sync replaces it, and a restart sets its watches up again (tested in the pods).
+
+**Watch out:** Each restart takes about 5 s, because the server first waits as on any shutdown (D74), and drops the SSE connections meanwhile. Tilt downloads the extension from its GitHub repository, and the development image gets a small wrapper program.
+
+**Sources:** [Tilt: Live Update reference](https://docs.tilt.dev/live_update_reference), [tilt-extensions](https://github.com/tilt-dev/tilt-extensions) (checked December 2026).
