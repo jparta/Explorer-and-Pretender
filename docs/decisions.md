@@ -1107,3 +1107,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** These were the recommended defaults, accepted by the author. Traefik comes with k3s, so there's nothing more to run. cert-manager works with any Gateway implementation. Trusting the header from anyone would let visitors fake their address. Creating Secrets with kubectl needs no tools beyond kubectl, as Tilt does from `.env` in Phase 1. A backup protects little: Session streams last a minute, and losing the day's spend count only resets that day's cap.
 
 **Watch out:** Without a backup, rebuilding the VM loses Valkey's data.
+
+## D111 — The domain is registered with Porkbun; its DNS is DigitalOcean's
+
+**Decision:** The domain is registered with Porkbun. Its nameservers point to DigitalOcean, so the records of D109 are DigitalOcean resources in OpenTofu, in the same provider and with the same token as the VM (D105).
+
+**Alternatives:** Cloudflare's registrar (no markup, but the domain must use Cloudflare's DNS, so a second account, provider and token); Namecheap (cheaper first year, dearer renewal); Gandi or INWX (EU-based; Gandi's renewal is about $38).
+
+**Why:** So that DNS can be DigitalOcean's, next to the VM. Porkbun's price is about Cloudflare's, renewal included.
+
+**Watch out:** Two accounts still: Porkbun holds the registration, and the nameserver change there is a one-time step by hand, outside OpenTofu.
