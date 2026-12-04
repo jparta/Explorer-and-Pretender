@@ -145,10 +145,10 @@ describe("the page", () => {
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
-      { slot: 0, type: "message", role: "explorer", viewersOnlyText: "Let me look.", text: "ls" },
+      { slot: 0, type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
     );
     await testing.waitFor(() => expect(view.container.querySelector(".passed-on")?.textContent).toBe("ls"), WAIT_FOR_TYPING_OPTIONS);
-    expect(view.container.querySelector(".viewers-only")?.textContent).toBe("Let me look.");
+    expect(view.container.querySelector(".commentary")?.textContent).toBe("Let me look.");
   });
 
   test("leaves out an empty commentary", async () => {
@@ -156,21 +156,21 @@ describe("the page", () => {
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
-      { slot: 0, type: "message", role: "explorer", viewersOnlyText: "", text: "ls" },
+      { slot: 0, type: "message", role: "explorer", commentary: "", text: "ls" },
     );
     await testing.waitFor(() => expect(view.container.textContent).toContain("ls"), WAIT_FOR_TYPING_OPTIONS);
-    expect(view.container.querySelector(".viewers-only")).toBeNull();
+    expect(view.container.querySelector(".commentary")).toBeNull();
   });
 
-  test("shows the Pretender's notes apart from its output", async () => {
+  test("shows the Pretender's commentary apart from its output", async () => {
     const { view, receive } = renderPage();
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
-      { slot: 0, type: "message", role: "pretender", viewersOnlyText: "A quiet box.", text: "total 0" },
+      { slot: 0, type: "message", role: "pretender", commentary: "A quiet box.", text: "total 0" },
     );
     await testing.waitFor(() => expect(view.container.querySelector(".passed-on")?.textContent).toBe("total 0"), WAIT_FOR_TYPING_OPTIONS);
-    expect(view.container.querySelector(".message.pretender .viewers-only")?.textContent).toBe("A quiet box.");
+    expect(view.container.querySelector(".message.pretender .commentary")?.textContent).toBe("A quiet box.");
   });
 
   test("says a Session ended because nobody was watching (S4.16)", async () => {

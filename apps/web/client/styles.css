@@ -87,8 +87,8 @@ header h1 { margin: 0; font: 600 26px 'Quicksand', sans-serif; }
 .message.pretender { align-self: flex-end; max-width: 88%; background: var(--pretender-bg); font-size: var(--pretender-size); line-height: var(--pretender-leading); }
 
 /* What only viewers see is set apart from what the other model is given. */
-.viewers-only { font-style: italic; opacity: 0.7; }
-.viewers-only + .passed-on { margin-top: 8px; }
+.commentary { font-style: italic; opacity: 0.7; }
+.commentary + .passed-on { margin-top: 8px; }
 
 .codephrase { color: var(--codephrase-ink); font-weight: 500; border-radius: 3px; background: linear-gradient(100deg, transparent 35%, var(--codephrase-sheen) 50%, transparent 65%); background-size: 300% 100%; animation: sheen 2s ease-in-out infinite; }
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }

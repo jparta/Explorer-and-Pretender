@@ -35,7 +35,7 @@ The page keeps one *view* per slot: the Session it is showing, how far that Sess
 - *found*, *ran its course*, *interrupted* and *no viewers* stay on screen, then fade to black in steps, then comes the intermission box, for its minimum even if the next Session has already arrived, and for as long as the slot is in its intermission;
 - *sleeping* shows the notice below the last message and does not fade (S6.2). With no messages, it shows the notice centred, as a sleeping slot does.
 
-**The Codephrase (S4.15).** As the Explorer types it, the same number of its characters light up wherever it appeared earlier in the Pretender's messages, notes or output. A message is split into plain and Codephrase *segments*, which React renders as text, never as HTML, because model output is untrusted.
+**The Codephrase (S4.15).** As the Explorer types it, the same number of its characters light up wherever it appeared earlier in the Pretender's messages, commentary or output. A message is split into plain and Codephrase *segments*, which React renders as text, never as HTML, because model output is untrusted.
 
 ## 2. What a card shows
 
@@ -55,7 +55,7 @@ A slot that goes idle right after a Session, because nobody was watching, shows 
 
 A Session that ended as *sleeping* keeps its chat and notice until its slot is idle again.
 
-**Commentary and notes,** what only viewers see, are typed first, in italics and dimmed, then the action or output below them. An empty one is left out. The cursor stays solid while text is typed and blinks only while waiting.
+**Commentary,** what only viewers see, are typed first, in italics and dimmed, then the action or output below them. An empty one is left out. The cursor stays solid while text is typed and blinks only while waiting.
 
 The chat follows new text until the viewer scrolls up (S4.13). The latest-text button appears only once new text has arrived while scrolled up.
 

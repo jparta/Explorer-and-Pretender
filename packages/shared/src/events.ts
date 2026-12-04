@@ -29,7 +29,7 @@ export const SessionEvent = z.discriminatedUnion("type", [
     // What the other model is given: the whole of a Pretender's message, the Explorer's action.
     text: z.string(),
     // Shown to viewers only, before the text: the Explorer's commentary.
-    viewersOnlyText: z.string().optional(),
+    commentary: z.string().optional(),
     // Set when this Explorer message's commentary contains the Codephrase (architecture section 6.3).
     codephrase: z.string().min(1).optional(),
   }),

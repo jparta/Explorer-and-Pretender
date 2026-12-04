@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { splitIntoSegments } from "./segments.ts";
 
 const message = (role: "explorer" | "pretender", text: string, shownChars = text.length, codephrase?: string) => ({ role, text, shownChars, codephrase });
-const answer = (viewersOnlyText: string, action: string, shownChars: number, codephrase?: string) => ({ role: "explorer" as const, viewersOnlyText, text: action, shownChars, codephrase });
+const answer = (commentary: string, action: string, shownChars: number, codephrase?: string) => ({ role: "explorer" as const, commentary, text: action, shownChars, codephrase });
 const actions = (messages: Parameters<typeof splitIntoSegments>[0]) => splitIntoSegments(messages).map((parts) => parts.text);
 const plain = (text: string) => ({ text, isCodephrase: false });
 const lit = (text: string) => ({ text, isCodephrase: true });
@@ -37,15 +37,15 @@ describe("splitIntoSegments", () => {
   });
 
   test("types the commentary before the action", () => {
-    expect(splitIntoSegments([answer("look", "ls", 3)])).toEqual([{ viewersOnly: [plain("loo")], text: [] }]);
-    expect(splitIntoSegments([answer("look", "ls", 5)])).toEqual([{ viewersOnly: [plain("look")], text: [plain("l")] }]);
+    expect(splitIntoSegments([answer("look", "ls", 3)])).toEqual([{ commentary: [plain("loo")], text: [] }]);
+    expect(splitIntoSegments([answer("look", "ls", 5)])).toEqual([{ commentary: [plain("look")], text: [plain("l")] }]);
   });
 
   test("lights the Codephrase as it's typed in the commentary, and in the action after it", () => {
     const messages = [message("pretender", "ab-c"), answer("is ab-c", "echo ab-c", 5, "ab-c")];
     expect(splitIntoSegments(messages)).toEqual([
-      { viewersOnly: [], text: [lit("ab"), plain("-c")] },
-      { viewersOnly: [plain("is "), lit("ab")], text: [] },
+      { commentary: [], text: [lit("ab"), plain("-c")] },
+      { commentary: [plain("is "), lit("ab")], text: [] },
     ]);
     expect(splitIntoSegments([messages[0]!, answer("is ab-c", "echo ab-c", 16, "ab-c")])[1]!.text).toEqual([plain("echo "), lit("ab-c")]);
   });

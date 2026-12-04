@@ -86,13 +86,13 @@ type Role = "explorer" | "pretender";
 
 type SessionEvent =
   | { type: "session-start"; sessionId: string; slot: number; kind: "terminal" }
-  | { type: "message"; role: Role; text: string; viewersOnlyText?: string; codephrase?: string }  // viewersOnlyText: commentary or notes; codephrase: see §6.3
+  | { type: "message"; role: Role; text: string; commentary?: string; codephrase?: string }  // codephrase: see §6.3
   | { type: "session-end"; ending: Ending };
 
 type Ending = "found" | "ran-its-course" | "interrupted" | "no-viewers" | "sleeping";
 ```
 
-Each `message` event holds one whole message (D31). `viewersOnlyText` holds the Explorer's commentary or the Pretender's notes, and `text` the action or the output. The browser opens a message box for the role and types the text into it (§7).
+Each `message` event holds one whole message (D31). `commentary` holds either role's commentary, and `text` the action or the output. The browser opens a message box for the role and types the text into it (§7).
 
 `found`, `ran-its-course`, `interrupted` and `no-viewers` are the glossary's four endings. `sleeping` means the provider's key limit, or the prepaid credit running out (D59), stopped the Session partway through; the slot shows the sleeping notice below its last message (S6.2).
 
@@ -223,7 +223,7 @@ sequenceDiagram
 
 **Each turn:**
 
-1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. Each model is asked for its answer as JSON with two fields, the Explorer `commentary` and `action`, the Pretender `notes` and `output` (OpenRouter's [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)): each gets its own whole answers back, and the other model only the action or the output. An answer the two can't be read from, or an Explorer answer with no action (unless it found the Codephrase), is generated again like a failed call. An empty output is a valid answer, as many commands print nothing: viewers see it empty, and the Explorer gets a single space, since the provider rejects an empty message. The call is an ordinary request, not streamed: the answer arrives whole (D31).
+1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. Each model is asked for its answer as JSON with two fields, the Explorer `commentary` and `action`, the Pretender `commentary` and `output` (OpenRouter's [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)): each gets its own whole answers back, and the other model only the action or the output. An answer the two can't be read from, or an Explorer answer with no action (unless it found the Codephrase), is generated again like a failed call. An empty output is a valid answer, as many commands print nothing: viewers see it empty, and the Explorer gets a single space, since the provider rejects an empty message. The call is an ordinary request, not streamed: the answer arrives whole (D31).
 2. While the model generates, browsers are still revealing the previous message. When the answer arrives, the runner waits out the pacing (§7), then writes it as one `message` event.
 
 **Endings:**
@@ -236,7 +236,7 @@ sequenceDiagram
 
 The shimmer starts at the Codephrase's first character (S4.15), so the browser must know the Codephrase before it types it. The runner checks each whole Explorer message before writing it. When its commentary contains the Codephrase, the `message` event carries it in its `codephrase` field, and `session-end` with the ending `found` follows.
 
-The browser therefore knows the Codephrase before typing the first character of that message. As it types the Codephrase, it lights up the same characters wherever the Codephrase appeared earlier in the Pretender's messages, notes or output, in step.
+The browser therefore knows the Codephrase before typing the first character of that message. As it types the Codephrase, it lights up the same characters wherever the Codephrase appeared earlier in the Pretender's messages, commentary or output, in step.
 
 ## 7. Pacing
 

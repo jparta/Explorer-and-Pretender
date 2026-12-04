@@ -32,19 +32,19 @@ export type ModelResult = TokenCounts & ModelOutcome;
 
 // An answer asked for in two JSON fields: what only viewers see, then what is passed on to
 // the other model. The names are the ones the model is asked to use.
-export type AnswerFieldNames = { viewersOnly: string; passedOn: string };
-export type AnswerParts = { viewersOnlyText: string; passedOnText: string };
+export type AnswerFieldNames = { commentary: string; passedOn: string };
+export type AnswerParts = { commentary: string; passedOnText: string };
 
 // OpenRouter's structured outputs: the provider holds the answer to this schema.
-const toResponseFormat = ({ viewersOnly, passedOn }: AnswerFieldNames) => ({
+const toResponseFormat = ({ commentary, passedOn }: AnswerFieldNames) => ({
   type: "json_schema" as const,
   json_schema: {
-    name: `${viewersOnly}_and_${passedOn}`,
+    name: `${commentary}_and_${passedOn}`,
     strict: true,
     schema: {
       type: "object",
-      properties: { [viewersOnly]: { type: "string" }, [passedOn]: { type: "string" } },
-      required: [viewersOnly, passedOn],
+      properties: { [commentary]: { type: "string" }, [passedOn]: { type: "string" } },
+      required: [commentary, passedOn],
       additionalProperties: false,
     },
   },
@@ -133,7 +133,7 @@ export async function callModel(request: {
   const answerParts = request.answerFields ? readAnswerParts(text, request.answerFields) : undefined;
   // An answer cut off at the cap ends mid-JSON, so it lands here too and is retried.
   if (answerParts === null) {
-    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.viewersOnly} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
+    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.commentary} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
@@ -144,9 +144,9 @@ export async function callModel(request: {
 function readAnswerParts(text: string, names: AnswerFieldNames): AnswerParts | null {
   try {
     const fields = (JSON.parse(text) ?? {}) as Record<string, unknown>;
-    const viewersOnlyText = fields[names.viewersOnly];
+    const commentary = fields[names.commentary];
     const passedOnText = fields[names.passedOn];
-    return typeof viewersOnlyText === "string" && typeof passedOnText === "string" ? { viewersOnlyText, passedOnText } : null;
+    return typeof commentary === "string" && typeof passedOnText === "string" ? { commentary, passedOnText } : null;
   } catch {
     return null;
   }

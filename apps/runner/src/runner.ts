@@ -19,8 +19,8 @@ const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watche
 
 // The two fields each role answers in; the prompts name them too.
 const ANSWER_FIELDS: Record<Role, AnswerFieldNames> = {
-  explorer: { viewersOnly: "commentary", passedOn: "action" },
-  pretender: { viewersOnly: "notes", passedOn: "output" },
+  explorer: { commentary: "commentary", passedOn: "action" },
+  pretender: { commentary: "commentary", passedOn: "output" },
 };
 
 const promptsDir = new URL("../prompts/", import.meta.url);

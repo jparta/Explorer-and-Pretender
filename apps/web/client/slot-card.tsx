@@ -100,18 +100,18 @@ function Chat({ session }: { session: SessionView }) {
             // Messages are only ever appended, so the index identifies one.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
             <div key={index} className={`message ${message.role}`}>
-              {!message.viewersOnlyText ? (
+              {!message.commentary ? (
                 <>
                   <Segments of={parts?.text} />
                   {cursor}
                 </>
               ) : (
                 <>
-                  <div className="viewers-only">
-                    <Segments of={parts?.viewersOnly} />
-                    {message.shownChars < message.viewersOnlyText.length && cursor}
+                  <div className="commentary">
+                    <Segments of={parts?.commentary} />
+                    {message.shownChars < message.commentary.length && cursor}
                   </div>
-                  {message.shownChars >= message.viewersOnlyText.length && message.text && (
+                  {message.shownChars >= message.commentary.length && message.text && (
                     <div className="passed-on">
                       <Segments of={parts?.text} />
                       {cursor}

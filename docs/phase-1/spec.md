@@ -13,7 +13,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 ## 2. Sessions
 
 - **S2.1** There are 3 slots. Each slot shows at most one Session at a time.
-- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each message has two parts, one of which only viewers see: the Explorer writes *commentary* and an *action*, which the Pretender answers; the Pretender writes *notes* and its *output*, which the Explorer answers.
+- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each message has two parts, one of which only viewers see: the Explorer writes *commentary* and an *action*, which the Pretender answers; the Pretender writes *commentary* and its *output*, which the Explorer answers.
 - **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codephrase exactly as given.
 - **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codephrase being found.
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
@@ -27,7 +27,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S3.1** Each Session gets a new Codephrase of the form adjective-noun-verb, e.g. `verbose-keepalive-hibernates`.
 - **S3.2** Codephrases contain no offensive words.
 - **S3.3** Only the Pretender is given the Codephrase.
-- **S3.4** The exhibition never shows viewers the instructions given to either model. They discover what is happening by watching, helped by the commentary and the notes. Nothing keeps instructions, or the Codephrase, out of these (D99).
+- **S3.4** The exhibition never shows viewers the instructions given to either model. They discover what is happening by watching, helped by the commentary. Nothing keeps instructions, or the Codephrase, out of these (D99).
 - **S3.5** The exhibition never reveals the Codephrase itself. Viewers see it only if it appears in the Session.
 
 ## 4. Viewing

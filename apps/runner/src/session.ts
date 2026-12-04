@@ -79,7 +79,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const { viewersOnlyText, passedOnText } = answer.answerParts ?? { viewersOnlyText: undefined, passedOnText: answer.text };
+        const { commentary, passedOnText } = answer.answerParts ?? { commentary: undefined, passedOnText: answer.text };
         const isEmptyOutput = role === "pretender" && passedOnText.trim() === "";
         const text = isEmptyOutput ? "" : passedOnText;
 
@@ -90,12 +90,12 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         await deps.write({
           type: "message",
           role,
-          ...(viewersOnlyText === undefined ? {} : { viewersOnlyText }),
+          ...(commentary === undefined ? {} : { commentary }),
           text,
           ...(found ? { codephrase: setup.codephrase } : {}),
         });
         history.push({ role, answer: answer.text, textForOtherRole: isEmptyOutput ? EMPTY_OUTPUT_FOR_EXPLORER : text, reasoningDetails: answer.reasoningDetails });
-        const revealedChars = (viewersOnlyText?.length ?? 0) + text.length;
+        const revealedChars = (commentary?.length ?? 0) + text.length;
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
       }
@@ -127,7 +127,7 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
 
 // The Explorer's commentary is what only viewers see of its answer.
 function isCodephraseInCommentary(answer: AnswerParts | undefined, codephrase: string): boolean {
-  return answer?.viewersOnlyText.includes(codephrase) ?? false;
+  return answer?.commentary.includes(codephrase) ?? false;
 }
 
 async function callModelWithRetries(

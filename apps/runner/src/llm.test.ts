@@ -22,7 +22,7 @@ beforeEach(() => {
   warnings = [];
 });
 
-const EXPLORER_FIELDS = { viewersOnly: "commentary", passedOn: "action" };
+const EXPLORER_FIELDS = { commentary: "commentary", passedOn: "action" };
 const makeClient = (timeoutMs = 2_000) =>
   createModelClient({ baseUrl: `http://localhost:${provider.port}/api/v1`, apiKey: "sk-test", timeoutMs });
 
@@ -70,7 +70,7 @@ describe("callModel", () => {
     expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({
       ok: true,
       text: content,
-      answerParts: { viewersOnlyText: "Let me look.", passedOnText: "ls" },
+      answerParts: { commentary: "Let me look.", passedOnText: "ls" },
     });
     expect(requests[0]!.body.response_format).toEqual({
       type: "json_schema",
@@ -88,13 +88,13 @@ describe("callModel", () => {
   });
 
   test("asks for and reads whichever two fields it's given the names of", async () => {
-    const content = JSON.stringify({ notes: "A quiet box.", output: "$ " });
+    const content = JSON.stringify({ commentary: "A quiet box.", output: "$ " });
     respond = () => answer(content);
-    expect(await call({ answerFields: { viewersOnly: "notes", passedOn: "output" } })).toMatchObject({
-      answerParts: { viewersOnlyText: "A quiet box.", passedOnText: "$ " },
+    expect(await call({ answerFields: { commentary: "commentary", passedOn: "output" } })).toMatchObject({
+      answerParts: { commentary: "A quiet box.", passedOnText: "$ " },
     });
     expect(requests[0]!.body.response_format).toMatchObject({
-      json_schema: { name: "notes_and_output", schema: { required: ["notes", "output"] } },
+      json_schema: { name: "commentary_and_output", schema: { required: ["commentary", "output"] } },
     });
   });
 
