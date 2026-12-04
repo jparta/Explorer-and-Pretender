@@ -2,7 +2,7 @@
 
 The web server streams each Session's events and every slot's state to browsers over SSE, and records which viewers are present ([architecture §1 Overview](../architecture.md#1-overview)). It only reads Sessions and slot states; the only keys it writes are the presence keys. Two pods run side by side (D25), and neither keeps anything that can't be rebuilt from Valkey, so a browser can reconnect to either.
 
-This component is the server alone, with a *test page*: a bare page that prints the raw events and reports which slot is in focus, for watching Sessions until the React front end ([architecture §10 Front end](../architecture.md#10-front-end)) replaces it (D73).
+It also serves the page, which is described in the [front end doc](front-end.md). The server was built first, with a bare test page that the front end has since replaced (D73).
 
 The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](../architecture.md#5-http-endpoints)), and the keys in its Valkey contract ([§3 Valkey contract](../architecture.md#3-valkey-contract)). This doc covers how the web server does its part.
 
@@ -21,7 +21,9 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D74 | On shutdown, wait 5 s, then close the SSE connections (amends D72) |
 | D75 | The Alpine variant of Bun's image, like the runner's |
 | D81 | Limits per client address; presence is not tied to a connection |
-| D73 | The server first, with the test page; the React front end afterwards |
+| D73 | The server first, with a test page; the React front end afterwards |
+| D87 | The page reads the reveal rates from `GET /settings` |
+| D88 | Bun serves the imported page |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
 
@@ -36,7 +38,7 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | Secret | `valkey-passwords` | Only its `web` entry is mounted ([Valkey component doc §6.1 Where the passwords come from](valkey.md#61-where-the-passwords-come-from)) |
 | NetworkPolicy | `web` | Anyone may connect in on the web port; it may connect out only to DNS and Valkey (D70) |
 
-The code goes in `apps/web/server/`, the test page in `apps/web/test-page/` (removed once the React front end in `apps/web/client/` replaces it), and the manifests in `deploy/base/web/`.
+The code goes in `apps/web/server/`, the page in `apps/web/client/`, and the manifests in `deploy/base/web/`.
 
 ## 2. How it works
 
@@ -96,7 +98,7 @@ An entry that arrives in Valkey after the handler subscribed but before its catc
 
 **The cursor** in each message's `id:` field names, per slot, the Session shown and the last entry sent, for example `0:9f2c@1763045000000-0;1:a71b@1763045012345-3;2:-`. The handler ignores a cursor's parts for slots at or past the slot count, and uses the rest: slots may have been removed since the cursor was written, and a huge slot number must not make the server build a huge cursor. A cursor it can't parse, including one with a stream ID too large for Valkey, is treated as none, so the browser gets what a new viewer gets, and the handler logs a warning. Refusing the connection instead would leave the browser stuck: `EventSource` stops reconnecting after an error response, and it would send the same cursor again anyway.
 
-**Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The test page only prints it; the React front end will also check it against the shared schema.
+**Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The page checks it against the shared schema.
 
 **Keeping the connection open.** Bun closes a connection that has sent nothing for its idle timeout. An SSE connection can be quiet for long, between Sessions or while the machine sleeps, so the handler sends an SSE comment line, which browsers ignore, more often than that (`KEEP_ALIVE_MS` in `main.ts`).
 
@@ -117,12 +119,12 @@ It answers `204 No Content`, or `400 Bad Request` naming what's wrong with the b
 
 ### 2.5 Limits per client address (D81)
 
-Each pod limits, per client address, how many event connections are open at once and how many requests arrive in a window of time; the values are in `web-config`. The window slides: a request counts for one window's length from when it was made, and a refused one doesn't count. Beyond either limit the answer is `429`. The health checks don't count.
+Each pod limits, per client address, how many event connections are open at once and how many requests arrive in a window of time; the values are in `web-config`. The window slides: a request counts for one window's length from when it was made, and a refused one doesn't count. Beyond either limit the answer is `429`. The health checks don't count, and the page's own files never reach these limits (D88).
 
 Consequences:
 
 - The counts are in memory, so each of the two pods counts on its own.
-- A browser doesn't reconnect by itself after `/events` answers with an error, so the front end has to handle a `429`.
+- A browser doesn't reconnect by itself after `/events` answers with an error, so the page opens a new connection itself (D86).
 - Behind a proxy or a port-forward, all visitors have the same address and share the limits. To be solved before Phase 2 puts a proxy in front.
 - Presence is not tied to an event connection (D81): anything that sends the presence request keeps Sessions running, bounded by the daily spend cap.
 
@@ -138,9 +140,9 @@ That should take a little over 5 s, the wait in step 1; this hasn't been timed i
 
 The other way a pod ends is a failed start of the reader loop: it logs the error with its stack and exits with code 1 at once, without these steps, and Kubernetes restarts it. The start doesn't fail while Valkey is merely away, since it waits in the client's offline queue; a failure means something is wrong, such as Valkey refusing a command. Its open connections, if any, are cut without step 2.
 
-### 2.7 The test page (D73)
+### 2.7 The page and `GET /settings` (D87, D88)
 
-A single HTML file with a few lines of script, served at `/`. It opens `/events` with the browser's `EventSource`, which reconnects by itself and sends the last cursor back, and prints each message as it arrives, grouped by slot. A button per slot sets the focused slot, and while the tab is visible the page sends `POST /presence` every `HEARTBEAT_INTERVAL_SECONDS`, which the server fills into the page. It has no pacing and no styling.
+Bun serves the page and its files itself ([front end doc §6](front-end.md#6-serving-and-building)); every other request goes to the Hono app. `GET /settings` answers with the reveal rates the page types at, in the shape of `PageSettings` in the shared package.
 
 ## 3. Logs
 
@@ -164,7 +166,7 @@ One JSON object per line on stdout (D47), like the runner's. What gets logged: s
 | Valkey's address | `VALKEY_HOST`, `VALKEY_PORT` | `web-config` |
 | The port the server listens on | `PORT` | `web-config` |
 
-The reveal rates in `settings` are for the React front end; the test page doesn't pace. No setting has a default in the code: a missing one stops start-up with an error naming it.
+The web server passes the reveal rates in `settings` on to the page (D87). No setting has a default in the code: a missing one stops start-up with an error naming it.
 
 ## 6. Kubernetes
 
@@ -172,7 +174,7 @@ The reveal rates in `settings` are for the React front end; the test page doesn'
 - **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
 - **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.6 Shutdown](#26-shutdown-d74)).
-- **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. Bun's dev server with hot reloading ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16) comes with the React front end; the test page needs neither.
+- **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. The page is served by Bun's dev server, whose hot reloading doesn't work in the cluster yet ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16); the image on its own serves the built page ([front end doc §6](front-end.md#6-serving-and-building)).
 
 ## 7. Failure behaviour
 
@@ -193,9 +195,10 @@ Tests check behaviour at the boundaries, against a throwaway Valkey with the clu
 - **`/events`:** a new viewer gets the slot states, then `session-start` and the latest message (S4.8); a reconnect with a cursor gets exactly what it missed, with no gaps or repeats, including entries written during its catch-up; a reconnect that finds nothing new leaves the browser's cursor as it was, so a second reconnect resumes from the same place; a cursor whose Session has ended gets the rest of that stream, then the current Session; an unreadable cursor counts as none; parts for slots the server doesn't have are ignored and the rest still count.
 - **Limits:** requests and open connections beyond the limits are refused, per address, and allowed again after the window or a closed connection; health checks are never limited.
 - **`/presence`:** sets both keys with their expiries; refuses a body that doesn't match, or a slot index beyond the slot count; answers `503` before the slot count is known.
+- **`/settings`:** answers with the configured reveal rates.
 - **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`. `/readyz` sends no `PING` while the client that answered before is disconnected.
 - **Shutdown:** the SSE connections close after the wait.
-- **End to end:** checked by hand in the cluster: the test page and `/events` through Tilt's port forward, and a pod's shutdown.
+- **End to end:** checked by hand in the cluster: the page and `/events` through Tilt's port forward, and a pod's shutdown.
 
 ## Sources
 

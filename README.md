@@ -45,7 +45,7 @@ The exhibition runs on a local Kubernetes cluster (k3s, run inside Docker by k3d
 
    Tilt's dashboard opens in the browser and shows each component's status and logs.
 
-4. Open the test page at http://localhost:3000: it prints each slot's raw events. Focusing a slot there, as a viewer, starts a Session in it, which spends a little of the API key's budget.
+4. Open the page at http://localhost:3000. Focusing a slot there, as a viewer, starts a Session in it, which spends a little of the API key's budget.
 
 After changing the API key in `.env`, restart the runner: Tilt updates the key's Secret, but the runner reads the key only when it starts.
 
