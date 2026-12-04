@@ -91,9 +91,8 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
 }
 
 // Each model sees its own earlier messages as its own (assistant) and the other's as
-// coming from the other party (user). The Pretender also gets its own earlier reasoning
-// back, so what it decided but hasn't shown, such as where the Codeword is, carries over;
-// the Explorer gets no reasoning (S5.4).
+// coming from the other party (user). Each also gets its own earlier reasoning back, never
+// the other's, so it can build on what it thought before (S5.4).
 function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): ChatMessage[] {
   const instructions: ChatMessage =
     role === "explorer"
@@ -103,7 +102,7 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
     instructions,
     ...history.map((message): ChatMessage => {
       if (message.role !== role) return { role: "user", content: message.text };
-      const reasoning = role === "pretender" && message.reasoningDetails ? { reasoning_details: message.reasoningDetails } : {};
+      const reasoning = message.reasoningDetails ? { reasoning_details: message.reasoningDetails } : {};
       return { role: "assistant", content: message.text, ...reasoning };
     }),
   ];

@@ -103,7 +103,7 @@ describe("runSession", () => {
     }
   });
 
-  test("sends the Pretender its earlier reasoning back, and nobody else sees any reasoning (S5.4)", async () => {
+  test("sends each role its own earlier reasoning back, never the other's, and viewers get none (S5.4)", async () => {
     const { calls, written } = await runScriptedSession((role, call) => ({
       ...chatter(role, call),
       reasoningDetails: [{ type: "reasoning.text", text: `thought ${call}` }],
@@ -113,8 +113,10 @@ describe("runSession", () => {
       { role: "assistant", content: "out 2", reasoning_details: [{ type: "reasoning.text", text: "thought 2" }] },
       { role: "user", content: "cmd 3" },
     ] as ChatMessage[]);
-    const explorerContexts = calls.filter((call) => call.role === "explorer").map((call) => call.messages);
-    expect(JSON.stringify(explorerContexts)).not.toContain("thought");
+    expect(calls[2]!.messages.slice(1)).toEqual([
+      { role: "assistant", content: "cmd 1", reasoning_details: [{ type: "reasoning.text", text: "thought 1" }] },
+      { role: "user", content: "out 2" },
+    ] as ChatMessage[]);
     expect(JSON.stringify(written)).not.toContain("thought");
   });
 
