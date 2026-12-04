@@ -1,0 +1,6 @@
+# The cluster's own add-ons, outside the exhibition namespace: their objects keep the
+# namespaces written in them. Applied before the overlay (Tiltfile; deploy doc in Phase 2).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - traefik-config.yaml

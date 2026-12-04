@@ -1,0 +1,20 @@
+# Settings for k3s's bundled Traefik (D5, D110). k3s installs Traefik from a HelmChart and
+# merges these values into it; the chart's values are in the traefik-helm-chart repository.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    providers:
+      kubernetesGateway:
+        enabled: true  # Traefik implements the Gateway API, with the GatewayClass "traefik"
+    gateway:
+      enabled: false  # no default Gateway: ours is in the exhibition namespace
+    service:
+      spec:
+        # Traefik sees each visitor's own address rather than the node's, and passes it on
+        # in X-Forwarded-For (D110). Traffic then only reaches Traefik on nodes that run it,
+        # which on one node is every node.
+        externalTrafficPolicy: Local

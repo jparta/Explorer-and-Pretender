@@ -29,3 +29,9 @@ k3d:
       host: "127.0.0.1"
       hostIP: "127.0.0.1"
       hostPort: "6550"
+    # The Gateway at http://localhost:8080: port 80 of k3s's load balancer, where
+    # Traefik listens (D110).
+    ports:
+      - port: 8080:80
+        nodeFilters:
+          - loadbalancer

@@ -20,6 +20,9 @@ k8s_yaml(local(
     echo_off=True,
 ))
 
+# The cluster's add-ons: Traefik's settings, so it runs the Gateway (D110).
+k8s_yaml(kustomize('deploy/platform'))
+
 # Everything else comes from the Kustomize overlay for the local cluster (D10).
 k8s_yaml(kustomize('deploy/overlays/local'))
 

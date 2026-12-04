@@ -4,6 +4,7 @@
 // rest; running it in the cluster checks this file.
 import { connectValkey, errorFields, makeLogger, readSecretFile } from "@exhibition/shared";
 import { getConnInfo } from "hono/bun";
+import { visitorAddressOf } from "./client-address.ts";
 import page from "../client/index.html";
 import { createApp } from "./app.ts";
 import { loadWebConfig } from "./config.ts";
@@ -41,7 +42,12 @@ async function startWebServer() {
     revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
     log,
     limits: config.clientAddressLimits,
-    clientAddressOf: (c) => getConnInfo(c).remote.address ?? "unknown",
+    clientAddressOf: (c) =>
+      visitorAddressOf({
+        peerAddress: getConnInfo(c).remote.address,
+        forwardedFor: c.req.header("X-Forwarded-For"),
+        trustedProxyCidr: config.trustedProxyCidr,
+      }),
     nowMs: Date.now,
   });
   // Bun serves the page and its files (D88); everything else goes to the app. The

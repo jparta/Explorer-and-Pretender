@@ -8,6 +8,7 @@ resources:
   - valkey
   - runner
   - web
+  - gateway
 # The settings more than one component reads (shared component doc, section 4),
 # in one ConfigMap that each of them loads, so they can't differ between components.
 configMapGenerator:

@@ -6,6 +6,7 @@ resources:
   - deployment.yaml
   - service.yaml
   - networkpolicy.yaml
+  - httproute.yaml
 # The web server's own settings. A hash of the values is added to the name, so
 # changing one restarts the pods (D45).
 configMapGenerator:
@@ -19,3 +20,6 @@ configMapGenerator:
       - CLIENT_MAX_OPEN_CONNECTIONS=20
       - CLIENT_MAX_REQUESTS_PER_WINDOW=100
       - CLIENT_REQUEST_WINDOW_SECONDS=10
+      # Requests from here may say who the visitor is, in X-Forwarded-For: k3s's pod range,
+      # where Traefik runs (D110).
+      - TRUSTED_PROXY_CIDR=10.42.0.0/16

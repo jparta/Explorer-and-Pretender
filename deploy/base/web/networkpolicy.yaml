@@ -1,4 +1,6 @@
-# Anyone may connect in on the web port; the web pods connect out only to DNS and to
+# Only Traefik may connect in, on the web port, so no other pod can claim to be the proxy
+# that says who the visitor is (D110). The kubelet's probes and port forwards come from the
+# node, which NetworkPolicies let through. The web pods connect out only to DNS and to
 # Valkey (D70).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -12,7 +14,14 @@ spec:
     - Ingress
     - Egress
   ingress:
-    - ports:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
         - protocol: TCP
           port: 3000
   egress:
