@@ -1,6 +1,6 @@
-// The runner's settings and Secret files: values, defaults, and refusing what's missing or invalid.
+// The runner's settings: values, defaults, and refusing what's missing or invalid.
 import { describe, expect, test } from "bun:test";
-import { loadRunnerConfig, readSecretFile } from "./config.ts";
+import { loadRunnerConfig } from "./config.ts";
 
 const models = { EXPLORER_MODEL: "vendor/explorer", PRETENDER_MODEL: "vendor/pretender" };
 // Every setting, the runner's and the shared ones.
@@ -75,26 +75,5 @@ describe("loadRunnerConfig", () => {
 
   test("refuses a base URL that isn't a URL", () => {
     expect(() => loadRunnerConfig({ ...env, LLM_BASE_URL: "openrouter" })).toThrow(/LLM_BASE_URL/);
-  });
-});
-
-describe("readSecretFile", () => {
-  const writeTempFile = async (content: string) => {
-    const path = `${process.env.TEMP ?? "/tmp"}/runner-secret-${crypto.randomUUID()}`;
-    await Bun.write(path, content);
-    return path;
-  };
-
-  test("reads the value without a trailing newline", async () => {
-    expect(await readSecretFile(await writeTempFile("sk-or-123\n"))).toBe("sk-or-123");
-  });
-
-  test("refuses an empty file, naming the file and nothing else", async () => {
-    const path = await writeTempFile(" \n");
-    await expect(readSecretFile(path)).rejects.toThrow(`Secret file empty: ${path}`);
-  });
-
-  test("refuses a missing file, naming it", async () => {
-    await expect(readSecretFile("/no/such/file")).rejects.toThrow("Secret file missing: /no/such/file");
   });
 });

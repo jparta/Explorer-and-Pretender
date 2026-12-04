@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import type { SlotState, SseEvent } from "@exhibition/shared/events";
 import { advancePage, applySseEvent, cardMode, emptyPage, type PageState, pageResumingAt, placesToSave, resumeCursor } from "./page-state.ts";
-import { parseCursor } from "../server/cursor.ts";
+import { parseCursor } from "@exhibition/shared/cursor";
 
 const RATES_CHARS_PER_SECOND = { explorer: 1000, pretender: 1000 };
 const slots = (...states: SlotState[]): SseEvent => ({ type: "slots", slots: states.map((state) => ({ state })) });

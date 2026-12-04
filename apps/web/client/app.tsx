@@ -3,6 +3,8 @@ import { HEARTBEAT_INTERVAL_SECONDS } from "@exhibition/shared/keys";
 import type { SseEvent } from "@exhibition/shared/events";
 import { PageSettings } from "@exhibition/shared/settings";
 import { useEffect, useReducer, useRef, useState } from "react";
+import { canStandInCursor } from "@exhibition/shared/cursor";
+import { z } from "zod";
 import { Carousel } from "./carousel.tsx";
 import { initialFocusedSlot } from "./carousel-order.ts";
 import { connectToEvents, type EventSourceLike } from "./connection.ts";
@@ -17,18 +19,16 @@ const SAVED_PLACES_STORAGE_KEY = "saved-places"; // in the tab's own storage (D9
 
 // Storage can be missing or refuse (a private window, blocked site data); then a reload
 // starts each Session from its beginning, as before D92.
-// A Session ID with the cursor's own separators in it would garble the cursor.
-const isSavedPlaceOrNull = (place: unknown): place is SavedPlace | null =>
-  place === null ||
-  (typeof place === "object" &&
-    typeof (place as SavedPlace).sessionId === "string" &&
-    /^[^:@;]+$/.test((place as SavedPlace).sessionId) &&
-    Number.isInteger((place as SavedPlace).typedChars));
+// What the tab's storage must hold; anything else is ignored. A Session ID with the cursor's
+// own separators in it would garble the cursor.
+const SavedPlaces = z.array(
+  z.object({ sessionId: z.string().refine(canStandInCursor), typedChars: z.number().int().nonnegative() }).nullable(),
+);
 
 function readSavedPlaces(): (SavedPlace | null)[] {
   try {
-    const saved: unknown = JSON.parse(sessionStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]");
-    return Array.isArray(saved) && saved.every(isSavedPlaceOrNull) ? saved : [];
+    const saved = SavedPlaces.safeParse(JSON.parse(sessionStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]"));
+    return saved.success ? saved.data : [];
   } catch {
     return [];
   }

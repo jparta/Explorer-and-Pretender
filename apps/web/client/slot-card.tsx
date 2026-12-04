@@ -3,7 +3,7 @@ import type { Ending, SlotStateWithSession } from "@exhibition/shared/events";
 import { type CSSProperties, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cardMode } from "./page-state.ts";
 import { type Segment, splitIntoSegments } from "./segments.ts";
-import { FADE_MS, messageLengthChars, type SessionView, type SlotView } from "./slot-view.ts";
+import { FADE_MS, messageLengthChars, type SessionView, type SlotView, typedCharsOf } from "./slot-view.ts";
 import { tornOutline } from "./torn-edge.ts";
 
 const AT_EDGE_PX = 4; // this close to an edge of the chat counts as at it
@@ -61,7 +61,7 @@ function Chat({ session }: { session: SessionView }) {
     if (!hasMoreBelow) setHasUnseenText(false);
   };
 
-  const typedChars = session.messages.reduce((total, message) => total + message.shownChars, 0);
+  const typedChars = typedCharsOf(session);
   const hasEnded = session.endingPhase !== undefined; // the ending's box is then on screen
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content grows
   useLayoutEffect(() => {
@@ -73,10 +73,12 @@ function Chat({ session }: { session: SessionView }) {
   }, [typedChars, hasEnded]);
 
   // The card's height follows the window, which changes what is beyond the edges (S4.14).
+  // Added once: the handler reads only refs and state setters, which don't change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useEffect(() => {
     window.addEventListener("resize", updateEdgesAndUnseenText);
     return () => window.removeEventListener("resize", updateEdgesAndUnseenText);
-  });
+  }, []);
 
   const segments = splitIntoSegments(session.messages);
   const typingIndex = session.messages.findIndex((message) => message.shownChars < messageLengthChars(message));
@@ -96,6 +98,7 @@ function Chat({ session }: { session: SessionView }) {
           if (typingIndex !== -1 && index > typingIndex) return null;
           const cursor = index === typingIndex && <span className="cursor solid" />;
           const parts = segments[index];
+          const isCommentaryTyping = message.shownChars < (message.commentary?.length ?? 0);
           return (
             // Messages are only ever appended, so the index identifies one.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
@@ -109,9 +112,9 @@ function Chat({ session }: { session: SessionView }) {
                 <>
                   <div className="commentary">
                     <Segments of={parts?.commentary} />
-                    {message.shownChars < message.commentary.length && cursor}
+                    {isCommentaryTyping && cursor}
                   </div>
-                  {message.shownChars >= message.commentary.length && message.text && (
+                  {!isCommentaryTyping && message.text && (
                     <div className="passed-on">
                       <Segments of={parts?.text} />
                       {cursor}

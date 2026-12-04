@@ -2,9 +2,9 @@
 // state, then what the browser missed, then the reader loop's new entries, with no gaps
 // and no repeats.
 import type { RedisClient } from "bun";
-import { fromStreamFields, type Logger, SLOT_STATES_KEY, type SlotStateWithSession, sessionKey } from "@exhibition/shared";
-import { type Cursor, formatCursor, parseCursor } from "./cursor.ts";
-import { type LiveEntry, type ReaderLoop, StreamEvent } from "./reader.ts";
+import { type Logger, SLOT_STATES_KEY, type SlotStateWithSession, sessionKey } from "@exhibition/shared";
+import { type Cursor, formatCursor, parseCursor } from "@exhibition/shared/cursor";
+import { decodeStreamEntry, type LiveEntry, type ReaderLoop } from "./reader.ts";
 import { compareIdsWithinStream } from "./stream-ids.ts";
 
 const SESSION_KEY_PREFIX = sessionKey("");
@@ -37,7 +37,7 @@ export class ConnectionHandler {
 
     // 2. Every slot's state.
     const [lastSlotStates] = (await this.options.commandsClient.xrevrange(SLOT_STATES_KEY, "+", "-", "COUNT", "1")) ?? [];
-    const slotStates = lastSlotStates ? this.decode(SLOT_STATES_KEY, lastSlotStates) : undefined;
+    const slotStates = lastSlotStates ? decodeStreamEntry(this.options.log, SLOT_STATES_KEY, ...lastSlotStates) : undefined;
     const slots = slotStates?.event.type === "slots" ? slotStates.event.slots : [];
 
     // The browser's cursor, if it sent one, as far as it fits these slots. This connection's own
@@ -73,13 +73,11 @@ export class ConnectionHandler {
   // The three cases of architecture 5.1 for one slot.
   private async catchUp(slotIndex: number, slot: SlotStateWithSession, previous: Cursor[number]): Promise<void> {
     const current = slot.sessionId;
-    if (previous && previous.sessionId === current) {
-      for (const entry of await this.readStream(sessionKey(previous.sessionId), `(${previous.lastId}`)) await this.sendIfNew(entry, slotIndex);
-      return;
-    }
     if (previous) {
-      // The Session the browser was showing has ended: the rest of it, if its stream is still there.
+      // What came after the browser's place: the slot's Session goes on, or the Session the
+      // browser was showing has ended and its stream may still be there.
       for (const entry of await this.readStream(sessionKey(previous.sessionId), `(${previous.lastId}`)) await this.sendIfNew(entry, slotIndex);
+      if (previous.sessionId === current) return;
     }
     if (current) {
       // As for a new viewer: session-start, then the latest message and anything after it (S4.8).
@@ -120,13 +118,6 @@ export class ConnectionHandler {
   // The stream's entries from start ("-" for the beginning, "(<id>" for after an entry).
   private async readStream(key: string, start: string): Promise<LiveEntry[]> {
     const entries = (await this.options.commandsClient.xrange(key, start, "+")) ?? [];
-    return entries.flatMap((entry) => this.decode(key, entry) ?? []);
-  }
-
-  private decode(streamKey: string, [id, fields]: [string, string[]]): LiveEntry | undefined {
-    const decoded = fromStreamFields(StreamEvent, fields);
-    if (decoded.ok) return { streamKey, id, event: decoded.value };
-    this.options.log.warn("unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
-    return undefined;
+    return entries.flatMap(([id, fields]) => decodeStreamEntry(this.options.log, key, id, fields) ?? []);
   }
 }

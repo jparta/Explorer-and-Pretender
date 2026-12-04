@@ -68,10 +68,7 @@ export function createApp(options: {
         log,
         send: (message) => stream.writeSSE(message),
       });
-      let close = () => {};
-      const closed = new Promise<void>((resolve) => {
-        close = resolve;
-      });
+      const { promise: closed, resolve: close } = Promise.withResolvers<void>();
       closeFunctions.add(close);
       stream.onAbort(close);
       const keepAlive = setInterval(() => void stream.write(": keep-alive\n\n"), options.keepAliveMs);

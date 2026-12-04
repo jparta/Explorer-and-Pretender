@@ -1,4 +1,5 @@
 // The whole page's state: every slot's state as the server last gave it, and each slot's view.
+import { FROM_THE_BEGINNING, formatCursor } from "@exhibition/shared/cursor";
 import type { Role, SlotStateWithSession, SseEvent } from "@exhibition/shared/events";
 import {
   advanceSlotView,
@@ -28,7 +29,7 @@ export const placesToSave = (page: PageState): (SavedPlace | null)[] =>
 export function resumeCursor(page: PageState): string | undefined {
   const places = placesToSave(page);
   if (!places.some((place) => place)) return undefined;
-  return places.map((place, slot) => `${slot}:${place ? `${place.sessionId}@0-0` : "-"}`).join(";");
+  return formatCursor(places.map((place) => (place ? { sessionId: place.sessionId, lastId: FROM_THE_BEGINNING } : undefined)));
 }
 
 export function applySseEvent(page: PageState, event: SseEvent): PageState {

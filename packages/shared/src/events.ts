@@ -72,12 +72,16 @@ export type SseEvent = z.infer<typeof SseEvent>;
 // --- Stream entries (shared component doc, section 2.2) ---
 
 // The one field of each stream entry, holding the event as JSON.
+// Any event a stream holds: a Session's, or every slot's state.
+export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
+export type StreamEvent = z.infer<typeof StreamEvent>;
+
 export const EVENT_FIELD = "event";
 
 export type Decoded<T> = { ok: true; value: T } | { ok: false; error: string };
 
 // The field-value pairs for XADD: ["event", "<json>"].
-export function toStreamFields(event: SessionEvent | SlotStatesEvent): [string, string] {
+export function toStreamFields(event: StreamEvent): [string, string] {
   return [EVENT_FIELD, JSON.stringify(event)];
 }
 

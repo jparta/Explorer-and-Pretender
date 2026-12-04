@@ -1,8 +1,15 @@
 // The SSE cursor (architecture 5.1): per slot, the Session shown and the last entry sent,
 // as in "0:9f2c@1763045000000-0;1:a71b@1763045012345-3;2:-". A slot showing nothing is "-".
+// The web server writes and reads it; a reloaded page writes one too (D101).
 
 export type SlotPosition = { sessionId: string; lastId: string } | undefined;
 export type Cursor = SlotPosition[]; // by slot index
+
+// The stream ID that means "from before the first entry".
+export const FROM_THE_BEGINNING = "0-0";
+
+// Whether a Session ID can stand in a cursor: its separators would garble it.
+export const canStandInCursor = (sessionId: string) => /^[^@;]+$/.test(sessionId);
 
 // The largest number either part of a stream ID can be, an unsigned 64-bit one.
 const LARGEST_ID_PART = 2n ** 64n - 1n;

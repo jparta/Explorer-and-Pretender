@@ -7,24 +7,25 @@ import {
   errorFields,
   fromStreamFields,
   type Logger,
-  SessionEvent,
   SLOT_STATES_KEY,
+  StreamEvent,
   type SlotStateWithSession,
-  SlotStatesEvent,
   sessionKey,
 } from "@exhibition/shared";
-import { z } from "zod";
+import { FROM_THE_BEGINNING } from "@exhibition/shared/cursor";
 import { compareIdsByMilliseconds } from "./stream-ids.ts";
-
-export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
-export type StreamEvent = z.infer<typeof StreamEvent>;
 
 // One entry of a stream, as the reader loop passes it on.
 export type LiveEntry = { streamKey: string; id: string; event: StreamEvent };
 export type Listener = (entry: LiveEntry) => void;
 
-// The ID that means "from the beginning of the stream".
-const FROM_THE_BEGINNING = "0-0";
+// The entry with its event, or nothing, and a warning in the log, if it can't be read.
+export function decodeStreamEntry(log: Logger, streamKey: string, id: string, fields: string[]): LiveEntry | undefined {
+  const decoded = fromStreamFields(StreamEvent, fields);
+  if (decoded.ok) return { streamKey, id, event: decoded.value };
+  log.warn("unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
+  return undefined;
+}
 
 type RawEntry = { streamKey: string; id: string; fields: string[] };
 
@@ -158,12 +159,8 @@ export class ReaderLoop {
     }
   }
 
-  // The entry with its event, or nothing, and a warning in the log, if it can't be read.
   private decodeEntry({ streamKey, id, fields }: RawEntry): LiveEntry | undefined {
-    const decoded = fromStreamFields(StreamEvent, fields);
-    if (decoded.ok) return { streamKey, id, event: decoded.value };
-    this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey, id, error: decoded.error });
-    return undefined;
+    return decodeStreamEntry(this.options.log, streamKey, id, fields);
   }
 
   private publish(entry: LiveEntry): void {
@@ -198,9 +195,6 @@ export class ReaderLoop {
     const [entry] = (await this.options.client.xrevrange(key, "+", "-", "COUNT", "1")) ?? [];
     if (!entry) return undefined;
     const [id, fields] = entry;
-    const decoded = fromStreamFields(StreamEvent, fields);
-    if (decoded.ok) return { id, event: decoded.value };
-    this.options.log.warn("reader: unreadable stream entry, skipped", { streamKey: key, id, error: decoded.error });
-    return { id };
+    return decodeStreamEntry(this.options.log, key, id, fields) ?? { id };
   }
 }

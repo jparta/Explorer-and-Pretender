@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",
+    "./cursor": "./src/cursor.ts",
     "./events": "./src/events.ts",
     "./keys": "./src/keys.ts",
     "./settings": "./src/settings.ts"

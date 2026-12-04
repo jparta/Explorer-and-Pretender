@@ -58,8 +58,10 @@ const canNextSessionTakeCard = (view: SlotView) =>
 
 const newSession = (sessionId: string, charsToShowAtOnce: number): SessionView => ({ sessionId, messages: [], charsToShowAtOnce, nextCharFraction: 0, endingElapsedMs: 0 });
 
+export const typedCharsOf = (session: SessionView) => session.messages.reduce((total, message) => total + message.shownChars, 0);
+
 export const placeTypedSoFar = (view: SlotView): SavedPlace | null =>
-  view.session ? { sessionId: view.session.sessionId, typedChars: view.session.messages.reduce((total, message) => total + message.shownChars, 0) } : null;
+  view.session ? { sessionId: view.session.sessionId, typedChars: typedCharsOf(view.session) } : null;
 
 export function applySessionEvent(view: SlotView, event: SessionEvent): SlotView {
   const { session } = view;

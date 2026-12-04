@@ -2,7 +2,7 @@
 // opens its two Valkey connections (section 2.1), serves the endpoints, starts the reader
 // loop, and on SIGTERM shuts down as in section 2.6 (D74). app.test.ts covers the
 // rest; running it in the cluster checks this file.
-import { connectValkey, errorFields, makeLogger } from "@exhibition/shared";
+import { connectValkey, errorFields, makeLogger, readSecretFile } from "@exhibition/shared";
 import { getConnInfo } from "hono/bun";
 import page from "../client/index.html";
 import { createApp } from "./app.ts";
@@ -27,9 +27,7 @@ startWebServer().catch((error) => {
 
 async function startWebServer() {
   const config = loadWebConfig();
-  const passwordFile = Bun.file(VALKEY_PASSWORD_FILE);
-  if (!(await passwordFile.exists())) throw new Error(`Secret file missing: ${VALKEY_PASSWORD_FILE}`);
-  const valkeyPassword = (await passwordFile.text()).trim();
+  const valkeyPassword = await readSecretFile(VALKEY_PASSWORD_FILE);
   const valkeyUrl = `valkey://web:${encodeURIComponent(valkeyPassword)}@${config.valkeyHost}:${config.valkeyPort}`;
   const readerClient = connectValkey(valkeyUrl);
   const commandsClient = connectValkey(valkeyUrl);
