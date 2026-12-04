@@ -63,15 +63,17 @@ async function startRunner() {
     () => !loopsStarted || isAlive(slotLoops.lastTickAtMs(), Date.now(), MAX_TICK_AGE_MS),
   );
 
+  // Shutdown first waits for the running Sessions to end (D104); the slot loops keep
+  // ticking meanwhile, so presence still stops Sessions and liveness still passes.
   // While Valkey is down, the endings and the last slot-state write wait in the offline
   // queue too (and a slot-state write that fails keeps being tried), so shutdown waits
-  // until Kubernetes kills the pod after its 30 s grace period; the next runner's
+  // until Kubernetes kills the pod at the end of its grace period; the next runner's
   // resumePreviousSlotStates() then ends those Sessions (runner component doc, section 2.1).
   const shutdown = async () => {
     if (stopping) return;
     stopping = true;
-    log.info("shutting down");
-    await slotLoops.shutdown();
+    log.info("shutting down", { waitForSessionsSeconds: config.shutdownWaitForSessionsSeconds });
+    await slotLoops.shutdown(config.shutdownWaitForSessionsSeconds);
     valkeyClient.close();
     healthServer.stop(true);
     process.exit(0);
@@ -106,7 +108,7 @@ async function startRunner() {
   loopsStarted = true;
   for (let slotIndex = 0; slotIndex < config.slotCount; slotIndex++) {
     void (async () => {
-      while (!stopping) {
+      for (;;) {
         await slotLoops.tick(slotIndex);
         await Bun.sleep(TICK_INTERVAL_MS);
       }

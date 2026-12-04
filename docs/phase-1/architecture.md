@@ -279,7 +279,8 @@ After each call, the runner reads the cost OpenRouter reports (`usage.cost`, D13
 |---|---|---|
 | web pod restarts (deploy, crash) | A short pause, then the text continues with nothing missing or repeated (S4.12) | Browsers reconnect with their cursor. The new pod reads Valkey (§5.1) |
 | A viewer's connection drops | The same | The same |
-| runner restarts | Running Sessions end as *interrupted* | On shutdown, the runner writes `session-end: interrupted` to each running Session and starts its slot's intermission. On start-up it does the same for anything a crashed runner left running. Resuming instead comes in Phase 3 (D22, D103) |
+| runner is stopped (deploy) | Running Sessions finish; no new one starts until the new runner is up, which takes up to the runner's shutdown wait | On shutdown, the runner waits for its running Sessions to end (D104). Any still running after the wait get `session-end: interrupted`, and their slots start their intermission |
+| runner crashes, or its node restarts | Running Sessions end as *interrupted* | On start-up, the runner writes `session-end: interrupted` to each Session a crashed runner left running and starts its slot's intermission. Resuming instead comes in Phase 3 (D22, D103) |
 | valkey restarts | A stall of a few seconds, then everything continues. If Valkey stays away for longer than about 40 s, running Sessions end as *interrupted* | The append-only file (D23) keeps the spend count, slot states and streams. The runner and web server reconnect and send their waiting commands. During a longer outage, the runner's liveness probe fails and Kubernetes restarts it; once Valkey is back, the new runner ends the Sessions left running ([runner component doc](components/runner.md#25-when-valkey-is-away)) |
 | OpenRouter keeps failing | The *interrupted* ending | §6.2 |
 

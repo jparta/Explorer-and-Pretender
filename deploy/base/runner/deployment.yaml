@@ -19,7 +19,10 @@ spec:
       labels:
         app: runner
     spec:
-      # Shutdown: Kubernetes' default 30 s to end running Sessions as interrupted.
+      # Shutdown (D104): SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS (in kustomization.yaml) for running
+      # Sessions to end, plus 30 s to end the rest as interrupted and write their endings.
+      # manifests.test.ts checks that the two agree.
+      terminationGracePeriodSeconds: 630
       containers:
         - name: runner
           image: runner  # built by Tilt

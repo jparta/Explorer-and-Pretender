@@ -9,6 +9,7 @@ const env = {
   SLOT_COUNT: "2",
   EXCHANGE_CAP: "4",
   ENDING_AND_INTERMISSION_SECONDS: "7",
+  SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS: "600",
   DAILY_SPEND_CAP_DOLLARS: "0.5",
   MAX_MESSAGE_TOKENS: "300",
   LLM_BASE_URL: "http://localhost:11434/v1",
@@ -26,7 +27,7 @@ const env = {
 describe("loadRunnerConfig", () => {
   test("refuses to start with settings missing, naming each: the values live only in the ConfigMaps", () => {
     const load = () => loadRunnerConfig(models);
-    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "ENDING_AND_INTERMISSION_SECONDS", "VALKEY_HOST", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
+    for (const name of ["SLOT_COUNT", "EXCHANGE_CAP", "ENDING_AND_INTERMISSION_SECONDS", "SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS", "VALKEY_HOST", "REVEAL_RATE_EXPLORER_CHARS_PER_SECOND"]) {
       expect(load).toThrow(new RegExp(name));
     }
   });
@@ -37,12 +38,17 @@ describe("loadRunnerConfig", () => {
       slotCount: 2,
       exchangeCap: 4,
       endingAndIntermissionSeconds: 7,
+      shutdownWaitForSessionsSeconds: 600,
       dailySpendCapDollars: 0.5,
       maxMessageTokens: 300,
       llmBaseUrl: "http://localhost:11434/v1",
       valkeyHost: "localhost",
       valkeyPort: 6380,
     });
+  });
+
+  test("a shutdown wait of 0 s is allowed: running Sessions then end at once (D104)", () => {
+    expect(loadRunnerConfig({ ...env, SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS: "0" }).shutdownWaitForSessionsSeconds).toBe(0);
   });
 
   test("refuses to start without models", () => {

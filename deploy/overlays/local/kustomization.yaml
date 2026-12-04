@@ -5,3 +5,10 @@ namespace: exhibition
 resources:
   - ../../base
   - valkey-passwords.yaml
+# Locally, a stopping runner ends its Sessions at once, so a code change doesn't wait
+# for them (D104).
+configMapGenerator:
+  - name: runner-config
+    behavior: merge
+    literals:
+      - SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS=0

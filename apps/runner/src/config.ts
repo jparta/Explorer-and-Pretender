@@ -23,6 +23,8 @@ const RunnerEnvironment = SharedEnvironment.extend({
   SLOT_COUNT: positiveWholeNumber, // the runner owns the slot count (D65)
   EXCHANGE_CAP: positiveWholeNumber, // S2.4
   ENDING_AND_INTERMISSION_SECONDS: positiveWholeNumber, // S2.8, D90
+  // How long a stopping runner waits for its running Sessions to end (D104); 0 ends them at once.
+  SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS: z.coerce.number().int().nonnegative(),
   DAILY_SPEND_CAP_DOLLARS: z.coerce.number().positive(), // S6.1
   // The maximum message length (S5.3), in tokens, as the provider enforces it.
   // A placeholder until trial runs show normal message lengths.
@@ -49,6 +51,7 @@ export function loadRunnerConfig(env: Record<string, string | undefined> = proce
     slotCount: parsedEnv.SLOT_COUNT,
     exchangeCap: parsedEnv.EXCHANGE_CAP,
     endingAndIntermissionSeconds: parsedEnv.ENDING_AND_INTERMISSION_SECONDS,
+    shutdownWaitForSessionsSeconds: parsedEnv.SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS,
     dailySpendCapDollars: parsedEnv.DAILY_SPEND_CAP_DOLLARS,
     maxMessageTokens: parsedEnv.MAX_MESSAGE_TOKENS,
     isMessageTextLogged: parsedEnv.LOG_MESSAGE_TEXT === "true",

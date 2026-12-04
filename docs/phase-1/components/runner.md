@@ -47,7 +47,9 @@ If writing the ending fails, the slot waits in its intermission and later ticks 
    - `sleeping` or `idle`: kept as it is.
    - Nothing at all: set to idle.
 
-**Shutdown:** on SIGTERM, the runner stops every running Session (one still being announced too: its conversation then never starts), waits until each ending and the last slot states are written ([architecture §9](../architecture.md#9-when-things-fail)), and exits, normally well under a second. While Valkey is down, those writes wait in the offline queue, and a slot-state write that keeps failing keeps being tried (§2.4), so shutdown waits until Kubernetes kills the pod after its 30-second grace period; the next runner's start-up then ends those Sessions. A 30-second shutdown is therefore expected during a Valkey outage, not a bug.
+**Shutdown (D104):** on SIGTERM, the runner starts no new Sessions (one still being announced is stopped: its conversation never starts) and waits up to `SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS` for the running ones to end. The slot loops keep ticking meanwhile, so a Session nobody is present for still stops, and liveness still passes. Slots whose intermission runs out stay in it until the next runner starts. Sessions still running when the wait is over end as interrupted ([architecture §9](../architecture.md#9-when-things-fail)). The runner then waits until each ending and the last slot states are written, and exits. The Deployment's grace period is the wait plus 30 s, for those last writes; `manifests.test.ts` checks that the two agree.
+
+**Consequences:** a runner deploy takes up to the wait, and since only one runner runs at a time (Recreate, D24), no new Session starts until the new runner is up. Locally the wait is 0, so a change doesn't wait for Sessions. While Valkey is down, the writes wait in the offline queue, and a slot-state write that keeps failing keeps being tried (§2.4), so shutdown waits until Kubernetes kills the pod at the end of its grace period; the next runner's start-up then ends those Sessions. A shutdown that lasts the whole grace period is therefore expected during a Valkey outage, not a bug. Running Sessions as Jobs, in Phase 3, replaces the wait.
 
 ### 2.2 A Session's conversation
 
@@ -146,6 +148,7 @@ The runner has no readiness probe, since nothing sends it traffic (D29).
 | Slot count | `SLOT_COUNT` | D65 |
 | Exchange cap | `EXCHANGE_CAP` | S2.4 |
 | Ending, fade and intermission together, in seconds | `ENDING_AND_INTERMISSION_SECONDS` | S2.8, D90 |
+| How long a stopping runner waits for its running Sessions, in seconds | `SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS` | D104. 0 locally (`deploy/overlays/local/`), so a change doesn't wait for Sessions |
 | Daily spend cap, in dollars | `DAILY_SPEND_CAP_DOLLARS` | S6.1 |
 | Cost counted for a call of unknown cost, per kind of Pretender and role, in dollars | `<KIND>_<ROLE>_P95_COST_DOLLARS` | D80 |
 | Maximum message length, in tokens | `MAX_MESSAGE_TOKENS` | S5.3. Well above the longest answer measured, so it cuts only a runaway one; it also bounds the reasoning budget (see **Reasoning effort** below) |
@@ -199,7 +202,7 @@ Tilt builds the image and deploys it (`Tiltfile`). In development the container 
 | Valkey is away for more than about 40 s | Liveness fails and the runner is restarted (§4); once Valkey is back, the new runner ends the Sessions left running as interrupted (§2.5) |
 | Valkey is away at start-up | Waits, logging every few seconds |
 | A slot loop gets stuck | Liveness fails, and Kubernetes restarts the container after about 40 s (§4) |
-| The runner is stopped (deploy, `kubectl delete pod`) | Ends running Sessions as interrupted and starts their intermission. During a Valkey outage, waits until it's killed after 30 s (§2.1) |
+| The runner is stopped (deploy, `kubectl delete pod`) | Starts no new Sessions and waits for the running ones to end; those still running after the wait end as interrupted, and their slots start their intermission. During a Valkey outage, waits until it's killed at the end of its grace period (§2.1) |
 | The runner crashes | The next runner ends the Sessions left running as interrupted |
 | A setting or Secret is missing or invalid | Stops at start-up with an error naming it, never a Secret's value. The container restarts, with the error in its logs; in development it stays running with the error in its log (§6.4) |
 | Recording an ending fails | Logged with its stack. The slot waits in its intermission, later ticks write the ending, and then the intermission ends as normal |

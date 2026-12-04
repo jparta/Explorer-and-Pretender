@@ -212,7 +212,7 @@ describe("starting", () => {
     const slot0Tick = slots.tick(0);
     while ((await streamEvents("s1")).length === 0) await Bun.sleep(1);
     await Bun.sleep(20);
-    const shutdown = slots.shutdown();
+    const shutdown = slots.shutdown(0);
     letThrough();
     await shutdown;
     expect(sessions).toHaveLength(0);
@@ -341,10 +341,68 @@ describe("ending", () => {
     expect(await streamEvents("s1")).toHaveLength(2);
   });
 
-  test("shutting down ends running Sessions as interrupted and starts their intermission (architecture 9)", async () => {
-    await slots.shutdown();
+});
+
+describe("shutting down (D104)", () => {
+  beforeEach(async () => {
+    await slots.resumePreviousSlotStates();
+    await setPresent();
+    await setWatching(0);
+    await slots.tickAll();
+  });
+
+  test("a running Session finishes before shutdown resolves, and no new Session starts meanwhile", async () => {
+    await setWatching(1);
+    let hasShutDown = false;
+    const shutdown = slots.shutdown(60).then(() => {
+      hasShutDown = true;
+    });
+    await slots.tickAll();
+    await Bun.sleep(20);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.signal.aborted).toBe(false);
+    expect(hasShutDown).toBe(false);
+    sessions[0]!.end("found");
+    await shutdown;
+    expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "found" });
+    expect(await slotState(0)).toEqual({ state: "intermission", sessionId: "s1" });
+    expect(await slotState(1)).toEqual({ state: "idle" });
+  });
+
+  test("a Session still running when the wait is over ends as interrupted and starts its intermission (architecture 9)", async () => {
+    await slots.shutdown(0.05);
+    expect(sessions[0]!.signal.aborted).toBe(true);
     expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "interrupted" });
     expect(await slotState(0)).toEqual({ state: "intermission", sessionId: "s1" });
+  });
+
+  test("a Session a tick was starting as shutdown began is ended as interrupted before shutdown resolves", async () => {
+    // Creating slot 1's stream waits until the test lets it through.
+    const startSession = store.startSession.bind(store);
+    let letThrough = () => {};
+    store.startSession = (sessionId, slotIndex) =>
+      new Promise((resolve) => {
+        letThrough = () => startSession(sessionId, slotIndex).then(resolve);
+      });
+    await setWatching(1);
+    const slot1Tick = slots.tick(1);
+    await Bun.sleep(20);
+    const shutdown = slots.shutdown(0);
+    await Bun.sleep(20);
+    letThrough();
+    await shutdown;
+    expect(sessions).toHaveLength(1);
+    expect((await streamEvents("s2")).at(-1)).toEqual({ type: "session-end", ending: "interrupted" });
+    await slot1Tick;
+  });
+
+  test("while waiting, a Session nobody is present for still stops as no-viewers", async () => {
+    const shutdown = slots.shutdown(60);
+    await clearPresent();
+    await slots.tickAll();
+    await shutdown;
+    expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "no-viewers" });
+    expect(await slotState(0)).toEqual({ state: "idle" });
   });
 });
 

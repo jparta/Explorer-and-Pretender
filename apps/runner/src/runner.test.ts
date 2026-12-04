@@ -67,6 +67,7 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
     SLOT_COUNT: "3",
     EXCHANGE_CAP: "15",
     ENDING_AND_INTERMISSION_SECONDS: "10",
+    SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS: "0",
     DAILY_SPEND_CAP_DOLLARS: "2",
     MAX_MESSAGE_TOKENS: "1000",
     VALKEY_HOST: "localhost", // not used: the test connects to its own Valkey

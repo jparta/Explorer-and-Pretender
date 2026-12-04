@@ -13,6 +13,9 @@ configMapGenerator:
       - EXCHANGE_CAP=15
       # Counted from session-end, so it includes the 7 s the page shows the ending and fade (D90).
       - ENDING_AND_INTERMISSION_SECONDS=17
+      # How long a stopping runner waits for its running Sessions to end (D104). A Session
+      # takes a few minutes; the Deployment's grace period is this plus 30 s.
+      - SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS=600
       - DAILY_SPEND_CAP_DOLLARS=4
       # About four times the longest answer seen with the current prompts, reasoning
       # included, so it cuts only a runaway one (S5.3).

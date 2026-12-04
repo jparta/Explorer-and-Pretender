@@ -55,6 +55,7 @@ export class SlotLoops {
   private readonly newSessionId: () => string;
   private readonly slotStatesWriter: SlotStatesWriter;
   private stopping = false;
+  private readonly ticksInFlight = new Set<Promise<void>>();
 
   constructor(private readonly options: SlotLoopsOptions) {
     this.slotStates = Array.from({ length: options.slotCount }, (): Slot => ({ state: "idle" }));
@@ -108,8 +109,16 @@ export class SlotLoops {
 
   // One check of a slot. Errors are logged, and the next tick tries again.
   async tick(slotIndex: number): Promise<void> {
+    const ticked = this.checkSlot(slotIndex);
+    this.ticksInFlight.add(ticked);
+    await ticked;
+    this.ticksInFlight.delete(ticked);
+  }
+
+  private async checkSlot(slotIndex: number): Promise<void> {
     try {
       if (!this.stopping) await this.advanceSlot(slotIndex);
+      else await this.advanceSlotWhileStopping(slotIndex);
     } catch (error) {
       this.log.error("slot check failed", { slot: slotIndex, ...errorFields(error) });
     } finally {
@@ -133,13 +142,32 @@ export class SlotLoops {
     return this.slotStatesWriter.whenWritten();
   }
 
-  // Ends running Sessions as interrupted and starts their intermission (architecture 9).
-  async shutdown(): Promise<void> {
+  // Starts no new Sessions, and waits up to waitForSessionsSeconds for the running ones to
+  // end (D104). Ticks meanwhile still stop a Session nobody is present for. Sessions still
+  // running after the wait end as interrupted and start their intermission (architecture 9).
+  async shutdown(waitForSessionsSeconds: number): Promise<void> {
     this.stopping = true;
+    // A tick may be starting a Session: once it has, that Session counts as running too.
+    await Promise.all(this.ticksInFlight);
     const running = this.slotStates.filter((slot): slot is Running => slot.state === "running");
+    const allEnded = Promise.all(running.map((slot) => slot.endingHandled));
+    let waitTimer: Timer | undefined;
+    const waitIsOver = new Promise<void>((resolve) => {
+      waitTimer = setTimeout(resolve, waitForSessionsSeconds * 1000);
+    });
+    await Promise.race([allEnded, waitIsOver]);
+    clearTimeout(waitTimer);
     for (const slot of running) this.stop(slot, "shutdown");
-    await Promise.all(running.map((slot) => slot.endingHandled));
+    await allEnded;
     await this.slotStatesWriter.whenWritten();
+  }
+
+  // While shutting down, a running Session is still stopped when nobody is present, and an
+  // ending that couldn't be recorded is tried again; nothing new starts.
+  private async advanceSlotWhileStopping(slotIndex: number): Promise<void> {
+    const slot = this.slotStates[slotIndex];
+    if (slot?.state === "running") await this.stopUnlessPresenceConfirmed(slot);
+    else if (slot?.state === "intermission" && slot.unrecordedEnding) await this.endSessionAndSetNextState(slotIndex, slot.unrecordedEnding);
   }
 
   private async advanceSlot(slotIndex: number): Promise<void> {
@@ -206,10 +234,11 @@ export class SlotLoops {
     // The conversation starts once Valkey shows the slot running, however long that
     // takes, so it only starts once everyone can know about it. endingHandled covers the
     // wait too, so a shutdown meanwhile waits for this Session's ending; the conversation
-    // then never starts.
+    // then never starts, since a stopping runner starts nothing new (D104).
     const announced = this.setSlotState(slotIndex, running);
     running.endingHandled = announced
       .then((): Promise<Ending> => {
+        if (this.stopping) this.stop(running, "shutdown");
         if (abortController.signal.aborted) return Promise.resolve("interrupted");
         this.log.info("Session started", { slot: slotIndex, sessionId });
         return runSession(slotIndex, sessionId, abortController.signal);
