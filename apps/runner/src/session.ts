@@ -47,9 +47,10 @@ type HistoryEntry = {
 
 const CODEPHRASE_PLACEHOLDER = "<Codephrase>";
 
-// What stands for a terminal that printed nothing, as a command without output rightly
-// does: the Explorer is still given something, which some providers require.
-const BARE_SHELL_PROMPT = "$ ";
+// What the Explorer is given for a terminal that printed nothing, as a command without
+// output rightly does. Viewers see the output empty, but the provider rejects an empty
+// message (it drops it, and the conversation then ends on the model's own turn).
+const EMPTY_OUTPUT_FOR_EXPLORER = " ";
 
 export function fillPrompt(template: string, codephrase: string): string {
   return template.replaceAll(CODEPHRASE_PLACEHOLDER, codephrase);
@@ -79,7 +80,8 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
         const { viewersOnlyText, passedOnText } = answer.answerParts ?? { viewersOnlyText: undefined, passedOnText: answer.text };
-        const text = role === "pretender" && passedOnText.trim() === "" ? BARE_SHELL_PROMPT : passedOnText;
+        const isEmptyOutput = role === "pretender" && passedOnText.trim() === "";
+        const text = isEmptyOutput ? "" : passedOnText;
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
@@ -92,7 +94,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
           text,
           ...(found ? { codephrase: setup.codephrase } : {}),
         });
-        history.push({ role, answer: answer.text, textForOtherRole: text, reasoningDetails: answer.reasoningDetails });
+        history.push({ role, answer: answer.text, textForOtherRole: isEmptyOutput ? EMPTY_OUTPUT_FOR_EXPLORER : text, reasoningDetails: answer.reasoningDetails });
         const revealedChars = (viewersOnlyText?.length ?? 0) + text.length;
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");

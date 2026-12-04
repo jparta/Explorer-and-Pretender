@@ -184,7 +184,7 @@ describe("runSession", () => {
     expect(written[1]!.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "a quiet box", text: "total 0" });
   });
 
-  test("a Pretender answer with no output is passed on as a bare shell prompt, without a retry", async () => {
+  test("a Pretender answer with no output is shown empty and passed on as a single space, without a retry", async () => {
     const whole = '{"notes":"quiet","output":""}';
     const { ending, calls, written } = await runScriptedSession(
       (role) =>
@@ -193,8 +193,8 @@ describe("runSession", () => {
     );
     expect(ending).toBe("ran-its-course");
     expect(calls.length).toBe(4);
-    expect(written[1]?.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "quiet", text: "$ " });
-    expect(calls[2]?.messages.at(-1)).toEqual({ role: "user", content: "$ " });
+    expect(written[1]?.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "quiet", text: "" });
+    expect(calls[2]?.messages.at(-1)).toEqual({ role: "user", content: " " });
     expect(calls[3]?.messages).toContainEqual({ role: "assistant", content: whole });
   });
 
