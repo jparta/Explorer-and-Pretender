@@ -90,6 +90,7 @@ header h1 { margin: 0; font: 600 26px 'Quicksand', sans-serif; }
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .cursor { display: inline-block; width: 0.6em; height: 2px; vertical-align: -0.1em; background: var(--ink); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
+.cursor.solid { animation: none; } /* while typing it stays put; it blinks only while waiting */
 
 .ending-box { flex: none; align-self: center; margin-top: 40px; /* room for the tilt */ max-width: 60%; padding: 22px 24px; text-align: center; background: var(--ending-bg); color: var(--ending-ink); transform: rotate(-5deg); }
 

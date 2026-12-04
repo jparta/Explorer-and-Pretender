@@ -103,7 +103,7 @@ function Chat({ session }: { session: SessionView }) {
                   {segment.text}
                 </span>
               ))}
-              {index === typingIndex && <span className="cursor" />}
+              {index === typingIndex && <span className="cursor solid" />}
             </div>
           );
         })}

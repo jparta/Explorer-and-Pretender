@@ -17,7 +17,7 @@ afterAll(async () => {
 
 const WAIT_FOR_TYPING_OPTIONS = { timeout: 4_000 }; // typing starts only after 2 s of waiting cursor
 
-function renderPage() {
+function renderPage({ charsPerSecond = 100_000 } = {}) {
   let source!: EventSourceLike;
   const presence: number[] = [];
   const view = testing.render(
@@ -26,7 +26,7 @@ function renderPage() {
         source = { readyState: 1, onopen: null, onerror: null, onmessage: null, close: () => {} };
         return source;
       }}
-      fetchSettings={async () => ({ revealRateCharsPerSecond: { explorer: 100_000, pretender: 100_000 } })}
+      fetchSettings={async () => ({ revealRateCharsPerSecond: { explorer: charsPerSecond, pretender: charsPerSecond } })}
       sendPresence={(focusedSlot) => presence.push(focusedSlot)}
     />,
   );
@@ -108,6 +108,18 @@ describe("the page", () => {
     expect(view.container.querySelector('[data-slot="0"] .cursor')).not.toBeNull();
     testing.fireEvent.click(view.getByRole("button", { name: "Show this neighbour" }));
     expect(presence.at(-1)).toBe(1);
+  });
+
+  test("keeps the cursor solid while typing, and lets it blink only while waiting", async () => {
+    const { view, receive, send } = renderPage({ charsPerSecond: 1 }); // slow enough to still be typing
+    await receive({ type: "slots", slots: [{ state: "running", sessionId: "a" }] });
+    const cursor = () => view.container.querySelector('[data-slot="0"] .cursor');
+    expect(cursor()?.classList.contains("solid")).toBe(false);
+    send( // act() doesn't return once frames run
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "a long enough message" },
+    );
+    await testing.waitFor(() => expect(cursor()?.classList.contains("solid")).toBe(true), WAIT_FOR_TYPING_OPTIONS);
   });
 
   test("offers the latest text only when new text arrived while scrolled up", async () => {
