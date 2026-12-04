@@ -26,9 +26,9 @@ export const SessionEvent = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("message"),
     role: Role,
-    // What the other model is given: the whole of a Pretender's message, the Explorer's action.
+    // What the other model is given, after the commentary: the Explorer's action or the Pretender's output.
     text: z.string(),
-    // Shown to viewers only, before the text: the Explorer's commentary.
+    // Shown to viewers only, before the text: either role's commentary.
     commentary: z.string().optional(),
     // Set when this Explorer message's commentary contains the Codephrase (architecture section 6.3).
     codephrase: z.string().min(1).optional(),
