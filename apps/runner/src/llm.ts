@@ -24,11 +24,15 @@ export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 // What an answered call used, as far as the provider reports it.
 export type TokenCounts = { inputTokens?: number; outputTokens?: number; reasoningTokens?: number };
 
+// A model's reasoning as OpenRouter returns it, partly encrypted. Never read here: only
+// sent back unchanged, so the model sees it again on a later turn.
+export type ReasoningDetails = unknown[];
+
 export type ModelResult = TokenCounts & ModelOutcome;
 
 type ModelOutcome =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
-  | { ok: true; text: string; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
+  | { ok: true; text: string; reasoningDetails?: ReasoningDetails; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
@@ -99,7 +103,9 @@ export async function callModel(request: {
   if (text === "") {
     return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
-  return { ok: true, text, costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+  // OpenRouter's field, missing from the package's types.
+  const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
+  return { ok: true, text, ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
 }
 
 // Only the counts the provider reports, so a missing one isn't taken for zero.

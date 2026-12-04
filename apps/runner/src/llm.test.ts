@@ -151,6 +151,18 @@ describe("callModel", () => {
     expect(await call()).toMatchObject({ ok: false, reason: "failed", costDollars: 0.05, isCostEstimated: true });
   });
 
+  test("passes on the answer's reasoning, to be sent back on a later turn", async () => {
+    const reasoningDetails = [{ type: "reasoning.text", text: "hide it in /etc", signature: "abc" }];
+    respond = () =>
+      Response.json({
+        id: "gen",
+        object: "chat.completion",
+        choices: [{ index: 0, message: { role: "assistant", content: "pwd", reasoning_details: reasoningDetails }, finish_reason: "stop" }],
+        usage: { cost: 0.001 },
+      });
+    expect(await call()).toMatchObject({ ok: true, reasoningDetails });
+  });
+
   test("passes on the token counts the provider reports", async () => {
     respond = () => answer("pwd", "stop", { cost: 0.001, prompt_tokens: 90, completion_tokens: 40, completion_tokens_details: { reasoning_tokens: 25 } });
     expect(await call()).toMatchObject({ inputTokens: 90, outputTokens: 40, reasoningTokens: 25 });

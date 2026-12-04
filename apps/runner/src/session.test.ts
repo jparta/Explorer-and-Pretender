@@ -103,6 +103,21 @@ describe("runSession", () => {
     }
   });
 
+  test("sends the Pretender its earlier reasoning back, and nobody else sees any reasoning (S5.4)", async () => {
+    const { calls, written } = await runScriptedSession((role, call) => ({
+      ...chatter(role, call),
+      reasoningDetails: [{ type: "reasoning.text", text: `thought ${call}` }],
+    }));
+    expect(calls[3]!.messages.slice(1)).toEqual([
+      { role: "user", content: "cmd 1" },
+      { role: "assistant", content: "out 2", reasoning_details: [{ type: "reasoning.text", text: "thought 2" }] },
+      { role: "user", content: "cmd 3" },
+    ] as ChatMessage[]);
+    const explorerContexts = calls.filter((call) => call.role === "explorer").map((call) => call.messages);
+    expect(JSON.stringify(explorerContexts)).not.toContain("thought");
+    expect(JSON.stringify(written)).not.toContain("thought");
+  });
+
   test("ran its course: ends after the exchange cap (S2.4)", async () => {
     const { ending, written } = await runScriptedSession(chatter);
     expect(ending).toBe("ran-its-course");

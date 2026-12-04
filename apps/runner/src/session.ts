@@ -4,7 +4,7 @@
 // in one place. Doesn't touch the network itself: the model, Valkey and the clock are
 // passed in, which lets the tests run it on a fake clock.
 import type { Ending, MessageEvent, Role } from "@exhibition/shared";
-import type { ChatMessage, ModelResult } from "./llm.ts";
+import type { ChatMessage, ModelResult, ReasoningDetails } from "./llm.ts";
 
 // The runner is this much slower than the display, so no backlog builds up in the
 // browser (architecture 7). To be tuned in trial runs.
@@ -34,7 +34,8 @@ export type SessionDeps = {
 };
 
 // One message of the conversation so far, as the models see it again.
-type HistoryEntry = Pick<MessageEvent, "role" | "text">;
+// The reasoning behind it stays here: it's never written to Valkey, so viewers can't see it.
+type HistoryEntry = Pick<MessageEvent, "role" | "text"> & { reasoningDetails?: ReasoningDetails };
 
 const CODEWORD_PLACEHOLDER = "<Codeword>";
 
@@ -77,7 +78,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
           text,
           ...(found ? { codeword: setup.codeword } : {}),
         });
-        history.push({ role, text });
+        history.push({ role, text, reasoningDetails: answer.reasoningDetails });
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * text.length * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
       }
@@ -90,8 +91,9 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
 }
 
 // Each model sees its own earlier messages as its own (assistant) and the other's as
-// coming from the other party (user). Only the text is kept, so no reasoning is carried
-// over (S5.4).
+// coming from the other party (user). The Pretender also gets its own earlier reasoning
+// back, so what it decided but hasn't shown, such as where the Codeword is, carries over;
+// the Explorer gets no reasoning (S5.4).
 function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): ChatMessage[] {
   const instructions: ChatMessage =
     role === "explorer"
@@ -99,12 +101,11 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
       : { role: "system", content: setup.pretenderPrompt };
   return [
     instructions,
-    ...history.map(
-      (message): ChatMessage => ({
-        role: message.role === role ? "assistant" : "user",
-        content: message.text,
-      }),
-    ),
+    ...history.map((message): ChatMessage => {
+      if (message.role !== role) return { role: "user", content: message.text };
+      const reasoning = role === "pretender" && message.reasoningDetails ? { reasoning_details: message.reasoningDetails } : {};
+      return { role: "assistant", content: message.text, ...reasoning };
+    }),
   ];
 }
 
@@ -114,7 +115,7 @@ async function callModelWithRetries(
   retry: { maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
-): Promise<{ kind: "text"; text: string } | { kind: "ending"; ending: Ending }> {
+): Promise<{ kind: "text"; text: string; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
     const result = await deps.callModel(role, messages, signal);
@@ -123,7 +124,7 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    if (result.ok) return { kind: "text", text: result.text };
+    if (result.ok) return { kind: "text", text: result.text, reasoningDetails: result.reasoningDetails };
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };

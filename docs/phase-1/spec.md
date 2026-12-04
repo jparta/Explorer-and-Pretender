@@ -63,7 +63,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S5.1** The Explorer's and the Pretender's models are set in configuration, independently.
 - **S5.2** Any provider with an OpenAI-compatible chat API, hosted or local, can be used by changing configuration only.
 - **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths.
-- **S5.4** Both models see the full history of the Session's messages. Reasoning is not carried over between turns.
+- **S5.4** Both models see the full history of the Session's messages. The Pretender also gets its own earlier reasoning back; the Explorer gets no reasoning, and viewers see none.
 
 ## 6. Cost limits
 
