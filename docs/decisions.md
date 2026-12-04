@@ -972,3 +972,15 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** Testing needs a higher cap.
 
 **Watch out:** A day can now cost twice as much. Trial runs count against the key's limit but not against the exhibition's own count.
+
+## D99 — Notes may say anything
+
+*Amends D97.*
+
+**Decision:** Nothing keeps the Codephrase or the Pretender's instructions out of the notes.
+
+**Alternatives:** Keeping D97's ban, with a prompt line asking for it; keeping only the Codephrase out, with hints about where it's hidden allowed.
+
+**Why:** It hasn't been seen to be a problem.
+
+**Watch out:** Viewers might see the Codephrase or the instructions. The trial runs so far found no note containing the Codephrase, but not with the notes wording now being tested. The Explorer is never given the notes, so the game is unaffected.
