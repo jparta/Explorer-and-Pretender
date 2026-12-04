@@ -44,6 +44,10 @@ type HistoryEntry = {
 
 const CODEPHRASE_PLACEHOLDER = "<Codephrase>";
 
+// What stands for a terminal that printed nothing, as a command without output rightly
+// does: the Explorer is still given something, which some providers require.
+const BARE_SHELL_PROMPT = "$ ";
+
 export function fillPrompt(template: string, codephrase: string): string {
   return template.replaceAll(CODEPHRASE_PLACEHOLDER, codephrase);
 }
@@ -71,7 +75,8 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const { viewersOnlyText, passedOnText: text } = answer.answerParts ?? { viewersOnlyText: undefined, passedOnText: answer.text };
+        const { viewersOnlyText, passedOnText } = answer.answerParts ?? { viewersOnlyText: undefined, passedOnText: answer.text };
+        const text = role === "pretender" && passedOnText.trim() === "" ? BARE_SHELL_PROMPT : passedOnText;
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
@@ -135,9 +140,9 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    // With nothing to pass on, and no Codephrase found, the other model would be given nothing, which some
-    // providers refuse, so such an answer is tried again like a failed call.
-    const hasNothingToPassOn = result.ok && result.answerParts?.passedOnText.trim() === "" && !(role === "explorer" && isCodephraseInCommentary(result.answerParts, retry.codephrase));
+    // An Explorer with no action, and no Codephrase found, would give the Pretender nothing,
+    // which some providers refuse, so such an answer is tried again like a failed call.
+    const hasNothingToPassOn = role === "explorer" && result.ok && result.answerParts?.passedOnText.trim() === "" && !isCodephraseInCommentary(result.answerParts, retry.codephrase);
     if (result.ok && !hasNothingToPassOn) {
       return { kind: "text", text: result.text, answerParts: result.answerParts, reasoningDetails: result.reasoningDetails };
     }

@@ -180,14 +180,18 @@ describe("runSession", () => {
     expect(written[1]!.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "a quiet box", text: "total 0" });
   });
 
-  test("a Pretender answer with no output is retried, even if its notes hold the Codephrase", async () => {
-    const { calls, written } = await runScriptedSession((role, call) =>
-      role === "explorer"
-        ? ok("ls")
-        : { ...ok("{}"), answerParts: { viewersOnlyText: CODEPHRASE, passedOnText: call === 2 ? "" : "total 0" } },
+  test("a Pretender answer with no output is passed on as a bare shell prompt, without a retry", async () => {
+    const whole = '{"notes":"quiet","output":""}';
+    const { ending, calls, written } = await runScriptedSession(
+      (role) =>
+        role === "explorer" ? explorerOk("", "grep x") : { ...ok(whole), answerParts: { viewersOnlyText: "quiet", passedOnText: "" } },
+      { setup: { exchangeCap: 2 } },
     );
-    expect(calls.slice(1, 3).map((c) => c.role)).toEqual(["pretender", "pretender"]);
-    expect(written[1]!.event.text).toBe("total 0");
+    expect(ending).toBe("ran-its-course");
+    expect(calls.length).toBe(4);
+    expect(written[1]?.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "quiet", text: "$ " });
+    expect(calls[2]?.messages.at(-1)).toEqual({ role: "user", content: "$ " });
+    expect(calls[3]?.messages).toContainEqual({ role: "assistant", content: whole });
   });
 
   test("ran its course: ends after the exchange cap (S2.4)", async () => {

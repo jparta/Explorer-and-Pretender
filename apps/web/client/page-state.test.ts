@@ -57,6 +57,11 @@ describe("page state", () => {
     }
   });
 
+  test("a Session that ends as sleeping before any message shows the sleeping notice as a sleeping slot does", () => {
+    const page = after(apply(slots("idle", "running"), start, end("sleeping"), slots("idle", "sleeping")), 20_000);
+    expect(modeOf(page, 1)).toBe("sleeping");
+  });
+
   test("a sleeping ending keeps its messages while the slot sleeps, until the slot is idle again", () => {
     const page = after(apply(slots("idle", "running"), start, message, end("sleeping"), slots("idle", "sleeping")), 20_000);
     expect(modeOf(page, 1)).toBe("session");

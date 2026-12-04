@@ -40,6 +40,9 @@ export function cardMode(slot: SlotStateWithSession, view: SlotView): CardMode {
   const hasFaded = session?.endingPhase === "black";
   // A sleeping ending doesn't fade; it stays until the day resets, when the slot is idle again.
   const hasSleepingEndingExpired = session?.ending === "sleeping" && session.endingPhase === "shown" && slot.state === "idle";
+  // With no messages to keep, a sleeping ending is only the notice, centered as in a sleeping slot.
+  const isSleepingWithoutMessages = session?.ending === "sleeping" && session.endingPhase === "shown" && session.messages.length === 0;
+  if (isSleepingWithoutMessages && !hasSleepingEndingExpired) return "sleeping";
   if (session && !hasFaded && !hasSleepingEndingExpired) return isWaitingForFirstText(session) ? "waiting" : "session";
   const isNextSessionHeld = view.heldEvents.length > 0;
   if (!isNextSessionHeld && slot.state === "idle") return "waiting";
