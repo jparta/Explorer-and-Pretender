@@ -341,8 +341,27 @@ describe("runSession", () => {
     expect(calls[2]!.atMs - calls[1]!.atMs).toBe(30_000);
   });
 
+  test.each([
+    [0, -250],
+    [1, 250],
+  ])("spreads the wait the provider asks for by up to the jitter either way too (random fraction %p)", async (fraction, jitterMs) => {
+    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 30 } : chatter(role, call)), {
+      randomFraction: () => fraction,
+    });
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(30_000 + jitterMs);
+  });
+
+  test("never waits less than nothing, when the provider asks for no wait", async () => {
+    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 0 } : chatter(role, call)), {
+      randomFraction: () => 0,
+    });
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(0);
+  });
+
   test("never waits longer than the maximum, whatever the provider asks", async () => {
-    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 3600 } : chatter(role, call)));
+    const { calls } = await runScriptedSession((role, call) => (call === 2 ? { ...failed, retryAfterSeconds: 3600 } : chatter(role, call)), {
+      randomFraction: () => 1,
+    });
     expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.maxRetryWaitMs);
   });
 

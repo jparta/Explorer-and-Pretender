@@ -156,9 +156,12 @@ async function callModelWithRetries(
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };
     // The provider's own wait, when it names one, replaces ours, up to the maximum. Ours
     // doubles with each try, and the jitter keeps Sessions that failed together, as when a
-    // rate limit is hit, from all trying again at the same moment.
-    const backoffWaitMs = retry.firstRetryWaitMs * 2 ** (attempt - 1) + (deps.randomFraction() * 2 - 1) * retry.retryWaitJitterMs;
-    const waitMs = result.ok || result.retryAfterSeconds === undefined ? backoffWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
+    // rate limit is hit, from all trying again at the same moment (D100).
+    const jitterMs = (deps.randomFraction() * 2 - 1) * retry.retryWaitJitterMs;
+    const waitMs =
+      result.ok || result.retryAfterSeconds === undefined
+        ? retry.firstRetryWaitMs * 2 ** (attempt - 1) + jitterMs
+        : Math.max(0, Math.min(result.retryAfterSeconds * 1000 + jitterMs, retry.maxRetryWaitMs));
     await deps.sleep(waitMs, signal);
   }
 }

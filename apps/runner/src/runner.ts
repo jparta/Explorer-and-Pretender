@@ -78,7 +78,15 @@ export function makeRunSession(options: {
             costDollarsIfUnknown: config.p95CostDollars.terminal[role],
           });
           if (!result.ok && !signal.aborted) {
-            log.warn("model call failed", { slot: slotIndex, sessionId, role, reason: result.reason, error: result.errorMessage });
+            log.warn("model call failed", {
+              slot: slotIndex,
+              sessionId,
+              role,
+              reason: result.reason,
+              error: result.errorMessage,
+              ...(result.refusalReason === undefined ? {} : { refusalReason: result.refusalReason }),
+              ...(result.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: result.retryAfterSeconds }),
+            });
           }
           if (result.ok && result.wasCutOff) log.info("message cut off at the length cap", { slot: slotIndex, sessionId, role });
           // Everything the trial-run report needs about one call, on one line.
