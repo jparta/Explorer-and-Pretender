@@ -14,6 +14,7 @@ The React page that shows the slots ([architecture §10 Front end](../architectu
 | D87 | The page reads the reveal rates from `GET /settings`, every 30 s |
 | D88 | Bun serves the imported page; its files bypass the per-address limits |
 | D89 | A hidden tab's display waits and holds later Sessions |
+| D102 | In development, Tilt restarts the web server after each sync |
 | D92, D101 | A reload keeps your place, getting its Sessions whole by a cursor in the address |
 
 The rest of this doc is my own choices, each with its reason.
@@ -91,7 +92,7 @@ After a few seconds without a connection the header says "reconnecting…". Shor
 
 Bun serves the imported `index.html` and its built files (D88). They bypass the Hono app, so the per-address limits of D81 don't apply to them.
 
-- **Development:** Tilt starts the server from source, with Bun's dev server and hot reloading (D16). **Not working yet:** in the cluster, Tilt copied changed page files into the pods but the page kept being served as before (observed December 2026); a full rebuild of `web` picks them up.
+- **Development:** Tilt starts the server from source, with Bun's dev server (D16), and restarts it after every synced change; reload the browser to see it. Bun's dev server alone would rebuild the page on a change, but it watches each file's inode, the file's record on disk: Tilt's sync replaces a file with a new one, so the dev server stopped noticing it, while an edit in place was picked up every time (tested in the pods, December 2026). A restart sets its watches up again. Tilt's `restart_process` extension does the restarting (D102), and each restart takes about 5 s, since the server first waits as on any shutdown (D74); the page reconnects and keeps its place (D101).
 - **Production image:** the server and page are built ahead with `bun build`. The built server finds the page's files relative to its working directory, so the image starts it from the output folder.
 - Built files have content hashes in their names. Bun sends them with an `ETag` and no `Cache-Control`, so a browser may ask again whether its copy is current.
 - **Risk during a rollout** (reasoned, not observed): a page loaded from a new pod may ask an old pod for a file it doesn't have, and get a `404`. Reloading after the rollout fixes it.

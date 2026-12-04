@@ -175,7 +175,7 @@ The web server passes the reveal rates in `settings` on to the page (D87). No se
 - **NetworkPolicy (D70):** incoming connections on the web port from anywhere; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
 - **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.6 Shutdown](#26-shutdown-d74)).
-- **Development:** like the runner, Tilt syncs changed files into the running container and `bun --watch` restarts the server. The page is served by Bun's dev server, whose hot reloading doesn't work in the cluster yet ([architecture §11 Kubernetes](../architecture.md#11-kubernetes), D16); the image on its own serves the built page ([front end doc §6](front-end.md#6-serving-and-building)).
+- **Development:** Tilt syncs changed files into the running container and restarts the server after each sync, with its `restart_process` extension rather than `bun --watch` as for the runner (D102); the page is served by Bun's dev server ([front end doc §6](front-end.md#6-serving-and-building), D16). The image on its own serves the built page.
 
 ## 7. Failure behaviour
 

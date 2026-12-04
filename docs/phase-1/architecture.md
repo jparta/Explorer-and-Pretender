@@ -311,7 +311,7 @@ The manifests are a Kustomize base, with one folder per component under `deploy/
 - **Logs:** every component writes structured JSON logs to stdout, which `kubectl logs` and Tilt show (D47).
 - **Security settings:** containers run as their images set them up, without extra hardening (D52).
 
-**Development:** in the cluster, the web container runs Bun's dev server with hot reloading. Tilt syncs changed files into the running containers instead of rebuilding images. Changes to the page itself don't show yet ([front end doc §6](components/front-end.md#6-serving-and-building)).
+**Development:** in the cluster, the web container runs Bun's dev server. Tilt syncs changed files into the running containers instead of rebuilding images, and restarts the web server after each sync, so that a change to the page shows after a browser reload ([front end doc §6](components/front-end.md#6-serving-and-building)).
 
 **Local cluster:** `cluster.yaml` defines one k3s node (D34), run inside Docker by k3d on the same k3s release as production (D36), and a local image registry (D32), all created with ctlptl. The cluster's API listens on `127.0.0.1:6550`, on this machine only, so kubectl's address doesn't depend on the network (D64). Everything runs in the `exhibition` namespace (D35).
 

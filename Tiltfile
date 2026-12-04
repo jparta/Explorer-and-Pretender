@@ -3,6 +3,9 @@
 # Only ever deploy to the local cluster from cluster.yaml, never to another one.
 allow_k8s_contexts('k3d-exhibition')
 
+# Restarts a container's process after a live update, for the web server below.
+load('ext://restart_process', 'docker_build_with_restart')
+
 # The API key's Secret, created from .env at the repository root (D27).
 # quiet and echo_off keep the key out of Tilt's logs.
 if not os.path.exists('.env'):
@@ -36,16 +39,19 @@ docker_build(
 )
 k8s_resource('runner', resource_deps=['valkey'])
 
-# The web server's image, built and live-updated like the runner's.
-docker_build(
+# The web server's image. Unlike the runner, it restarts after every sync: Bun's dev server
+# stops noticing a page file once Tilt's sync has replaced it (docs/phase-1/components/front-end.md, section 6),
+# and a restart sets its watches up again. The extension wraps the entrypoint in a small
+# program that restarts it when Tilt says so (D102).
+docker_build_with_restart(
     'web',
     '.',
     dockerfile='apps/web/Dockerfile',
     only=['package.json', 'bun.lock', 'packages/shared', 'apps/web'],
     # The image's own command serves the built page; in development the server runs from
-    # source with Bun's dev server, for hot reloading (D16; not working yet, see the front end doc). The image sets NODE_ENV to
-    # production, so it is set back here.
-    entrypoint=['env', 'NODE_ENV=development', 'bun', '--watch', '/app/apps/web/server/main.ts'],
+    # source with Bun's dev server (D16). The image sets NODE_ENV to production, so it is
+    # set back here.
+    entrypoint=['env', 'NODE_ENV=development', 'bun', '/app/apps/web/server/main.ts'],
     live_update=[
         sync('packages/shared/src', '/app/packages/shared/src'),
         sync('apps/web', '/app/apps/web'),
