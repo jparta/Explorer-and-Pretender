@@ -962,3 +962,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** To make the experience livelier for the viewer, by showing some of the reasoning behind what is happening.
 
 **Watch out:** Only the prompt keeps the Codephrase and the instructions out of the notes. A Pretender answer cut off at the length cap is generated again.
+
+## D98 — The daily spend cap is $4
+
+**Decision:** The exhibition's daily spend cap is $4, up from $2. The key's daily limit at the provider stays 10% above it, so $4.40.
+
+**Alternatives:** Keeping $2; a weekly limit of $15.40 on the key.
+
+**Why:** Testing needs a higher cap.
+
+**Watch out:** A day can now cost twice as much. Trial runs count against the key's limit but not against the exhibition's own count.

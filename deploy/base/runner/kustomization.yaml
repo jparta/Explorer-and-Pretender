@@ -13,7 +13,7 @@ configMapGenerator:
       - EXCHANGE_CAP=15
       # Counted from session-end, so it includes the 7 s the page shows the ending and fade (D90).
       - ENDING_AND_INTERMISSION_SECONDS=17
-      - DAILY_SPEND_CAP_DOLLARS=2
+      - DAILY_SPEND_CAP_DOLLARS=4
       # About four times the longest answer seen with the current prompts, reasoning
       # included, so it cuts only a runaway one (S5.3).
       - MAX_MESSAGE_TOKENS=8000
