@@ -26,8 +26,8 @@ configMapGenerator:
       # The cost counted for a call whose cost is unknown: the 95th percentile for its kind
       # of Pretender and role (D80). Measured over six full Sessions; measure again after a
       # model or prompt change (docs/changes.md).
-      - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.001
-      - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.0012
+      - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.00057
+      - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.0014
       # Verbose logging: "true" adds each message's text to the log.
       - LOG_MESSAGE_TEXT=false
       - VALKEY_HOST=valkey
