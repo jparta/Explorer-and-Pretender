@@ -151,6 +151,17 @@ describe("the page", () => {
     expect(view.container.querySelector(".commentary")?.textContent).toBe("Let me look.");
   });
 
+  test("leaves out an empty commentary", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
+      { slot: 0, type: "message", role: "explorer", commentary: "", text: "ls" },
+    );
+    await testing.waitFor(() => expect(view.container.textContent).toContain("ls"), WAIT_FOR_TYPING_OPTIONS);
+    expect(view.container.querySelector(".commentary")).toBeNull();
+  });
+
   test("says a Session ended because nobody was watching (S4.16)", async () => {
     const { view, receive } = renderPage();
     await receive(

@@ -100,7 +100,7 @@ function Chat({ session }: { session: SessionView }) {
             // Messages are only ever appended, so the index identifies one.
             // biome-ignore lint/suspicious/noArrayIndexKey: see above
             <div key={index} className={`message ${message.role}`}>
-              {message.commentary === undefined ? (
+              {!message.commentary ? (
                 <>
                   <Segments of={parts?.text} />
                   {cursor}
