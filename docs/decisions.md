@@ -835,6 +835,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D86 — After a refused connection, the page reconnects as a new viewer
 
+Amended by D101: the new connection now names the Sessions it was showing and keeps each slot's place.
+
 **Decision:** The browser's `EventSource` stops for good when `/events` answers with an error such as `429`. The page then opens a new one without a position, and gets what a new viewer gets.
 
 **Alternatives:** Also accepting the position in the URL of `/events`; replacing `EventSource` with a reader of our own that can send the `Last-Event-ID` header.
@@ -905,7 +907,7 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D92 — A reload keeps your place, remembered in the tab's storage
 
-**Decision:** The page remembers how far each slot's Session has been typed, in the tab's own storage (`sessionStorage`). After a reload, a slot still showing that Session shows everything up to that place at once, so it can be scrolled back through, and types on from there. There is no time window. Not built yet: it gets its own round, which also updates the spec.
+**Decision:** The page remembers how far each slot's Session has been typed, in the tab's own storage (`sessionStorage`). After a reload, a slot still showing that Session shows everything up to that place at once, so it can be scrolled back through, and types on from there. There is no time window. How the page gets the earlier messages: D101.
 
 **Alternatives:** The browser's storage (`localStorage`), which also survives closing the tab and is shared by all tabs; resuming only within a short time window.
 
@@ -994,3 +996,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** So that Sessions that hit a rate limit together, or are told to wait the same time, don't all retry at the same moment.
 
 **Watch out:** A Session can stand still about 2 s longer before it ends as interrupted. The 429s were only seen with 24 Sessions at once, never with the exhibition's own slots, so the effect is untested at normal load.
+
+## D101 — A reloaded page gets its Sessions whole, by a cursor in the address
+
+**Decision (amends D86):** A reloaded page opens `/events?cursor=…`, naming each Session it was showing from before its first entry. The web server reads that cursor when there is no `Last-Event-ID` header, and sends each of those Sessions whole. A new connection after a lost one does the same, and keeps each slot's place too.
+
+**Alternatives:** Send back the last cursor only, getting what came after it, with nothing earlier to scroll back to; no server change, resuming only within the latest message.
+
+**Why:** Scroll-back after a reload is the point of D92.
+
+**Watch out:** The page builds a cursor in the server's format, so the format is now shared by both. Each reload reads the whole Session streams from Valkey. If the slot has moved on, the viewer sees the rest of the saved Session and its ending first, while its stream lasts (D19).
