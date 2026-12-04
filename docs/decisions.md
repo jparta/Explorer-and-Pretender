@@ -984,3 +984,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** It hasn't been seen to be a problem.
 
 **Watch out:** Viewers might see the Codephrase or the instructions. The trial runs so far found no note containing the Codephrase, but not with the notes wording now being tested. The Explorer is never given the notes, so the game is unaffected.
+
+## D100 — Retry waits double, with jitter
+
+**Decision:** A failed model call is retried after 2 s, then 4 s, each wait moved randomly by up to 250 ms either way. A Retry-After from the provider still replaces the wait, up to the maximum, and is moved by the same jitter. Still 3 tries per message.
+
+**Alternatives:** A fixed 2 s wait, as before; more tries.
+
+**Why:** So that Sessions that hit a rate limit together, or are told to wait the same time, don't all retry at the same moment.
+
+**Watch out:** A Session can stand still about 2 s longer before it ends as interrupted. The 429s were only seen with 24 Sessions at once, never with the exhibition's own slots, so the effect is untested at normal load.
