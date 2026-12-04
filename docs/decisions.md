@@ -912,3 +912,33 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** So that a reload doesn't lose your place, which is annoying. Tab storage is the level of memory users expect, without excessive stickiness.
 
 **Watch out:** It only works while the slot still shows the same Session; otherwise the new one starts from its beginning. It keeps the viewer as far behind as they were.
+
+## D93 — Both models get their own earlier reasoning back
+
+**Decision:** Each role is sent its own earlier reasoning with the history, never the other's. Viewers see none.
+
+**Alternatives:** Sending no reasoning back; sending it to the Pretender only.
+
+**Why:** So that the roles can think through what they're doing.
+
+**Watch out:** It counts as input tokens, so histories grow and cost more.
+
+## D94 — A Session stopped because nobody watched has its own ending
+
+**Decision:** It ends as *no viewers*, and the page says "This Session ended because nobody was watching".
+
+**Alternatives:** Showing it as *interrupted*, as before.
+
+**Why:** It's not an error.
+
+**Watch out:** A shutdown of the runner still ends Sessions as *interrupted*.
+
+## D95 — The Explorer answers in commentary and action
+
+**Decision:** The Explorer's answer is held to a JSON schema with two fields (structured outputs). Viewers see both; the Pretender is given only the action. The Codeword counts as found in the commentary, and the Explorer's prompt requires it there.
+
+**Alternatives:** One free text, with the prompt asking the model to delineate its action.
+
+**Why:** So that commentary is not mixed with actions.
+
+**Watch out:** An Explorer answer cut off at the length cap can't be split, so it is generated again. A Codeword written only in the action doesn't count.
