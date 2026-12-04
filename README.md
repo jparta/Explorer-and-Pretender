@@ -26,7 +26,7 @@ The exhibition runs on a local Kubernetes cluster (k3s, run inside Docker by k3d
 - [ctlptl](https://github.com/tilt-dev/ctlptl#how-do-i-install-it), which creates the cluster and its image registry
 - [Tilt](https://docs.tilt.dev/install.html)
 - [Bun](https://bun.com/docs/installation) 1.4.4, for installing packages, running tests and type checking on your machine (D53, D54)
-- An [OpenRouter](https://openrouter.ai/) API key, created with a daily limit 10% above the exhibition's $4 daily cap
+- An [OpenRouter](https://openrouter.ai/) API key, created with a daily limit 10% above the exhibition's daily cap (`DAILY_SPEND_CAP_DOLLARS` in [the runner's config](deploy/base/runner/kustomization.yaml))
 
 ### Steps
 

@@ -54,7 +54,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 **Endings**
 
-- **S4.15** *Found:* as the Explorer types the Codephrase, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codephrase appeared earlier in the Pretender's output. The shimmer stays as long as the Codephrase is on screen.
+- **S4.15** *Found:* as the Explorer types the Codephrase, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codephrase appeared earlier in the Pretender's messages. The shimmer stays as long as the Codephrase is on screen.
 - **S4.16** *Ran its course*, *interrupted* and *no viewers* are shown in a grey box, distinct from the message boxes, horizontally centred directly below the last message and scrolling with the chat. The box says why the Session ended: "This Session has run its course", "This Session was unexpectedly interrupted" or "This Session ended because nobody was watching".
 - **S4.17** After the Codephrase is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other endings fade the same way, once the grey box has been readable for a moment. With reduced motion turned on in the operating system, the shimmer stays still and the slot turns black in one step instead. During the intermission, the black slot shows a centred grey box, straight-edged and level, saying "intermission".
 
@@ -62,7 +62,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S5.1** The Explorer's and the Pretender's models are set in configuration, independently.
 - **S5.2** Any provider with an OpenAI-compatible chat API, hosted or local, can be used by changing configuration only.
-- **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths. A message that reaches it can't be split into its two parts, so it is generated again.
+- **S5.3** Each message has a maximum length. The value is set from trial runs, which show normal message lengths. A message that reaches it can't be split into its two parts, so it is generated again.
 - **S5.4** Both models see the full history of the Session's messages. Each also gets its own earlier reasoning back, never the other's; viewers see none.
 
 ## 6. Cost limits

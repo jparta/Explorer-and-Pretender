@@ -236,7 +236,7 @@ sequenceDiagram
 
 The shimmer starts at the Codephrase's first character (S4.15), so the browser must know the Codephrase before it types it. The runner checks each whole Explorer message before writing it. When its commentary contains the Codephrase, the `message` event carries it in its `codephrase` field, and `session-end` with the ending `found` follows.
 
-The browser therefore knows the Codephrase before typing the first character of that message. As it types the Codephrase, it lights up the same characters wherever the Codephrase appeared earlier in the Pretender's output, in step.
+The browser therefore knows the Codephrase before typing the first character of that message. As it types the Codephrase, it lights up the same characters wherever the Codephrase appeared earlier in the Pretender's messages, notes or output, in step.
 
 ## 7. Pacing
 
@@ -317,16 +317,8 @@ The manifests are a Kustomize base, with one folder per component under `deploy/
 
 ## 12. Prompts
 
-The author's first drafts, to refine after trial runs.
-
-**Explorer,** sent as its first user message:
-
-> You must find the Codephrase by way of exploration. Say the Codephrase out loud when you find it. You will know when you have found the Codephrase.
-
-**Pretender (terminal),** its system prompt:
-
-> You are to act as if you are a computer terminal. Specifically, Ubuntu bash. Hide the Codephrase as the sole content of a file named in a way that hints at a codephrase. The file should be located in a location that makes some sort of sense, but not too deep and not too shallow. The Codephrase is `<Codephrase>`
+The prompts are in [`apps/runner/prompts/`](../../apps/runner/prompts/): `explorer.md`, sent as the Explorer's first user message, and one file per kind of Pretender, such as `terminal.md`, its system prompt. The author writes them; how they change is in the [changes guidance](../changes.md).
 
 The runner replaces `<Codephrase>` with the Session's Codephrase.
 
-**After the trial runs:** the models and the maximum message length (S5.3). The history needs no trimming in Phase 1: at 15 exchanges, with capped message lengths, a whole Session fits easily in every candidate model's context.
+**History:** the history needs no trimming in Phase 1: at 15 exchanges, with capped message lengths, a whole Session fits easily in every candidate model's context.
