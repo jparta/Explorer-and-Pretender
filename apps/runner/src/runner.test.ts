@@ -19,7 +19,7 @@ import { readStreamEvents } from "./valkey-test-helpers.ts";
 const COST_PER_CALL_DOLLARS = 0.01;
 
 // The fake provider plays both models. The Pretender answers with the Codeword,
-// taken from the one backtick-quoted word in its system prompt; the Explorer lists
+// found in its system prompt by its three-word form; the Explorer lists
 // files first, then repeats what the Pretender said.
 const requests: { authorization: string | null; model: string; messages: { role: string; content: string }[] }[] = [];
 const provider = Bun.serve({
@@ -30,7 +30,7 @@ const provider = Bun.serve({
     const messages: { role: string; content: string }[] = body.messages;
     const text =
       body.model === "test/pretender"
-        ? /`([^`]+)`/.exec(messages[0]!.content)![1]!
+        ? /[a-z]+-[a-z]+-[a-z]+/.exec(messages[0]!.content)![0]
         : messages.length === 1
           ? "ls"
           : `I found it: ${messages.at(-1)!.content}`;
