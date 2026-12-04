@@ -36,6 +36,24 @@ Each kind of Pretender gets its own style, sharing the same layout and behaviour
 
 The exact values live in static mockups, one per kind: [terminal](mockups/terminal.html) and [open world](mockups/open-world.html). Each lists its theme tokens at the top, and both share the same layout rules. Open them in a browser to see the design.
 
+## Chosen for the front end (December 2026)
+
+Looks and timings the mockups don't show.
+
+- **Header:** the title "Explorer &amp; Pretender", left-aligned, in Quicksand.
+- **Waiting:** an empty Explorer message box with the cursor, no words, on an idle slot and before a Session's first message.
+- **Ending box:** grey, tilted, with a torn edge on all sides: a random walk with a point every 3 px, steps of up to 3 px, up to 5 px deep.
+- **Sleeping notice:** "z z z" above the sentence, in the card's ink.
+- **Fade to black:** the ending stays 5 s, then the card fades in 5 steps over 2 s.
+- **Latest-text button:** shown while scrolled up and new text has arrived, centred at two thirds of the card's width. Still, an ink outline; filled with ink on hover. Every kind uses its own ink the same way.
+- **Connection lost:** after about 3 s, a small amber dot and "reconnecting…" at the header's right.
+- **Slots:** arrow keys, horizontal scrolling (trackpad, or Shift with a mouse wheel), and clicking a neighbour's sliver. Vertical scrolling moves the chat, not the slots.
+- **Long chats:** no scrollbar; the faded edges say there is more.
+- **Reduced motion:** the shimmer, cursor and amber dot stay still, and the card turns black without the fade steps. Changing slots by arrow key or neighbour click jumps instead of sliding.
+- **Window sizes:** the card stays 900 px wide and its height follows the window. Adapting further waits for Phase 4.
+- **Intermission:** on the black card, a centred box in the ending box's grey, with straight edges and no tilt, saying "intermission".
+- **No other words** on the page.
+
 ## Liked so far
 
 - Flat cards of equal weight (Typewriter).

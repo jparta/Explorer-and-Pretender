@@ -26,7 +26,7 @@ Explorer, Pretender, Codeword and Session are always capitalised.
 - **Slot:** a place in the carousel. It shows at most one Session at a time.
 - **In focus:** the slot the carousel has snapped to. Each page has exactly one.
 - **Idle:** a slot with no Session running, not in an intermission and not sleeping. It waits for someone to watch it.
-- **Intermission:** the short wait in a slot between one Session's end and the next one's start.
+- **Intermission:** the short wait in a slot between one Session's end and the next one's start. The slot state `intermission` also covers the ending and fade shown before that wait (D90).
 - **Viewer:** anyone with the exhibition open in a browser. *Visitor* means the same.
 - **Present:** a viewer is present while the exhibition is open in an active browser tab.
 - **Watching:** a present viewer is watching the slot in focus.

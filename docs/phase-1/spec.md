@@ -19,7 +19,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
 - **S2.6** A Session starts in a slot only when someone is watching that slot and it is idle.
 - **S2.7** A running Session continues while any viewer is present, whichever slot they are watching. If no viewer is present for 30 seconds, it stops.
-- **S2.8** After a Session ends, the slot has an intermission (10 seconds). Then, if someone is watching the slot, the next Session starts; otherwise the slot is idle.
+- **S2.8** After a Session ends, the ending and its fade are shown (7 seconds), and then the slot has an intermission of at most 10 seconds (about; longer after a runner restart): a page that is behind shows less of it, but at least 5 seconds when it has watched a Session fade and another follows. Then, if someone is watching the slot, the next Session starts; otherwise the slot is idle.
 - **S2.9** A finished Session can't be viewed again.
 
 ## 3. The Codeword
@@ -39,13 +39,13 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S4.3** Neighbouring slots show only as a very subtle sliver at the edges. Nothing tells how many slots there are; only comparing their contents reveals it.
 - **S4.4** *Moved to the glossary: present, watching.*
 - **S4.5** A new visitor lands on an idle slot if there is one, otherwise on the first slot.
-- **S4.6** An idle slot shows that it is waiting for someone to watch.
+- **S4.6** An idle slot shows that it is waiting for someone to watch. A Session's card shows the same until its first message starts, for at least 2 seconds.
 
 **Watching a Session**
 
 - **S4.7** Viewing is read-only: nothing a viewer does reaches a Session.
 - **S4.8** A viewer who joins a running Session sees it from the start of the message in progress.
-- **S4.9** While the tab is in the background, the Session keeps appearing at its normal pace, and the 30-second limit (S2.7) runs meanwhile. A returning viewer's view stays where they left it; they can scroll down to the latest text.
+- **S4.9** While the tab is in the background, the display may wait; nothing is skipped, and it continues at the normal pace from where the viewer left it, later Sessions included (D89). The 30-second limit (S2.7) runs meanwhile. A returning viewer can scroll down to the latest text.
 - **S4.10** Text appears one character at a time at a steady rate: about 30 characters per second for the Explorer and about 120 for the Pretender.
 - **S4.11** The display never hurries or catches up.
 - **S4.12** A short connection drop resumes without missing or repeating characters.
@@ -56,7 +56,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S4.15** *Found:* as the Explorer types the Codeword, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codeword appeared earlier in the Pretender's output. The shimmer stays as long as the Codeword is on screen.
 - **S4.16** *Ran its course* and *interrupted* are shown in a grey box, distinct from the message boxes, horizontally centred directly below the last message and scrolling with the chat. The box says why the Session ended: "This Session has run its course" or "This Session was unexpectedly interrupted".
-- **S4.17** After the Codeword is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other two endings fade the same way, once the grey box has been readable for a moment.
+- **S4.17** After the Codeword is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other two endings fade the same way, once the grey box has been readable for a moment. With reduced motion turned on in the operating system, the shimmer stays still and the slot turns black in one step instead. During the intermission, the black slot shows a centred grey box, straight-edged and level, saying "intermission".
 
 ## 5. Constraints
 
@@ -79,7 +79,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 |---|---|
 | Slots | 3 |
 | Exchange cap | 15 exchanges |
-| Intermission between Sessions | 10 s |
+| Intermission between Sessions | at most 10 s (about; longer after a runner restart) and at least 5 s on screen, after 7 s of ending and fade |
 | Time without viewers before a Session stops | 30 s |
 | Reveal rate, Explorer / Pretender | 30 / 120 characters per second |
 | Maximum message length | after trial runs |

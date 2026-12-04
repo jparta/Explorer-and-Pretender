@@ -113,7 +113,7 @@ The stream's last entry is therefore the current state of every slot, written in
 
 - `idle`: the slot shows that it is waiting for someone to watch (S4.6).
 - `running`: a Session is running.
-- `intermission`: the 10 seconds between Sessions (S2.8). The fade to black (S4.17) is triggered by the Session's `session-end` event, not by this state; the state tells a viewer who arrives meanwhile that a Session has just ended and the slot isn't idle.
+- `intermission`: the time between Sessions: the 7 seconds of the ending and fade, then at most 10 seconds of intermission on screen (S2.8, D90). A page that is behind still shows a short one (S2.8). The fade to black (S4.17) is triggered by the Session's `session-end` event, not by this state; the state tells a viewer who arrives meanwhile that a Session has just ended and the slot isn't idle.
 - `sleeping`: the slot shows "Machine is sleeping, come back tomorrow" (S6.2).
 
 ### 4.3 What the browser receives
@@ -126,17 +126,18 @@ type SseEvent = ({ slot: number } & SessionEvent) | SlotStatesEvent;  // D55, D6
 
 ## 5. HTTP endpoints
 
-The web component serves all of these (D14, D20).
+The web component serves all of these (D14, D20, D88).
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /` and static files | The page and its built assets |
+| `GET /` and static files | The page and its built assets, served by Bun itself (D88) |
 | `GET /events` | One SSE connection per page, carrying all slots (D21) |
+| `GET /settings` | The settings the page needs, as JSON: the reveal rates. The page asks at start and every 30 s (D87) |
 | `POST /presence` | Body `{ focusedSlot: number }`. Sent when focus or tab visibility changes, and every 5 s while the tab is active. Refreshes `presence` and `watching:{focusedSlot}` |
 
 The web server limits each client address's requests and open event connections, and answers `429` beyond them (D81).
 
-A hidden tab stops sending heartbeats but keeps `/events` open, so its Session keeps appearing at the normal pace (S4.9).
+A hidden tab stops sending heartbeats but keeps `/events` open, so it receives everything and shows it later (S4.9, D89).
 
 ### 5.1 The SSE stream
 
@@ -208,7 +209,7 @@ sequenceDiagram
   - the day's spend in `spend:{date}` is below the cap;
   - `sleeping:{date}` doesn't exist.
 - **Running:** if `presence` has expired, end the Session as interrupted and set the slot to `idle`. Nobody is there to see the ending.
-- **Intermission:** when the 10 seconds are over, start the next Session if the slot is watched; otherwise set it to `idle`.
+- **Intermission:** when its time is over, start the next Session if the slot is watched; otherwise set it to `idle`.
 
 **Starting a Session:**
 
@@ -249,7 +250,7 @@ The runner is therefore about 10% slower than the display, and no backlog builds
 
 **In the browser:**
 - Each slot has a buffer of text that has arrived but isn't shown yet.
-- Typing advances by the role's rate times the time since the last frame, with that time capped at 100 ms. So the display never hurries (S4.11), even after a tab was in the background and the browser slowed its timers there.
+- Typing advances by the role's rate times the time since the last frame, with that time capped at 100 ms. So the display never hurries (S4.11), even after a tab was in the background, where typing nearly stops (D89).
 - Any backlog that builds up anyway shrinks by itself, thanks to the runner's 10% slack: a 30-second backlog clears in about five and a half minutes.
 
 A connected browser receives every event as soon as it is written, so its buffer holds the whole Session long before the stream expires.
@@ -282,14 +283,14 @@ After each call, the runner reads the cost OpenRouter reports (`usage.cost`, D13
 
 ## 10. Front end
 
-React, built and served by Bun (D16). Its main parts:
+React, built and served by Bun (D16). Details are in its [component doc](components/front-end.md). Its main parts:
 
 - **Carousel:** the looping, snapping row of slots (S4.1–S4.3). It knows which slot is in focus and sends `POST /presence`.
 - **Slot card:** one per slot. It renders by slot state:
   - the waiting state;
   - the Session;
   - the grey ending box (S4.16);
-  - the fade to black (S4.17);
+  - the fade to black (S4.17), and on it the intermission box;
   - the sleeping notice (S6.2).
 - **Message box and typing:** described in §7. Message text is rendered as React *segments*, plain text or Codeword, never as HTML strings, because model output is untrusted.
 - **Styles:** each kind's theme tokens are CSS variables, scoped to the card with `data-kind="terminal"`. Layout rules refer only to the variables, so one layout serves every kind. The values come from the [terminal mockup](mockups/terminal.html).
@@ -308,7 +309,7 @@ The manifests are a Kustomize base, with one folder per component under `deploy/
 - **Logs:** every component writes structured JSON logs to stdout, which `kubectl logs` and Tilt show (D47).
 - **Security settings:** containers run as their images set them up, without extra hardening (D52).
 
-**Development:** in the cluster, the web container runs Bun's dev server with hot reloading. Tilt syncs changed files into the running containers instead of rebuilding images.
+**Development:** in the cluster, the web container runs Bun's dev server with hot reloading. Tilt syncs changed files into the running containers instead of rebuilding images. Changes to the page itself don't show yet ([front end doc §6](components/front-end.md#6-serving-and-building)).
 
 **Local cluster:** `cluster.yaml` defines one k3s node (D34), run inside Docker by k3d on the same k3s release as production (D36), and a local image registry (D32), all created with ctlptl. The cluster's API listens on `127.0.0.1:6550`, on this machine only, so kubectl's address doesn't depend on the network (D64). Everything runs in the `exhibition` namespace (D35).
 
