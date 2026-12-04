@@ -32,19 +32,19 @@ export type ModelResult = TokenCounts & ModelOutcome;
 
 // An answer asked for in two JSON fields: what only viewers see, then what is passed on to
 // the other model. The names are the ones the model is asked to use.
-export type AnswerFieldNames = { commentary: string; passedOn: string };
+export type AnswerFieldNames = { commentaryField: string; passedOnField: string };
 export type AnswerParts = { commentary: string; passedOnText: string };
 
 // OpenRouter's structured outputs: the provider holds the answer to this schema.
-const toResponseFormat = ({ commentary, passedOn }: AnswerFieldNames) => ({
+const toResponseFormat = ({ commentaryField, passedOnField }: AnswerFieldNames) => ({
   type: "json_schema" as const,
   json_schema: {
-    name: `${commentary}_and_${passedOn}`,
+    name: `${commentaryField}_and_${passedOnField}`,
     strict: true,
     schema: {
       type: "object",
-      properties: { [commentary]: { type: "string" }, [passedOn]: { type: "string" } },
-      required: [commentary, passedOn],
+      properties: { [commentaryField]: { type: "string" }, [passedOnField]: { type: "string" } },
+      required: [commentaryField, passedOnField],
       additionalProperties: false,
     },
   },
@@ -57,8 +57,8 @@ type ModelOutcome =
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
-  // retryAfterSeconds: how long the provider asked to wait before the next try. refusalReason: why the model refused, as the provider gives it.
-  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number; refusalReason?: string; wasCutOff?: true };
+  // retryAfterSeconds: how long the provider asked to wait before the next try. modelRefusalReason: why the model refused, as the provider gives it.
+  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number; modelRefusalReason?: string; wasCutOff?: true };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
 // they're only missing from its types.
@@ -126,14 +126,14 @@ export async function callModel(request: {
   // A refusal gives its reason in a field of its own (OpenRouter passes it on), which
   // otherwise isn't seen anywhere.
   const refusal = (choice?.message as { refusal?: string | null } | undefined)?.refusal;
-  const refusalField = refusal ? { refusalReason: refusal } : {};
+  const refusalField = refusal ? { modelRefusalReason: refusal } : {};
   if (modelResponse === "") {
     return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, ...refusalField, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   const answerParts = request.answerFields ? readAnswerParts(modelResponse, request.answerFields) : undefined;
   // An answer cut off at the cap ends mid-JSON, so it lands here too and is retried.
   if (answerParts === null) {
-    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.commentary} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})`, ...refusalField, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
+    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.commentaryField} and ${request.answerFields?.passedOnField} in the answer (finish_reason ${choice?.finish_reason})`, ...refusalField, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
@@ -144,8 +144,8 @@ export async function callModel(request: {
 function readAnswerParts(modelResponse: string, names: AnswerFieldNames): AnswerParts | null {
   try {
     const fields = (JSON.parse(modelResponse) ?? {}) as Record<string, unknown>;
-    const commentary = fields[names.commentary];
-    const passedOnText = fields[names.passedOn];
+    const commentary = fields[names.commentaryField];
+    const passedOnText = fields[names.passedOnField];
     return typeof commentary === "string" && typeof passedOnText === "string" ? { commentary, passedOnText } : null;
   } catch {
     return null;

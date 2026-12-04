@@ -27,7 +27,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S3.1** Each Session gets a new Codephrase of the form adjective-noun-verb, e.g. `verbose-keepalive-hibernates`.
 - **S3.2** Codephrases contain no offensive words.
 - **S3.3** Only the Pretender is given the Codephrase.
-- **S3.4** The exhibition never shows viewers the instructions given to either model. They discover what is happening by watching, helped by the commentary. Nothing keeps instructions, or the Codephrase, out of these (D99).
+- **S3.4** The exhibition never shows viewers the instructions given to either model. They discover what is happening by watching, helped by the commentary. Nothing keeps instructions, or the Codephrase, out of it (D99).
 - **S3.5** The exhibition never reveals the Codephrase itself. Viewers see it only if it appears in the Session.
 
 ## 4. Viewing

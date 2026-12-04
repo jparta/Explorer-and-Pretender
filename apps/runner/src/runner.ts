@@ -19,8 +19,8 @@ const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watche
 
 // The two fields each role answers in; the prompts name them too.
 const ANSWER_FIELDS: Record<Role, AnswerFieldNames> = {
-  explorer: { commentary: "commentary", passedOn: "action" },
-  pretender: { commentary: "commentary", passedOn: "output" },
+  explorer: { commentaryField: "commentary", passedOnField: "action" },
+  pretender: { commentaryField: "commentary", passedOnField: "output" },
 };
 
 const promptsDir = new URL("../prompts/", import.meta.url);
@@ -84,7 +84,7 @@ export function makeRunSession(options: {
               role,
               reason: result.reason,
               error: result.errorMessage,
-              ...(result.refusalReason === undefined ? {} : { refusalReason: result.refusalReason }),
+              ...(result.modelRefusalReason === undefined ? {} : { modelRefusalReason: result.modelRefusalReason }),
               ...(result.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: result.retryAfterSeconds }),
             });
           }

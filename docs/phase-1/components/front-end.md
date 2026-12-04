@@ -55,7 +55,7 @@ A slot that goes idle right after a Session, because nobody was watching, shows 
 
 A Session that ended as *sleeping* keeps its chat and notice until its slot is idle again.
 
-**Commentary,** what only viewers see, are typed first, in italics and dimmed, then the action or output below them. An empty one is left out. The cursor stays solid while text is typed and blinks only while waiting.
+**Commentary,** what only viewers see, is typed first, in italics and dimmed, then the action or output below them. An empty one is left out. The cursor stays solid while text is typed and blinks only while waiting.
 
 The chat follows new text until the viewer scrolls up (S4.13). The latest-text button appears only once new text has arrived while scrolled up.
 
