@@ -1,10 +1,10 @@
-// Puts the parts of a Session together: a new Codeword, the prompts, the model calls,
+// Puts the parts of a Session together: a new Codephrase, the prompts, the model calls,
 // the stream writes and the spend. The slot loop calls the function this returns to run
 // each Session. Tested end to end in runner.test.ts.
 import { setTimeout as sleepUnlessAborted } from "node:timers/promises";
 import type OpenAI from "openai";
 import { type Logger, PretenderKind, utcDate } from "@exhibition/shared";
-import { makeCodeword, type WordLists } from "./codeword.ts";
+import { makeCodephrase, type WordLists } from "./codephrase.ts";
 import type { RunnerConfig } from "./config.ts";
 import { callModel } from "./llm.ts";
 import { log as defaultLog } from "./log.ts";
@@ -18,8 +18,8 @@ const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watche
 
 const promptsDir = new URL("../prompts/", import.meta.url);
 
-// The Explorer's prompt and each kind of Pretender's, with <Codeword> where the
-// Codeword goes (architecture 12).
+// The Explorer's prompt and each kind of Pretender's, with <Codephrase> where the
+// Codephrase goes (architecture 12).
 export type Prompts = { explorer: string } & Record<PretenderKind, string>;
 
 export async function loadPrompts(dir: URL = promptsDir): Promise<Prompts> {
@@ -40,16 +40,16 @@ export function makeRunSession(options: {
   const log = options.log ?? defaultLog;
 
   return (slotIndex, sessionId, signal) => {
-    const codeword = makeCodeword(words);
+    const codephrase = makeCodephrase(words);
     // Logged for debugging, such as checking why a Session did or didn't end as found.
-    log.info("Codeword chosen", { slot: slotIndex, sessionId, codeword });
+    log.info("Codephrase chosen", { slot: slotIndex, sessionId, codephrase });
     // For the trial-run report: pauses are worked out from the run's own pacing.
     log.info("Session pacing", { slot: slotIndex, sessionId, pacingFactor: PACING_FACTOR, revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond });
     return runSession(
       {
-        codeword,
+        codephrase,
         explorerPrompt: prompts.explorer,
-        pretenderPrompt: fillPrompt(prompts.terminal, codeword),
+        pretenderPrompt: fillPrompt(prompts.terminal, codephrase),
         exchangeCap: config.exchangeCap,
         revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
         maxAttempts: MAX_ATTEMPTS,

@@ -35,7 +35,7 @@ The page keeps one *view* per slot: the Session it is showing, how far that Sess
 - *found*, *ran its course* and *interrupted* stay on screen, then fade to black in steps, then comes the intermission box, for its minimum even if the next Session has already arrived, and for as long as the slot is in its intermission;
 - *sleeping* shows the notice below the last message and does not fade (S6.2).
 
-**The Codeword (S4.15).** As the Explorer types it, the same number of its characters light up wherever it appeared earlier in the Pretender's output. A message is split into plain and Codeword *segments*, which React renders as text, never as HTML, because model output is untrusted.
+**The Codephrase (S4.15).** As the Explorer types it, the same number of its characters light up wherever it appeared earlier in the Pretender's output. A message is split into plain and Codephrase *segments*, which React renders as text, never as HTML, because model output is untrusted.
 
 ## 2. What a card shows
 

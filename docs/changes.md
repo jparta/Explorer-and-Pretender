@@ -16,7 +16,7 @@ When a model or its reasoning effort changes (`deploy/base/runner/kustomization.
 
 When a prompt in `apps/runner/prompts/` changes (the author decides the prompts):
 
-- **`<Codeword>` placeholder:** keep it in each Pretender's prompt; a test checks it.
+- **`<Codephrase>` placeholder:** keep it in each Pretender's prompt; a test checks it.
 - **Live test** (`bun run test:live --full`): run it, and read the conversation.
 - **Trial Sessions:** watch some: do they still end as found or ran its course, and does the Pretender keep to its kind?
 - **Message length and costs:** if messages or Sessions got longer, check `MAX_MESSAGE_TOKENS` and measure the 95th-percentile costs again (see [Model changes](#model-changes)).

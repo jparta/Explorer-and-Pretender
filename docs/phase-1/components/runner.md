@@ -2,7 +2,7 @@
 
 The runner runs the Sessions ([architecture §1](../architecture.md#1-overview)): it decides when each slot starts one, has the Explorer and the Pretender take turns through the model provider, paces their messages, and writes every event and slot state to Valkey. It is the only writer of Sessions and slot state. One pod runs every slot (D24); how many there are is the runner's setting (D65).
 
-What a Session does, step by step, is in the architecture ([§6](../architecture.md#6-a-sessions-life), [§7](../architecture.md#7-pacing), [§8](../architecture.md#8-spend-and-sleeping)). This doc covers how the runner is built and run. Terms such as *Codeword*, *present* and *watching* are as the [glossary](../../glossary.md) defines them.
+What a Session does, step by step, is in the architecture ([§6](../architecture.md#6-a-sessions-life), [§7](../architecture.md#7-pacing), [§8](../architecture.md#8-spend-and-sleeping)). This doc covers how the runner is built and run. Terms such as *Codephrase*, *present* and *watching* are as the [glossary](../../glossary.md) defines them.
 
 ## 1. What runs
 
@@ -55,11 +55,11 @@ As in [architecture §6.2](../architecture.md#62-one-session-step-by-step):
 
 - **Turns:** the Explorer goes first. Each turn sends the role's model its instructions and the whole history, with its own messages as `assistant` and the other's as `user`. Each role also gets back the reasoning of its own earlier messages (`reasoning_details`, [OpenRouter: reasoning tokens](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)), unchanged, so it can build on what it thought before. It counts as input, so calls get costlier as a Session goes on. Neither gets the other's reasoning, and it's never written to Valkey (S5.4). A turn on which the model didn't reason carries nothing.
 - **Pacing ([architecture §7](../architecture.md#7-pacing)):** a message is written only once the previous one has been revealed in browsers, with 10% slack (`PACING_FACTOR`). The next call starts as soon as a message is written, so generating overlaps with revealing. The first message is written as soon as it arrives. The ending waits the same way for the last message to be revealed (D66), so the intermission and the next Session don't start while it's still typing; a Session stopped from outside ends at once, since nobody is there to see it.
-- **Found:** an Explorer message containing the Codeword exactly, case included. The Codeword in a Pretender message doesn't count.
+- **Found:** an Explorer message containing the Codephrase exactly, case included. The Codephrase in a Pretender message doesn't count.
 - **Retries:** a failed call is tried again after a short wait, or, if the provider's answer has a `Retry-After` header giving seconds (OpenRouter may send one with 429 and 503), after that long, up to a maximum, so that a long wait can't freeze a watched slot; the third failure in a row for the same message ends the Session as interrupted (S2.5).
 - **Spend:** every call's cost is added to the day's spend: failed calls too, since some still cost money (a reported cost of 0 adds nothing), and calls answered after the Session was stopped. The cost and the day's total go to the log (S6.5). A call that may be billed but whose cost is unknown counts as the configured cost for its kind of Pretender and role (D80, [section 2.3](#23-calling-the-model-provider)).
 
-**The Codeword** is an adjective, a noun and a verb, drawn at random from the word lists of the Pretender's kind, in `apps/runner/words/<kind>/`, such as `verbose-keepalive-hibernates` (D63). The author chooses and checks the lists, which is how offensive words are kept out (S3.2), and themes them per kind. An empty list stops the runner at start-up, rather than failing later when a Codeword is drawn. The Pretender's prompt has `<Codeword>` where the Codeword goes.
+**The Codephrase** is an adjective, a noun and a verb, drawn at random from the word lists of the Pretender's kind, in `apps/runner/words/<kind>/`, such as `verbose-keepalive-hibernates` (D63). The author chooses and checks the lists, which is how offensive words are kept out (S3.2), and themes them per kind. An empty list stops the runner at start-up, rather than failing later when a Codephrase is drawn. The Pretender's prompt has `<Codephrase>` where the Codephrase goes.
 
 ### 2.3 Calling the model provider
 
@@ -127,9 +127,9 @@ sequenceDiagram
 
 ## 3. Logs
 
-One JSON object per line on stdout (D47), with `slot` and `sessionId` where they apply. What gets logged: start-up, each slot state change, each Session start, pacing, Codeword and ending, each call's cost with the day's total, one line per model call with its outcome, duration, length and token counts (for the [trial-run report](../trial-runs.md)), failed calls with their HTTP status, cut-off messages, unreadable data, and errors. Errors caught at the top level (a failed start-up, a failed tick, a failed Session, an ending that couldn't be written, a failed write of the slot states) are logged with their stack, so a failure can be traced from the logs alone. The start-up wait for Valkey is the exception: it repeats every few seconds while Valkey is away, so it logs only a short message, without a stack.
+One JSON object per line on stdout (D47), with `slot` and `sessionId` where they apply. What gets logged: start-up, each slot state change, each Session start, pacing, Codephrase and ending, each call's cost with the day's total, one line per model call with its outcome, duration, length and token counts (for the [trial-run report](../trial-runs.md)), failed calls with their HTTP status, cut-off messages, unreadable data, and errors. Errors caught at the top level (a failed start-up, a failed tick, a failed Session, an ending that couldn't be written, a failed write of the slot states) are logged with their stack, so a failure can be traced from the logs alone. The start-up wait for Valkey is the exception: it repeats every few seconds while Valkey is away, so it logs only a short message, without a stack.
 
-Each Session's Codeword is logged when it's chosen, which helps when checking why a Session did or didn't end as *found*. Message text isn't logged by default: messages can be long and come every few seconds, so they would swamp the log, and while a Session lasts its stream holds them anyway. `LOG_MESSAGE_TEXT=true` adds each answered call's text to its line, for trial runs.
+Each Session's Codephrase is logged when it's chosen, which helps when checking why a Session did or didn't end as *found*. Message text isn't logged by default: messages can be long and come every few seconds, so they would swamp the log, and while a Session lasts its stream holds them anyway. `LOG_MESSAGE_TEXT=true` adds each answered call's text to its line, for trial runs.
 
 ## 4. Health check
 
@@ -214,14 +214,14 @@ bun test apps/runner
 
 The tests need Docker: those touching Valkey start a throwaway Valkey container from the cluster's image, with the cluster's user list (`@exhibition/shared/testing`), and log in as the runner's own user. They take a few seconds. Each test file starts with a comment saying what it covers. In short:
 
-- **Each part on its own:** settings and Secret files, Codewords and their word lists, the health check.
+- **Each part on its own:** settings and Secret files, Codephrases and their word lists, the health check.
 - **Model calls,** against a fake provider: the request, cost, cut-off messages, OpenRouter's limit refusals under either status, failures with their status, timeouts and stopping, and which of these count the configured cost.
 - **Kinds of Pretender:** every kind has a prompt, word lists and, in the deployed config, a cost per role.
 - **A Session,** with scripted models on a fake clock, where sleeping only moves the clock, so pacing is checked exactly and the tests take no time.
 - **The trial-run report:** its figures from log lines.
 - **Valkey operations:** every read and write, expiry times and the fallbacks for unreadable data included.
 - **Slot loops,** with fake Sessions that end or fail when the test says.
-- **The happy path, end to end** (`runner.test.ts`): a watched slot runs a whole Session through the real slot loop, conversation, model calls and Valkey operations, with the real prompts and word lists, until the Explorer finds the Codeword. It checks only what crosses the runner's boundaries: what it sends the provider and what it leaves in Valkey.
+- **The happy path, end to end** (`runner.test.ts`): a watched slot runs a whole Session through the real slot loop, conversation, model calls and Valkey operations, with the real prompts and word lists, until the Explorer finds the Codephrase. It checks only what crosses the runner's boundaries: what it sends the provider and what it leaves in Valkey.
 
 The fake provider runs inside the test process, on this machine, outside the cluster and its NetworkPolicy; that's why it can be reached at a local address that the runner's pod couldn't.
 

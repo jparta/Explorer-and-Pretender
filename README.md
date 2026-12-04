@@ -1,6 +1,6 @@
 # Explorer & Pretender
 
-Two LLMs in a closed room: the Explorer searches for the Codeword, the Pretender hides the Codeword within. Visitors watch, live.
+Two LLMs in a closed room: the Explorer searches for the Codephrase, the Pretender hides the Codephrase within. Visitors watch, live.
 
 This is a learning project by Joonatan Partanen.
 

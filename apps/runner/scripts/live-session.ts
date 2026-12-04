@@ -5,7 +5,7 @@
 // prints the conversation for reading. Valkey is a throwaway container, so Docker must run.
 import { type Ending, type SessionEvent, sessionKey, utcDate } from "@exhibition/shared";
 import { startValkey } from "@exhibition/shared/testing";
-import { loadWordLists } from "../src/codeword.ts";
+import { loadWordLists } from "../src/codephrase.ts";
 import { loadRunnerConfig } from "../src/config.ts";
 import { createModelClient, MODEL_CALL_TIMEOUT_MS } from "../src/llm.ts";
 import { makeRunSession, loadPrompts } from "../src/runner.ts";

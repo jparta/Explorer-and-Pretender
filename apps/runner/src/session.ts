@@ -12,10 +12,10 @@ export const PACING_FACTOR = 1.1;
 
 // What a Session starts with, fixed for its whole run.
 export type SessionSetup = {
-  codeword: string;
+  codephrase: string;
   // Sent as the Explorer's first user message (architecture 6.2).
   explorerPrompt: string;
-  // The Pretender's system prompt, with the Codeword already filled in.
+  // The Pretender's system prompt, with the Codephrase already filled in.
   pretenderPrompt: string;
   exchangeCap: number;
   revealRateCharsPerSecond: Record<Role, number>;
@@ -42,10 +42,10 @@ type HistoryEntry = {
   reasoningDetails?: ReasoningDetails;
 };
 
-const CODEWORD_PLACEHOLDER = "<Codeword>";
+const CODEPHRASE_PLACEHOLDER = "<Codephrase>";
 
-export function fillPrompt(template: string, codeword: string): string {
-  return template.replaceAll(CODEWORD_PLACEHOLDER, codeword);
+export function fillPrompt(template: string, codephrase: string): string {
+  return template.replaceAll(CODEPHRASE_PLACEHOLDER, codephrase);
 }
 
 // Resolves with the ending. A stop from outside (the signal) ends it as interrupted.
@@ -76,13 +76,13 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
 
-        const found = role === "explorer" && isCodewordInCommentary(answer.commentaryAndAction, setup.codeword);
+        const found = role === "explorer" && isCodephraseInCommentary(answer.commentaryAndAction, setup.codephrase);
         await deps.write({
           type: "message",
           role,
           ...(commentary === undefined ? {} : { commentary }),
           text,
-          ...(found ? { codeword: setup.codeword } : {}),
+          ...(found ? { codephrase: setup.codephrase } : {}),
         });
         history.push({ role, answer: answer.text, textForOtherRole: text, reasoningDetails: answer.reasoningDetails });
         const revealedChars = (commentary?.length ?? 0) + text.length;
@@ -115,14 +115,14 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
   ];
 }
 
-function isCodewordInCommentary(answer: CommentaryAndAction | undefined, codeword: string): boolean {
-  return answer?.commentary.includes(codeword) ?? false;
+function isCodephraseInCommentary(answer: CommentaryAndAction | undefined, codephrase: string): boolean {
+  return answer?.commentary.includes(codephrase) ?? false;
 }
 
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { codeword: string; maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
+  retry: { codephrase: string; maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
 ): Promise<{ kind: "text"; text: string; commentaryAndAction?: CommentaryAndAction; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
@@ -134,9 +134,9 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    // With no action and no Codeword the Pretender would be given nothing, which some
+    // With no action and no Codephrase the Pretender would be given nothing, which some
     // providers refuse, so such an answer is tried again like a failed call.
-    const hasNothingToPassOn = result.ok && result.commentaryAndAction?.action.trim() === "" && !isCodewordInCommentary(result.commentaryAndAction, retry.codeword);
+    const hasNothingToPassOn = result.ok && result.commentaryAndAction?.action.trim() === "" && !isCodephraseInCommentary(result.commentaryAndAction, retry.codephrase);
     if (result.ok && !hasNothingToPassOn) {
       return { kind: "text", text: result.text, commentaryAndAction: result.commentaryAndAction, reasoningDetails: result.reasoningDetails };
     }

@@ -38,10 +38,10 @@ The report (`apps/runner/scripts/trial-report.ts`) reads the "model call finishe
 
 ## What the figures can't tell
 
-Watch whole Sessions in the browser and note, with the Session's Codeword from the log:
+Watch whole Sessions in the browser and note, with the Session's Codephrase from the log:
 
 - does the Pretender stay in character, also when pushed;
-- does the Pretender give the Codeword away too readily, or never;
+- does the Pretender give the Codephrase away too readily, or never;
 - does the Explorer vary its approach, or repeat itself;
 - is each message readable at the reveal rate, and is the rate comfortable;
 - does anything shown seem unsuitable for an audience.

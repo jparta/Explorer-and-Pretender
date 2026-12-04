@@ -37,7 +37,7 @@ A Valkey stream entry is a list of field-value pairs. Each entry here has a sing
 XADD session:9f2c * event {"type":"message","role":"explorer","text":"ls -la"}
 ```
 
-One JSON field keeps nested and optional fields simple, such as `codeword` on a message, and the same text can go to the browser as the SSE `data:` unchanged. `toStreamFields` and `fromStreamFields` do the conversion, so the field name lives in one place.
+One JSON field keeps nested and optional fields simple, such as `codephrase` on a message, and the same text can go to the browser as the SSE `data:` unchanged. `toStreamFields` and `fromStreamFields` do the conversion, so the field name lives in one place.
 
 ### 2.3 Slot indexes
 

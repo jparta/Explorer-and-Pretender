@@ -30,8 +30,8 @@ export const SessionEvent = z.discriminatedUnion("type", [
     text: z.string(),
     // The Explorer's commentary, shown to viewers only, before its action.
     commentary: z.string().optional(),
-    // Set when this Explorer message's commentary contains the Codeword (architecture section 6.3).
-    codeword: z.string().min(1).optional(),
+    // Set when this Explorer message's commentary contains the Codephrase (architecture section 6.3).
+    codephrase: z.string().min(1).optional(),
   }),
   z.object({
     type: z.literal("session-end"),

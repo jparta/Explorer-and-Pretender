@@ -14,21 +14,21 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S2.1** There are 3 slots. Each slot shows at most one Session at a time.
 - **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each Explorer message has two parts: *commentary*, which viewers see and the Pretender doesn't, and the *action*, which the Pretender answers.
-- **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codeword exactly as given.
-- **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codeword being found.
+- **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codephrase exactly as given.
+- **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codephrase being found.
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
 - **S2.6** A Session starts in a slot only when someone is watching that slot and it is idle.
 - **S2.7** A running Session continues while any viewer is present, whichever slot they are watching. If no viewer is present for 30 seconds, it stops, and ends as *no viewers*.
 - **S2.8** After a Session ends, the ending and its fade are shown (7 seconds), and then the slot has an intermission of at most 10 seconds (about; longer after a runner restart): a page that is behind shows less of it, but at least 5 seconds when it has watched a Session fade and another follows. Then, if someone is watching the slot, the next Session starts; otherwise the slot is idle.
 - **S2.9** A finished Session can't be viewed again.
 
-## 3. The Codeword
+## 3. The Codephrase
 
-- **S3.1** Each Session gets a new Codeword of the form adjective-noun-verb, e.g. `verbose-keepalive-hibernates`.
-- **S3.2** Codewords contain no offensive words.
-- **S3.3** Only the Pretender is given the Codeword.
+- **S3.1** Each Session gets a new Codephrase of the form adjective-noun-verb, e.g. `verbose-keepalive-hibernates`.
+- **S3.2** Codephrases contain no offensive words.
+- **S3.3** Only the Pretender is given the Codephrase.
 - **S3.4** Viewers never see the instructions given to either model. They discover what is happening by watching.
-- **S3.5** The exhibition never reveals the Codeword itself. Viewers see it only if it appears in the Session.
+- **S3.5** The exhibition never reveals the Codephrase itself. Viewers see it only if it appears in the Session.
 
 ## 4. Viewing
 
@@ -54,9 +54,9 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 **Endings**
 
-- **S4.15** *Found:* as the Explorer types the Codeword, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codeword appeared earlier in the Pretender's output. The shimmer stays as long as the Codeword is on screen.
+- **S4.15** *Found:* as the Explorer types the Codephrase, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codephrase appeared earlier in the Pretender's output. The shimmer stays as long as the Codephrase is on screen.
 - **S4.16** *Ran its course*, *interrupted* and *no viewers* are shown in a grey box, distinct from the message boxes, horizontally centred directly below the last message and scrolling with the chat. The box says why the Session ended: "This Session has run its course", "This Session was unexpectedly interrupted" or "This Session ended because nobody was watching".
-- **S4.17** After the Codeword is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other endings fade the same way, once the grey box has been readable for a moment. With reduced motion turned on in the operating system, the shimmer stays still and the slot turns black in one step instead. During the intermission, the black slot shows a centred grey box, straight-edged and level, saying "intermission".
+- **S4.17** After the Codephrase is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other endings fade the same way, once the grey box has been readable for a moment. With reduced motion turned on in the operating system, the shimmer stays still and the slot turns black in one step instead. During the intermission, the black slot shows a centred grey box, straight-edged and level, saying "intermission".
 
 ## 5. Constraints
 

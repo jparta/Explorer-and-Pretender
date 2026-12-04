@@ -1,8 +1,8 @@
-// Codewords: the word lists' form, refusing an empty list, and drawing from every list.
+// Codephrases: the word lists' form, refusing an empty list, and drawing from every list.
 import { describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { loadWordLists, makeCodeword } from "./codeword.ts";
+import { loadWordLists, makeCodephrase } from "./codephrase.ts";
 
 const words = await loadWordLists("terminal");
 
@@ -21,9 +21,9 @@ describe("word lists", () => {
   });
 });
 
-describe("makeCodeword", () => {
+describe("makeCodephrase", () => {
   test("is adjective-noun-verb, one word from each list (S3.1, D63)", () => {
-    const parts = makeCodeword(words).split("-");
+    const parts = makeCodephrase(words).split("-");
     expect(parts).toHaveLength(3);
     const [adjective, noun, verb] = parts;
     expect(words.adjectives).toContain(adjective!);
@@ -32,16 +32,16 @@ describe("makeCodeword", () => {
   });
 
   test("can draw the first and the last word of every list", () => {
-    expect(makeCodeword(words, () => 0)).toBe(
+    expect(makeCodephrase(words, () => 0)).toBe(
       [words.adjectives[0], words.nouns[0], words.verbs[0]].join("-"),
     );
-    expect(makeCodeword(words, () => 0.999999)).toBe(
+    expect(makeCodephrase(words, () => 0.999999)).toBe(
       [words.adjectives.at(-1), words.nouns.at(-1), words.verbs.at(-1)].join("-"),
     );
   });
 
   test("is drawn at random, not the same every time", () => {
-    const codewords = new Set(Array.from({ length: 20 }, () => makeCodeword(words)));
-    expect(codewords.size).toBeGreaterThan(1);
+    const codephrases = new Set(Array.from({ length: 20 }, () => makeCodephrase(words)));
+    expect(codephrases.size).toBeGreaterThan(1);
   });
 });

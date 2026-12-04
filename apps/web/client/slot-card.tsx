@@ -147,7 +147,7 @@ function Chat({ session }: { session: SessionView }) {
 function Segments({ of: segments = [] }: { of?: Segment[] }) {
   return segments.map((segment, index) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: segments have no identity of their own
-    <span key={index} className={segment.isCodeword ? "codeword" : undefined}>
+    <span key={index} className={segment.isCodephrase ? "codephrase" : undefined}>
       {segment.text}
     </span>
   ));

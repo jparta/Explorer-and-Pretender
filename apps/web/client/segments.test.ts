@@ -1,15 +1,15 @@
-// Splitting the shown text into plain and Codeword segments (S4.15).
+// Splitting the shown text into plain and Codephrase segments (S4.15).
 import { describe, expect, test } from "bun:test";
 import { splitIntoSegments } from "./segments.ts";
 
-const message = (role: "explorer" | "pretender", text: string, shownChars = text.length, codeword?: string) => ({ role, text, shownChars, codeword });
-const answer = (commentary: string, action: string, shownChars: number, codeword?: string) => ({ role: "explorer" as const, commentary, text: action, shownChars, codeword });
+const message = (role: "explorer" | "pretender", text: string, shownChars = text.length, codephrase?: string) => ({ role, text, shownChars, codephrase });
+const answer = (commentary: string, action: string, shownChars: number, codephrase?: string) => ({ role: "explorer" as const, commentary, text: action, shownChars, codephrase });
 const actions = (messages: Parameters<typeof splitIntoSegments>[0]) => splitIntoSegments(messages).map((parts) => parts.text);
-const plain = (text: string) => ({ text, isCodeword: false });
-const lit = (text: string) => ({ text, isCodeword: true });
+const plain = (text: string) => ({ text, isCodephrase: false });
+const lit = (text: string) => ({ text, isCodephrase: true });
 
 describe("splitIntoSegments", () => {
-  test("without a Codeword, each message is its shown text", () => {
+  test("without a Codephrase, each message is its shown text", () => {
     expect(actions([message("pretender", "ls vault", 2)])).toEqual([[plain("ls")]]);
   });
 
@@ -21,12 +21,12 @@ describe("splitIntoSegments", () => {
     ]);
   });
 
-  test("lights nothing before the Explorer reaches the Codeword", () => {
+  test("lights nothing before the Explorer reaches the Codephrase", () => {
     const messages = [message("pretender", "red-fox-runs"), message("explorer", "it is red-fox-runs", 4, "red-fox-runs")];
     expect(actions(messages)).toEqual([[plain("red-fox-runs")], [plain("it i")]]);
   });
 
-  test("lights every earlier occurrence, and the whole Codeword once typed", () => {
+  test("lights every earlier occurrence, and the whole Codephrase once typed", () => {
     const messages = [message("pretender", "ab-c ab-c"), message("explorer", "ab-c!", 5, "ab-c")];
     expect(actions(messages)).toEqual([[lit("ab-c"), plain(" "), lit("ab-c")], [lit("ab-c"), plain("!")]]);
   });
@@ -41,7 +41,7 @@ describe("splitIntoSegments", () => {
     expect(splitIntoSegments([answer("look", "ls", 5)])).toEqual([{ commentary: [plain("look")], text: [plain("l")] }]);
   });
 
-  test("lights the Codeword as it's typed in the commentary, and in the action after it", () => {
+  test("lights the Codephrase as it's typed in the commentary, and in the action after it", () => {
     const messages = [message("pretender", "ab-c"), answer("is ab-c", "echo ab-c", 5, "ab-c")];
     expect(splitIntoSegments(messages)).toEqual([
       { commentary: [], text: [lit("ab"), plain("-c")] },

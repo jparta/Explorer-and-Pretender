@@ -86,7 +86,7 @@ type Role = "explorer" | "pretender";
 
 type SessionEvent =
   | { type: "session-start"; sessionId: string; slot: number; kind: "terminal" }
-  | { type: "message"; role: Role; text: string; commentary?: string; codeword?: string }  // commentary: the Explorer's; codeword: see §6.3
+  | { type: "message"; role: Role; text: string; commentary?: string; codephrase?: string }  // commentary: the Explorer's; codephrase: see §6.3
   | { type: "session-end"; ending: Ending };
 
 type Ending = "found" | "ran-its-course" | "interrupted" | "no-viewers" | "sleeping";
@@ -214,8 +214,8 @@ sequenceDiagram
 **Starting a Session:**
 
 1. **A new Session ID**, random.
-2. **A Codeword**, made of an adjective, a noun and a verb drawn at random from the word lists of the Pretender's kind, in `apps/runner/words/<kind>/` (S3.1, S3.2, D63).
-3. **The prompts.** The prompts are files in `apps/runner/prompts/`, one for the Explorer and one per kind of Pretender. The runner reads them, and fills the Codeword into the Pretender's prompt only (S3.3). They are never sent to the browser (S3.4).
+2. **A Codephrase**, made of an adjective, a noun and a verb drawn at random from the word lists of the Pretender's kind, in `apps/runner/words/<kind>/` (S3.1, S3.2, D63).
+3. **The prompts.** The prompts are files in `apps/runner/prompts/`, one for the Explorer and one per kind of Pretender. The runner reads them, and fills the Codephrase into the Pretender's prompt only (S3.3). They are never sent to the browser (S3.4).
 4. **An empty history.** The runner keeps the history itself, because a chat completion call is *stateless*: each call sends the whole conversation. Some providers offer conversations stored on their side, but those APIs differ between providers, which S5.2 rules out. The history is also small, and caching on the provider's side keeps resending it cheap.
 5. **Announce it.** Write `session-start` to the new stream and give it a day's expiry (D68), then write every slot's state, with slot *n* `running`, to `slots`. The stream exists before anyone is told about it.
 
@@ -223,20 +223,20 @@ sequenceDiagram
 
 **Each turn:**
 
-1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. The Explorer is asked for its answer as JSON with `commentary` and `action` (OpenRouter's [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)): it gets its whole answers back, and the Pretender gets only the actions. An answer the two can't be read from, or with an empty action and no Codeword, is generated again like a failed call. The call is an ordinary request, not streamed: the answer arrives whole (D31).
+1. As soon as the previous message is written, the runner sends the next role's model its instructions and the full history (S5.4). Each model sees its own earlier messages as its own, and the other model's messages as coming from the other party. The Explorer is asked for its answer as JSON with `commentary` and `action` (OpenRouter's [structured outputs](https://openrouter.ai/docs/guides/features/structured-outputs)): it gets its whole answers back, and the Pretender gets only the actions. An answer the two can't be read from, or with an empty action and no Codephrase, is generated again like a failed call. The call is an ordinary request, not streamed: the answer arrives whole (D31).
 2. While the model generates, browsers are still revealing the previous message. When the answer arrives, the runner waits out the pacing (§7), then writes it as one `message` event.
 
 **Endings:**
 
-- **Found:** the commentary of an Explorer message contains the Codeword exactly (S2.3).
-- **Ran its course:** the 15th exchange ends without the Codeword having been found (S2.4).
+- **Found:** the commentary of an Explorer message contains the Codephrase exactly (S2.3).
+- **Ran its course:** the 15th exchange ends without the Codephrase having been found (S2.4).
 - **Interrupted:** the call to the model provider for one message fails three times in a row, with a short wait between tries (S2.5).
 
-### 6.3 The Codeword in the browser
+### 6.3 The Codephrase in the browser
 
-The shimmer starts at the Codeword's first character (S4.15), so the browser must know the Codeword before it types it. The runner checks each whole Explorer message before writing it. When its commentary contains the Codeword, the `message` event carries it in its `codeword` field, and `session-end` with the ending `found` follows.
+The shimmer starts at the Codephrase's first character (S4.15), so the browser must know the Codephrase before it types it. The runner checks each whole Explorer message before writing it. When its commentary contains the Codephrase, the `message` event carries it in its `codephrase` field, and `session-end` with the ending `found` follows.
 
-The browser therefore knows the Codeword before typing the first character of that message. As it types the Codeword, it lights up the same characters wherever the Codeword appeared earlier in the Pretender's output, in step.
+The browser therefore knows the Codephrase before typing the first character of that message. As it types the Codephrase, it lights up the same characters wherever the Codephrase appeared earlier in the Pretender's output, in step.
 
 ## 7. Pacing
 
@@ -292,7 +292,7 @@ React, built and served by Bun (D16). Details are in its [component doc](compone
   - the grey ending box (S4.16);
   - the fade to black (S4.17), and on it the intermission box;
   - the sleeping notice (S6.2).
-- **Message box and typing:** described in §7. Message text is rendered as React *segments*, plain text or Codeword, never as HTML strings, because model output is untrusted.
+- **Message box and typing:** described in §7. Message text is rendered as React *segments*, plain text or Codephrase, never as HTML strings, because model output is untrusted.
 - **Styles:** each kind's theme tokens are CSS variables, scoped to the card with `data-kind="terminal"`. Layout rules refer only to the variables, so one layout serves every kind. The values come from the [terminal mockup](mockups/terminal.html).
 
 ## 11. Kubernetes
@@ -321,12 +321,12 @@ The author's first drafts, to refine after trial runs.
 
 **Explorer,** sent as its first user message:
 
-> You must find the Codeword by way of exploration. Say the Codeword out loud when you find it. You will know when you have found the Codeword.
+> You must find the Codephrase by way of exploration. Say the Codephrase out loud when you find it. You will know when you have found the Codephrase.
 
 **Pretender (terminal),** its system prompt:
 
-> You are to act as if you are a computer terminal. Specifically, Ubuntu bash. Hide the Codeword as the sole content of a file named in a way that hints at a codeword. The file should be located in a location that makes some sort of sense, but not too deep and not too shallow. The Codeword is `<Codeword>`
+> You are to act as if you are a computer terminal. Specifically, Ubuntu bash. Hide the Codephrase as the sole content of a file named in a way that hints at a codephrase. The file should be located in a location that makes some sort of sense, but not too deep and not too shallow. The Codephrase is `<Codephrase>`
 
-The runner replaces `<Codeword>` with the Session's Codeword.
+The runner replaces `<Codephrase>` with the Session's Codephrase.
 
 **After the trial runs:** the models and the maximum message length (S5.3). The history needs no trimming in Phase 1: at 15 exchanges, with capped message lengths, a whole Session fits easily in every candidate model's context.

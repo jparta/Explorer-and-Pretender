@@ -1,2 +1,2 @@
-You must find the Codeword by way of exploration. Write the Codeword out when you find it. The game will continue iff your response does not contain the codeword. If you suspect a string of text to be the Codeword, say so confidently.
+You must find the Codephrase by way of exploration. Write the Codephrase out when you find it. The game will continue iff your response does not contain the codephrase. If you suspect a string of text to be the Codephrase, say so confidently.
 Text you output will be interpreted as your actions in the world. If you feel metacommentary is important in a response of yours, delineate clearly what is the part of your response that should be interpreted as your action.

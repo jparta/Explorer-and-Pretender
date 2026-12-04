@@ -1,6 +1,6 @@
 // The happy path, end to end: a watched slot starts a Session that runs through the real
 // slot loop, conversation, model calls and Valkey operations, with the real prompts and
-// word lists, until the Explorer finds the Codeword. Only the provider is a fake,
+// word lists, until the Explorer finds the Codephrase. Only the provider is a fake,
 // served from this test process. Checks only what crosses the runner's boundaries: what
 // it sends the provider, and what it leaves in Valkey. Needs Docker.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -8,7 +8,7 @@ import { PACING_FACTOR } from "./session.ts";
 import type { RedisClient } from "bun";
 import { PRESENCE_KEY, SLOT_STATES_KEY, type SlotStatesEvent, sessionKey, spendKey, utcDate, watchingKey } from "@exhibition/shared";
 import { startValkey, type TestValkey } from "@exhibition/shared/testing";
-import { loadWordLists } from "./codeword.ts";
+import { loadWordLists } from "./codephrase.ts";
 import { loadRunnerConfig } from "./config.ts";
 import { createModelClient } from "./llm.ts";
 import { abortableSleep, makeRunSession, loadPrompts } from "./runner.ts";
@@ -18,7 +18,7 @@ import { readStreamEvents } from "./valkey-test-helpers.ts";
 
 const COST_PER_CALL_DOLLARS = 0.01;
 
-// The fake provider plays both models. The Pretender answers with the Codeword,
+// The fake provider plays both models. The Pretender answers with the Codephrase,
 // found in its system prompt by its three-word form; the Explorer lists
 // files first, then repeats what the Pretender said.
 const requests: { authorization: string | null; model: string; messages: { role: string; content: string }[] }[] = [];
@@ -56,7 +56,7 @@ afterAll(() => {
   provider.stop(true);
 });
 
-test.each([true, false])("a watched slot runs a Session until the Explorer finds the Codeword (message text logged: %p)", async (isMessageTextLogged) => {
+test.each([true, false])("a watched slot runs a Session until the Explorer finds the Codephrase (message text logged: %p)", async (isMessageTextLogged) => {
   await valkey.adminClient.send("FLUSHALL", []);
   requests.length = 0;
   const config = loadRunnerConfig({
@@ -113,19 +113,19 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   await slots.tickAll();
   await slots.whenSessionEnded(0);
 
-  // Valkey holds the whole Session, and the found message carries the Codeword.
+  // Valkey holds the whole Session, and the found message carries the Codephrase.
   const slotStates = async () =>
     ((await readStreamEvents(valkey.adminClient, SLOT_STATES_KEY)).at(-1) as SlotStatesEvent).slots;
   const sessionId = (await slotStates())[0]!.sessionId!;
   const events = await readStreamEvents(valkey.adminClient, sessionKey(sessionId));
-  const codeword = (events[2] as { text: string }).text;
+  const codephrase = (events[2] as { text: string }).text;
   const firstAnswer = JSON.stringify({ commentary: "Let me look.", action: "ls" });
-  expect(codeword).toMatch(/^[a-z]+-[a-z]+-[a-z]+$/);
+  expect(codephrase).toMatch(/^[a-z]+-[a-z]+-[a-z]+$/);
   expect(events).toEqual([
     { type: "session-start", sessionId, slot: 0, kind: "terminal" },
     { type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
-    { type: "message", role: "pretender", text: codeword },
-    { type: "message", role: "explorer", commentary: `I found it: ${codeword}`, text: "done", codeword },
+    { type: "message", role: "pretender", text: codephrase },
+    { type: "message", role: "explorer", commentary: `I found it: ${codephrase}`, text: "done", codephrase },
     { type: "session-end", ending: "found" },
   ]);
   expect((await slotStates())[0]).toEqual({ state: "intermission", sessionId });

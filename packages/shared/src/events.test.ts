@@ -11,7 +11,7 @@ import {
 const sessionEvents: SessionEvent[] = [
   { type: "session-start", sessionId: "9f2c", slot: 2, kind: "terminal" },
   { type: "message", role: "explorer", text: "ls -la" },
-  { type: "message", role: "explorer", text: "cat verbose-keepalive-hibernates", codeword: "verbose-keepalive-hibernates" },
+  { type: "message", role: "explorer", text: "cat verbose-keepalive-hibernates", codephrase: "verbose-keepalive-hibernates" },
   { type: "message", role: "pretender", text: "total 0" },
   { type: "message", role: "explorer", commentary: "Let me look.", text: "ls" },
   { type: "session-end", ending: "found" },
@@ -66,7 +66,7 @@ describe("checking shapes", () => {
     ["a negative slot", { type: "session-start", sessionId: "9f2c", slot: -1, kind: "terminal" }],
     ["a fractional slot", { type: "session-start", sessionId: "9f2c", slot: 1.5, kind: "terminal" }],
     ["an unknown kind", { type: "session-start", sessionId: "9f2c", slot: 1, kind: "spaceship" }],
-    ["an empty Codeword", { type: "message", role: "explorer", text: "x", codeword: "" }],
+    ["an empty Codephrase", { type: "message", role: "explorer", text: "x", codephrase: "" }],
   ];
 
   test.each(rejected)("rejects %s", (_, data) => {

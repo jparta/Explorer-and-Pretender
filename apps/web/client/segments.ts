@@ -1,35 +1,35 @@
-// Splits each message's shown text into plain and Codeword segments (S4.15). Segments are
+// Splits each message's shown text into plain and Codephrase segments (S4.15). Segments are
 // rendered as text, never as HTML, because model output is untrusted.
 import type { ViewMessage } from "./slot-view.ts";
 
-export type Segment = { text: string; isCodeword: boolean };
+export type Segment = { text: string; isCodephrase: boolean };
 
-type Message = Pick<ViewMessage, "role" | "commentary" | "text" | "codeword" | "shownChars">;
+type Message = Pick<ViewMessage, "role" | "commentary" | "text" | "codephrase" | "shownChars">;
 
 export type MessageSegments = { commentary: Segment[]; text: Segment[] };
 
 export function splitIntoSegments(messages: Message[]): MessageSegments[] {
-  const foundIndex = messages.findIndex((message) => message.codeword !== undefined);
+  const foundIndex = messages.findIndex((message) => message.codephrase !== undefined);
   const found = messages[foundIndex];
-  const codeword = found?.codeword ?? "";
-  // How many of the Codeword's characters the Explorer has typed.
+  const codephrase = found?.codephrase ?? "";
+  // How many of the Codephrase's characters the Explorer has typed.
   const foundIn = found?.commentary ?? found?.text ?? "";
-  const litChars = found ? Math.max(0, Math.min(codeword.length, found.shownChars - foundIn.indexOf(codeword))) : 0;
+  const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - foundIn.indexOf(codephrase))) : 0;
 
   return messages.map((message, index) => {
     const shouldLight = litChars > 0 && (index === foundIndex || (index < foundIndex && message.role === "pretender"));
     const split = (whole: string, shownChars: number): Segment[] => {
       const shown = whole.slice(0, Math.max(0, shownChars));
-      if (!shouldLight) return shown ? [{ text: shown, isCodeword: false }] : [];
+      if (!shouldLight) return shown ? [{ text: shown, isCodephrase: false }] : [];
 
       const segments: Segment[] = [];
       let from = 0;
-      for (let at = whole.indexOf(codeword); at !== -1 && at < shown.length; at = whole.indexOf(codeword, at + codeword.length)) {
-        if (at > from) segments.push({ text: shown.slice(from, at), isCodeword: false });
-        segments.push({ text: shown.slice(at, at + litChars), isCodeword: true });
+      for (let at = whole.indexOf(codephrase); at !== -1 && at < shown.length; at = whole.indexOf(codephrase, at + codephrase.length)) {
+        if (at > from) segments.push({ text: shown.slice(from, at), isCodephrase: false });
+        segments.push({ text: shown.slice(at, at + litChars), isCodephrase: true });
         from = at + litChars;
       }
-      if (from < shown.length) segments.push({ text: shown.slice(from), isCodeword: false });
+      if (from < shown.length) segments.push({ text: shown.slice(from), isCodephrase: false });
       return segments;
     };
     const commentaryChars = message.commentary?.length ?? 0;

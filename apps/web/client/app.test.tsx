@@ -90,16 +90,16 @@ describe("the page", () => {
     expect([texts[0], texts[4]]).toEqual([texts[3], texts[1]]);
   });
 
-  test("types a message as text, never as HTML, and marks the Codeword", async () => {
+  test("types a message as text, never as HTML, and marks the Codephrase", async () => {
     const { view, receive } = renderPage();
     await receive(
       { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
       { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
-      { type: "message", slot: 0, role: "explorer", text: "<img src=x> red-fox-runs", codeword: "red-fox-runs" },
+      { type: "message", slot: 0, role: "explorer", text: "<img src=x> red-fox-runs", codephrase: "red-fox-runs" },
     );
     await testing.waitFor(() => expect(view.container.textContent).toContain("<img src=x> red-fox-runs"), WAIT_FOR_TYPING_OPTIONS);
     expect(view.container.querySelector("img")).toBeNull();
-    expect(view.container.querySelector(".codeword")?.textContent).toBe("red-fox-runs");
+    expect(view.container.querySelector(".codephrase")?.textContent).toBe("red-fox-runs");
   });
 
   test("an idle slot waits, and a click on a neighbour's sliver moves to it", async () => {

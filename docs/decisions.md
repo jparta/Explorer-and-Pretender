@@ -942,3 +942,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** So that commentary is not mixed with actions.
 
 **Watch out:** An Explorer answer cut off at the length cap can't be split, so it is generated again. A Codeword written only in the action doesn't count.
+
+## D96 — The Codeword is called the Codephrase
+
+**Decision:** The term is *Codephrase* in the code, the docs and the prompts. Earlier entries here and the description keep *Codeword*, which means the same.
+
+**Alternatives:** Keeping *Codeword*.
+
+**Why:** For clarity.
+
+**Watch out:** The event field is renamed too, so a Session written before the change loses its marking.

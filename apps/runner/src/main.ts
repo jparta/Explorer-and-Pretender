@@ -1,7 +1,7 @@
 // The runner's start-up and shutdown: loads its settings and Secrets, waits for Valkey,
 // picks up what a previous runner left, runs a loop per slot, and ends running Sessions
 // cleanly on SIGTERM. runner.test.ts runs everything else end to end.
-import { loadWordLists } from "./codeword.ts";
+import { loadWordLists } from "./codephrase.ts";
 import { loadRunnerConfig, readSecretFile } from "./config.ts";
 import { isAlive, startHealthServer } from "./health.ts";
 import { createModelClient, MODEL_CALL_TIMEOUT_MS } from "./llm.ts";
