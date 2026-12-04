@@ -192,6 +192,8 @@ Decisions are made by the project author. AI assistants helped research options 
 
 **Why:** This is a small app, and it is much simpler without another server. The components stay the three of D3, the browser talks to a single address, so no routing or CORS is needed in Phase 1, and it fits Bun's dev server, which is built around the server serving the page. Cost: every front-end change replaces the web pod, which D19 makes harmless to viewers, and the front end and server cannot be deployed separately.
 
+*Amended by D88: Bun serves the page's files itself, not Hono.*
+
 ## D21 — Presence reported by a heartbeat request, kept as expiring keys
 
 **Decision:** Each open page holds one SSE connection that carries all slots' events and their status. Separately, while its tab is active, the page sends `POST /presence` with the slot in focus whenever focus or visibility changes and every few seconds otherwise. The web server records presence and watching as Valkey keys that expire unless refreshed. The runner reads them: it starts a Session when a watched slot is idle, and stops running Sessions when nobody is present. The key names and expiry times live in the shared package (D9), so the web server and runner use the same definitions.
@@ -779,6 +781,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D81 — The web server limits connections and requests per address; presence isn't tied to a connection
 
+*Amended by D88: the page's own files don't count towards the limits.*
+
 **Decision:** The web server allows each client address at most 20 open event connections and 100 requests per 10 seconds. A presence request still needs no open connection.
 
 **Alternatives:** Also giving each event connection an ID that presence requests must carry, kept in Valkey so either pod can check it; no limits; limits in a proxy in front of the server.
@@ -796,3 +800,115 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** To keep it light.
 
 **Watch out:** A pod's log is lost when the pod is replaced, so figures exist only for logs that were saved. Nothing shows them over time.
+
+## D83 — The carousel is our own code on CSS scroll-snap, to start with
+
+**Decision:** The looping, snapping carousel (S4.1–S4.3) is written in the front end itself, on CSS scroll-snap, the browser's built-in snapping.
+
+**Alternatives:** The Embla carousel library, which has a loop option.
+
+**Why:** Start with our own code to see whether that is enough; it depends on how fiddly it turns out.
+
+**Watch out:** CSS scroll-snap doesn't loop by itself, so the looping is ours to write and debug.
+
+## D84 — Front end tests run in `bun test` with happy-dom and Testing Library
+
+**Decision:** The front end is tested with `bun test`, using happy-dom, a fake browser DOM, and Testing Library.
+
+**Alternatives:** Adding Playwright, which drives a real browser; testing only the logic and checking the rendering by hand.
+
+**Why:** It is fast and simple, which is good at this early stage.
+
+**Watch out:** happy-dom does no layout, so scrolling, snapping and fades are checked by hand in a real browser.
+
+**Sources:** [Bun DOM testing](https://bun.com/docs/test/dom) (checked December 2026).
+
+## D85 — The Phase 1 page is designed for desktop screens only
+
+**Decision:** The front end is laid out for desktop screens in Phase 1; narrow screens come in Phase 4.
+
+**Alternatives:** Also laying out narrow screens now.
+
+**Why:** Simplicity and pace.
+
+**Watch out:** The page works poorly on phones until Phase 4.
+
+## D86 — After a refused connection, the page reconnects as a new viewer
+
+**Decision:** The browser's `EventSource` stops for good when `/events` answers with an error such as `429`. The page then opens a new one without a position, and gets what a new viewer gets.
+
+**Alternatives:** Also accepting the position in the URL of `/events`; replacing `EventSource` with a reader of our own that can send the `Last-Event-ID` header.
+
+**Why:** Simplicity. A refused reconnect should be rare, and findings from using the exhibition can change this later.
+
+**Watch out:** Messages sent meanwhile are missed, the message being typed starts again, and a Session that ended meanwhile is lost to that viewer, ending included. Reconnects after a dropped connection are not affected: the browser makes them itself and resumes from its position.
+
+## D87 — The page reads its settings from `GET /settings`, every 30 seconds
+
+**Decision:** The web server serves the settings the page needs, today the reveal rates, at `GET /settings`. The page asks at start and then every 30 seconds.
+
+**Alternatives:** Sending them over `/events` with the slot states; writing them into the page's HTML.
+
+**Why:** It keeps the concerns separate, and changed settings reach open pages without a reload.
+
+**Watch out:** It is one more endpoint in the contract, counted by the per-address limits, and the page must cope with it failing.
+
+## D88 — Bun serves the imported page, in development and production
+
+*Amends D81: the page's own files don't count towards the limits.*
+
+**Decision:** The web server hands the imported page to Bun's server, which serves the page and its built files itself; every other request goes to Hono.
+
+**Alternatives:** Building the page into files that Hono serves, so that they pass through the per-address limits.
+
+**Why:** It keeps development and production close to each other.
+
+**Watch out:** Requests for the page's files are not limited. Bun, not our code, decides their caching headers.
+
+**Checked:** on Bun 1.4.4 on Windows, with a small page: Hono's routes, its middleware and the client address work alongside it, and the built server must be started from its output folder. Not yet checked in the image.
+
+## D89 — In a background tab the display waits, and holds later Sessions
+
+*Amends spec S4.9, which had the Session keep appearing.*
+
+**Decision:** Typing keeps its 100 ms cap per step, so in a hidden tab it nearly stops. The page holds what arrives meanwhile, several Sessions if need be, and shows it in order at the normal pace.
+
+**Alternatives:** Advancing the view by the whole time away when the tab becomes visible again.
+
+**Why:** It keeps the existing design. Catching up then takes a while, which doesn't matter, since the viewer doesn't know that a later Session is already running.
+
+**Watch out:** A viewer can stay well behind live, since the display never hurries. The held events grow for as long as the tab stays hidden and others keep Sessions running.
+
+## D90 — The ending and fade don't count towards the intermission
+
+*Amends spec S2.8. Amended by D91: a page that is behind still shows a short intermission.*
+
+**Decision:** The runner's setting, `ENDING_AND_INTERMISSION_SECONDS`, is 17 seconds: the 7 seconds the page shows the ending and fades it, then 10 seconds of intermission.
+
+**Alternatives:** The runner adding the ending's length itself, with the ending's timings as settings shared with the page.
+
+**Why:** The time the ending stays and the fade-out shouldn't count towards the intermission.
+
+**Watch out:** The 7 seconds are written both in the page and in this setting, so changing the ending's timing means changing the setting too. A page that is behind still gets a shorter intermission, or none.
+
+## D91 — The page shows the intermission and the waiting cursor for a minimum time
+
+*Amends spec S2.8 and S4.6, and D90.*
+
+**Decision:** After a Session fades and another follows, the page shows the intermission for at least 5 seconds. Before a Session's first message, it shows the waiting cursor for at least 2 seconds.
+
+**Alternatives:** No minimum, so a page that is behind shows the intermission or cursor briefly or not at all; the runner making the slot idle for a set time between Sessions.
+
+**Why:** The experience is more consistent, even if the page is running behind.
+
+**Watch out:** The minimums add to how far a behind page lags, and a first answer that comes in under 2 seconds waits too. There is no minimum intermission when the slot goes idle or sleeping with no Session following, nor for a visitor who arrives during one.
+
+## D92 — A reload keeps your place, remembered in the tab's storage
+
+**Decision:** The page remembers how far each slot's Session has been typed, in the tab's own storage (`sessionStorage`). After a reload, a slot still showing that Session shows everything up to that place at once, so it can be scrolled back through, and types on from there. There is no time window. Not built yet: it gets its own round, which also updates the spec.
+
+**Alternatives:** The browser's storage (`localStorage`), which also survives closing the tab and is shared by all tabs; resuming only within a short time window.
+
+**Why:** So that a reload doesn't lose your place, which is annoying. Tab storage is the level of memory users expect, without excessive stickiness.
+
+**Watch out:** It only works while the slot still shows the same Session; otherwise the new one starts from its beginning. It keeps the viewer as far behind as they were.

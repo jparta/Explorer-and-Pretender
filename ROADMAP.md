@@ -30,6 +30,7 @@
 - [ ] Deployed with GitOps (Flux or Argo CD): the cluster follows the repository by itself, and removes what is no longer in it, such as old hash-named ConfigMaps and the old values they held
 - [ ] Images pinned by digest, kept up to date by a bot that opens pull requests (D39)
 - [ ] Metrics and dashboards, sized against the VM's memory (D47)
+- [ ] The page adapts to window sizes, narrow screens such as phones included (D85)
 
 ## Ideas, not promises
 
