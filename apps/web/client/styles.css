@@ -1,0 +1,106 @@
+/* Layout rules refer only to the theme tokens, so one layout serves every kind. */
+:root {
+  /* Page (neutral, shared by every kind) */
+  --page-mat: #F3F1EC;
+  --page-bg: #FCFBF9;
+  --page-frame: #D2CFC7;
+  --page-ink: #12355B;
+  --warning-dot: #B7791F;
+
+  --card-width: 900px;
+  --sliver-width: 18px;
+}
+
+/* The terminal kind's style (Negative print), from the mockup. */
+[data-kind="terminal"] {
+  --font: 'DM Mono', monospace;
+  --ink: #12355B;
+  --card-bg: #E9EEF4;
+  --card-border: #C9D3DE;
+  --faded-bg: #000;
+  --ending-bg: #CFCFCF;
+  --ending-ink: #222;
+  --explorer-bg: #DCE4F2;
+  --pretender-bg: #D7E7EB;
+  --box-border: 1.5px solid var(--ink);
+  --box-radius: 12px;
+  --card-padding: 52px 120px;
+  --explorer-size: 15px;
+  --explorer-leading: 1.5;
+  --pretender-size: 14px;
+  --pretender-leading: 1.55;
+
+  /* The Codeword (identical in every style) */
+  --codeword-ink: #7A5208;
+  --codeword-sheen: rgba(255, 206, 92, 0.8);
+}
+
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--page-mat); color: var(--page-ink); overflow: hidden; }
+#root { display: flex; flex-direction: column; box-sizing: border-box; padding: 0 24px 24px; }
+
+header { display: flex; align-items: center; justify-content: space-between; height: 64px; flex: none; }
+header h1 { margin: 0; font: 600 26px 'Quicksand', sans-serif; }
+.connection-lost { display: flex; align-items: center; gap: 8px; margin: 0; font: 14px 'DM Mono', monospace; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--warning-dot); animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.25; } }
+
+.frame { flex: 1; min-height: 0; background: var(--page-bg); border: 1px solid var(--page-frame); }
+
+.carousel {
+  position: relative; /* so a card's offsetLeft is measured from the row */
+  --side-space: max(var(--sliver-width), (100% - var(--card-width)) / 2);
+  --card-gap: max(8px, var(--side-space) - var(--sliver-width));
+  display: flex; height: 100%; box-sizing: border-box; padding: 40px 0;
+  gap: var(--card-gap);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+/* Room at both ends, so the outermost cards can be centred too: with the gap beside it,
+   exactly the side space. */
+.carousel::before, .carousel::after { content: ""; flex: 0 0 calc(var(--side-space) - var(--card-gap)); }
+.carousel::before { order: -1; }
+.carousel::after { order: 1000; }
+
+.card {
+  position: relative; flex: 0 0 var(--card-width); height: 100%; box-sizing: border-box;
+  scroll-snap-align: center; scroll-snap-stop: always;
+  background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 20px; overflow: hidden;
+  color: var(--ink); font-family: var(--font);
+}
+.show-slot { position: absolute; inset: 0; border: 0; background: transparent; cursor: pointer; }
+
+.card-body { height: 100%; }
+.card-body.intermission { display: flex; align-items: center; justify-content: center; background: var(--faded-bg); }
+.intermission-box { padding: 22px 24px; background: var(--ending-bg); color: var(--ending-ink); }
+.card-body.fading { background: var(--card-bg); animation: fade var(--fade-ms) steps(5, jump-end) forwards; }
+@keyframes fade { to { filter: brightness(0); } }
+
+.chat { height: 100%; box-sizing: border-box; overflow-y: auto; padding: var(--card-padding); display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; } /* the faded edges say there is more */
+/* An edge fades only when there is more beyond it (S4.14). */
+.chat.more-above { mask-image: linear-gradient(to bottom, transparent, #000 60px); }
+.chat.more-below { mask-image: linear-gradient(to top, transparent, #000 60px); }
+.chat.more-above.more-below { mask-image: linear-gradient(to bottom, transparent, #000 60px, #000 calc(100% - 60px), transparent); }
+
+.message { flex: none; padding: 10px 16px; border: var(--box-border); border-radius: var(--box-radius); white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.explorer { align-self: flex-start; max-width: 72%; background: var(--explorer-bg); font-size: var(--explorer-size); line-height: var(--explorer-leading); }
+.message.pretender { align-self: flex-end; max-width: 88%; background: var(--pretender-bg); font-size: var(--pretender-size); line-height: var(--pretender-leading); }
+
+.codeword { color: var(--codeword-ink); font-weight: 500; border-radius: 3px; background: linear-gradient(100deg, transparent 35%, var(--codeword-sheen) 50%, transparent 65%); background-size: 300% 100%; animation: sheen 2s ease-in-out infinite; }
+@keyframes sheen { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.cursor { display: inline-block; width: 0.6em; height: 2px; vertical-align: -0.1em; background: var(--ink); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+
+.ending-box { flex: none; align-self: center; margin-top: 40px; /* room for the tilt */ max-width: 60%; padding: 22px 24px; text-align: center; background: var(--ending-bg); color: var(--ending-ink); transform: rotate(-5deg); }
+
+.sleeping-notice { text-align: center; line-height: 2.2; }
+.card-body.sleeping { display: flex; align-items: center; justify-content: center; }
+
+/* Centred at two thirds of the card's width. */
+.latest-text { position: absolute; left: 66.67%; bottom: 14px; transform: translateX(-50%); width: 34px; height: 34px; border-radius: 50%; border: var(--box-border); background: var(--card-bg); color: var(--ink); font: 18px var(--font); cursor: pointer; }
+.latest-text:hover, .latest-text:focus-visible { background: var(--ink); color: var(--card-bg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dot, .codeword, .cursor, .card-body.fading { animation: none; }
+  .codeword { background: var(--codeword-sheen); }
+}

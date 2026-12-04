@@ -1,0 +1,141 @@
+// The page in a fake browser (D84): what it shows for events, and what it sends.
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import type { SseEvent } from "@exhibition/shared/events";
+import type { EventSourceLike } from "./connection.ts";
+
+// Registered for this file only (the server's tests need the real fetch), and before the
+// imports that expect a browser.
+GlobalRegistrator.register();
+const testing = await import("@testing-library/react");
+const { App } = await import("./app.tsx");
+afterEach(() => testing.cleanup());
+afterAll(async () => {
+  await Bun.sleep(20); // let React finish what it scheduled while there is still a window
+  await GlobalRegistrator.unregister();
+});
+
+const WAIT_FOR_TYPING_OPTIONS = { timeout: 4_000 }; // typing starts only after 2 s of waiting cursor
+
+function renderPage() {
+  let source!: EventSourceLike;
+  const presence: number[] = [];
+  const view = testing.render(
+    <App
+      openEventSource={() => {
+        source = { readyState: 1, onopen: null, onerror: null, onmessage: null, close: () => {} };
+        return source;
+      }}
+      fetchSettings={async () => ({ revealRateCharsPerSecond: { explorer: 100_000, pretender: 100_000 } })}
+      sendPresence={(focusedSlot) => presence.push(focusedSlot)}
+    />,
+  );
+  const send = (...events: SseEvent[]) => {
+    for (const event of events) source.onmessage?.({ data: JSON.stringify(event) });
+  };
+  const receive = (...events: SseEvent[]) => testing.act(() => send(...events));
+  return { view, receive, send, presence };
+}
+
+describe("the page", () => {
+  test("lands on the idle slot, reports it as watched, and moves with the arrow keys", async () => {
+    const { view, receive, presence } = renderPage();
+    await receive({ type: "slots", slots: [{ state: "running" }, { state: "idle" }, { state: "sleeping" }] });
+    expect(presence.at(-1)).toBe(1);
+    expect(view.container.textContent).toContain("Machine is sleeping, come back tomorrow");
+    testing.fireEvent.keyDown(window, { key: "ArrowRight", altKey: true }); // the browser's own shortcut
+    expect(presence.at(-1)).toBe(1);
+    testing.fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(presence.at(-1)).toBe(2);
+  });
+
+  test("slides to a neighbour, but jumps there with reduced motion", async () => {
+    const { view, receive } = renderPage();
+    await receive({ type: "slots", slots: [{ state: "idle" }, { state: "sleeping" }] });
+    // happy-dom does no layout, so give the neighbour a place to scroll to.
+    Object.defineProperty(view.container.querySelector('[data-slot="1"]'), "offsetLeft", { value: 900 });
+    const scrolls: (ScrollBehavior | undefined)[] = [];
+    const row = view.container.querySelector(".carousel") as HTMLElement;
+    row.scrollTo = (options?: ScrollToOptions | number) => void scrolls.push((options as ScrollToOptions).behavior);
+    const originalMatchMedia = window.matchMedia;
+    for (const prefersReducedMotion of [false, true]) {
+      window.matchMedia = (query) => ({ matches: prefersReducedMotion && query === "(prefers-reduced-motion: reduce)" }) as MediaQueryList;
+      testing.fireEvent.keyDown(window, { key: "ArrowRight" });
+    }
+    window.matchMedia = originalMatchMedia;
+    expect(scrolls).toEqual(["smooth", "instant"]);
+  });
+
+  test("says it's the intermission on a slot that is in one, and not while a Session runs", async () => {
+    // Two pages: a second event delivered outside act() was not always drawn in time.
+    const shownFor = async (state: "intermission" | "running") => {
+      const { view, receive } = renderPage();
+      await receive({ type: "slots", slots: [{ state, sessionId: "a" }] });
+      const isShown = view.queryByText("intermission") !== null;
+      testing.cleanup();
+      return isShown;
+    };
+    expect(await shownFor("intermission")).toBe(true);
+    expect(await shownFor("running")).toBe(false);
+  });
+
+  test("shows each end of the row a copy of the slot that comes next in the loop", async () => {
+    const { view, receive } = renderPage();
+    await receive({ type: "slots", slots: [{ state: "idle" }, { state: "sleeping" }, { state: "intermission" }] });
+    const cards = [...view.container.querySelectorAll<HTMLElement>(".card")];
+    cards.sort((a, b) => Number(a.style.order) - Number(b.style.order));
+    // The focus is on slot 0, between 2 and 1; beyond them come copies of 1 and 2.
+    expect(cards.map((card) => card.dataset.slot ?? `copy of ${card.dataset.copyOf}`)).toEqual(["copy of 1", "2", "0", "1", "copy of 2"]);
+    const texts = cards.map((card) => card.textContent);
+    expect([texts[0], texts[4]]).toEqual([texts[3], texts[1]]);
+  });
+
+  test("types a message as text, never as HTML, and marks the Codeword", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "<img src=x> red-fox-runs", codeword: "red-fox-runs" },
+    );
+    await testing.waitFor(() => expect(view.container.textContent).toContain("<img src=x> red-fox-runs"), WAIT_FOR_TYPING_OPTIONS);
+    expect(view.container.querySelector("img")).toBeNull();
+    expect(view.container.querySelector(".codeword")?.textContent).toBe("red-fox-runs");
+  });
+
+  test("an idle slot waits, and a click on a neighbour's sliver moves to it", async () => {
+    const { view, receive, presence } = renderPage();
+    await receive({ type: "slots", slots: [{ state: "idle" }, { state: "sleeping" }] });
+    expect(view.container.querySelector('[data-slot="0"] .cursor')).not.toBeNull();
+    testing.fireEvent.click(view.getByRole("button", { name: "Show this neighbour" }));
+    expect(presence.at(-1)).toBe(1);
+  });
+
+  test("offers the latest text only when new text arrived while scrolled up", async () => {
+    const { view, receive, send } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "first" },
+    );
+    await testing.waitFor(() => expect(view.container.textContent).toContain("first"), WAIT_FOR_TYPING_OPTIONS);
+    const chat = view.container.querySelector(".chat") as HTMLElement;
+    Object.defineProperties(chat, { scrollHeight: { value: 500 }, clientHeight: { value: 100 } });
+    chat.scrollTop = 0;
+    testing.fireEvent.scroll(chat);
+    const button = () => view.queryByRole("button", { name: "Scroll to the latest text" });
+    expect(button()).toBeNull();
+    send({ type: "message", slot: 0, role: "pretender", text: "second" }); // act() doesn't return once frames run
+    await testing.waitFor(() => expect(button()).not.toBeNull());
+  });
+
+  test("shows the grey box with why the Session ended", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "hi" },
+      { type: "session-end", slot: 0, ending: "interrupted" },
+    );
+    await testing.waitFor(() => expect(view.container.textContent).toContain("This Session was unexpectedly interrupted"), WAIT_FOR_TYPING_OPTIONS);
+  });
+});
