@@ -1027,4 +1027,16 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Why:** This is a portfolio project that people should be able to look at easily, and the hosted site is what they look at. The fake model would let people run the exhibition without an API key and exercise the normal code paths, but it isn't needed for the public site, so it comes first in Phase 3. More kinds of Pretender are not essential either. The order keeps attention on what is essential for the next step.
 
+*Amended by D104: a stopping runner lets its running Sessions finish.*
+
 **Watch out:** Until Phase 3, every deploy or runner restart interrupts the Sessions running on the public site (D22). Sessions as Jobs seems important, and may move into Phase 2 if it turns out small.
+
+## D104 — Until Sessions run as Jobs, a stopping runner lets its running Sessions finish
+
+**Decision (amends D103's Watch out):** In Phase 2, when the runner is stopped, as on a deploy, it starts no new Sessions and waits for its running Sessions to end before it exits, with a longer grace period. Sessions as Jobs stays in Phase 3.
+
+**Alternatives:** Sessions as Jobs in Phase 2, so a runner deploy doesn't touch running Sessions; neither, deploying at quiet times and accepting interrupted Sessions.
+
+**Why:** It removes complications on the way to hosting: a few lines instead of a controller, RBAC and a runner split. Sessions as Jobs comes later, in Robust.
+
+**Watch out:** A runner deploy takes up to a Session's length, and no new Sessions start meanwhile. The waiting code is replaced once Sessions run as Jobs. A VM or node restart still interrupts Sessions.

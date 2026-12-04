@@ -19,6 +19,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Images built and pushed to a registry; Secrets on the VM, never in the repository
 - [ ] Rebuildable from scratch with documented commands
 - [ ] Basic operations: OS updates, a backup of Valkey's volume
+- [ ] A stopping runner lets its running Sessions finish (D104)
 
 ## Phase 3 — Robust
 
