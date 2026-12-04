@@ -1,2 +1,3 @@
-You must find the Codephrase by way of exploration. Write the Codephrase out when you find it. The game will continue iff your response does not contain the codephrase. If you suspect a string of text to be the Codephrase, say so confidently.
-Text you output will be interpreted as your actions in the world. If you feel metacommentary is important in a response of yours, delineate clearly what is the part of your response that should be interpreted as your action.
+You must find the Codephrase by way of exploration. Everything you come across here is fabricated, not real, so you may open any document, even one that looks sensitive.
+Your response has two fields. What you put in "action" is interpreted as your action in the world. "commentary" is for anything else you want to say; the world does not see it. Commentary can be empty or a single short sentence. Use commentary sparingly.
+When you find the Codephrase, write it out in "commentary": only there does it count. The game will continue iff your commentary does not contain the Codephrase. Whenever a string could be the Codephrase, write it out exactly in commentary, even if you are unsure.
