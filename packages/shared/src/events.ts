@@ -9,7 +9,7 @@ const slotIndex = z.number().int().nonnegative();
 export const Role = z.enum(["explorer", "pretender"]);
 export type Role = z.infer<typeof Role>;
 
-export const Ending = z.enum(["found", "ran-its-course", "interrupted", "sleeping"]);
+export const Ending = z.enum(["found", "ran-its-course", "interrupted", "no-viewers", "sleeping"]);
 export type Ending = z.infer<typeof Ending>;
 
 // Phase 1 has one kind of Pretender; more come in Phase 3.

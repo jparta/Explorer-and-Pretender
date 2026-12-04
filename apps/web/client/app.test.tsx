@@ -140,6 +140,17 @@ describe("the page", () => {
     await testing.waitFor(() => expect(button()).not.toBeNull());
   });
 
+  test("says a Session ended because nobody was watching (S4.16)", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "hi" },
+      { type: "session-end", slot: 0, ending: "no-viewers" },
+    );
+    await testing.waitFor(() => expect(view.container.textContent).toContain("This Session ended because nobody was watching"), WAIT_FOR_TYPING_OPTIONS);
+  });
+
   test("shows the grey box with why the Session ended", async () => {
     const { view, receive } = renderPage();
     await receive(

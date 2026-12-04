@@ -89,12 +89,12 @@ type SessionEvent =
   | { type: "message"; role: Role; text: string; codeword?: string }  // codeword: see §6.3
   | { type: "session-end"; ending: Ending };
 
-type Ending = "found" | "ran-its-course" | "interrupted" | "sleeping";
+type Ending = "found" | "ran-its-course" | "interrupted" | "no-viewers" | "sleeping";
 ```
 
 Each `message` event holds one whole message (D31). The browser opens a message box for the role and types the text into it (§7).
 
-`found`, `ran-its-course` and `interrupted` are the glossary's three endings. `sleeping` means the provider's key limit, or the prepaid credit running out (D59), stopped the Session partway through; the slot shows the sleeping notice below its last message (S6.2).
+`found`, `ran-its-course`, `interrupted` and `no-viewers` are the glossary's four endings. `sleeping` means the provider's key limit, or the prepaid credit running out (D59), stopped the Session partway through; the slot shows the sleeping notice below its last message (S6.2).
 
 ### 4.2 Slot state
 
@@ -208,7 +208,7 @@ sequenceDiagram
   - `watching:{n}` exists;
   - the day's spend in `spend:{date}` is below the cap;
   - `sleeping:{date}` doesn't exist.
-- **Running:** if `presence` has expired, end the Session as interrupted and set the slot to `idle`. Nobody is there to see the ending.
+- **Running:** if `presence` has expired, end the Session as no viewers and set the slot to `idle`. If `presence` can't be checked, end it as interrupted instead, and set the slot to `idle` too.
 - **Intermission:** when its time is over, start the next Session if the slot is watched; otherwise set it to `idle`.
 
 **Starting a Session:**

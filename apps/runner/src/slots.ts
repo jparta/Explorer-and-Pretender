@@ -23,9 +23,9 @@ export type SlotLoopsOptions = {
   log?: Logger;
 };
 
-// Why the runner stopped a Session: nobody was present (or presence couldn't be
-// checked), or the runner is shutting down.
-type StopReason = "absent" | "shutdown";
+// Why the runner stopped a Session: nobody was present, presence couldn't be checked,
+// or the runner is shutting down.
+type StopReason = "absent" | "presence-unknown" | "shutdown";
 
 // A Session that has ended, and why.
 type EndedSession = { sessionId: string; ending: Ending; stopReason?: StopReason };
@@ -184,7 +184,7 @@ export class SlotLoops {
     try {
       present = await this.options.store.isPresent();
     } catch (error) {
-      this.stop(slot, "absent");
+      this.stop(slot, "presence-unknown");
       throw error;
     }
     if (!present) this.stop(slot, "absent");
@@ -219,8 +219,11 @@ export class SlotLoops {
         return "interrupted";
       })
       .then((ending) => {
-        this.log.info("Session ended", { slot: slotIndex, sessionId, ending });
-        return this.endSessionAndSetNextState(slotIndex, { sessionId, ending, stopReason: running.stopReason });
+        // The conversation only knows it was stopped. A Session that had already reached
+        // another ending keeps it.
+        const recordedEnding = ending === "interrupted" && running.stopReason === "absent" ? "no-viewers" : ending;
+        this.log.info("Session ended", { slot: slotIndex, sessionId, ending: recordedEnding });
+        return this.endSessionAndSetNextState(slotIndex, { sessionId, ending: recordedEnding, stopReason: running.stopReason });
       });
     await announced;
   }
@@ -235,7 +238,7 @@ export class SlotLoops {
       // Safe to repeat: a retry may find that the earlier try got as far as session-end.
       await store.endSessionUnlessEnded(endedSession.sessionId, endedSession.ending);
       if (endedSession.ending === "sleeping") await store.setSleeping(utcDate(new Date(nowMs())));
-      if (endedSession.stopReason === "absent") void this.setSlotState(slotIndex, { state: "idle" });
+      if (endedSession.stopReason === "absent" || endedSession.stopReason === "presence-unknown") void this.setSlotState(slotIndex, { state: "idle" });
       else if (endedSession.stopReason !== "shutdown" && (await this.isMachineSleeping())) void this.setSlotState(slotIndex, { state: "sleeping" });
       else void this.setSlotState(slotIndex, this.intermissionStartingNow(endedSession.sessionId));
     } catch (error) {

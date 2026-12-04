@@ -262,12 +262,12 @@ describe("ending", () => {
     expect(await slotState(0)).toEqual({ state: "running", sessionId: "s2" });
   });
 
-  test("nobody present: the Session ends as interrupted and the slot goes idle (S2.7)", async () => {
+  test("nobody present: the Session ends as no-viewers and the slot goes idle (S2.7)", async () => {
     await clearPresent();
     await slots.tickAll();
     await slots.whenSessionEnded(0);
     expect(sessions[0]!.signal.aborted).toBe(true);
-    expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "interrupted" });
+    expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "no-viewers" });
     expect(await slotState(0)).toEqual({ state: "idle" });
   });
 
@@ -291,13 +291,15 @@ describe("ending", () => {
     expect(sessions[0]!.signal.aborted).toBe(false);
   });
 
-  test("presence that can't be checked stops the Session at once", async () => {
+  test("presence that can't be checked stops the Session at once, as interrupted: whether anyone watched isn't known", async () => {
     store.isPresent = async () => {
       throw new Error("Valkey unreachable");
     };
     await slots.tickAll();
     await slots.whenSessionEnded(0);
     expect(sessions[0]!.signal.aborted).toBe(true);
+    expect((await streamEvents("s1")).at(-1)).toEqual({ type: "session-end", ending: "interrupted" });
+    expect(await slotState(0)).toEqual({ state: "idle" });
   });
 
   test("a Session that fails, such as a write to Valkey failing, is logged with its stack and recorded as interrupted", async () => {

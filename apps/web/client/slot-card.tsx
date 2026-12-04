@@ -11,6 +11,7 @@ const AT_EDGE_PX = 4; // this close to an edge of the chat counts as at it
 const ENDING_TEXT: Partial<Record<Ending, string>> = {
   "ran-its-course": "This Session has run its course",
   interrupted: "This Session was unexpectedly interrupted",
+  "no-viewers": "This Session ended because nobody was watching",
 };
 
 export const SlotCard = memo(function SlotCard({ slot, view }: { slot: SlotStateWithSession; view: SlotView }) {
