@@ -181,6 +181,25 @@ describe("callModel", () => {
     expect(await call()).toMatchObject({ ok: false, reason: "failed" });
   });
 
+  test("a refused answer says what the provider gave as the reason", async () => {
+    respond = () =>
+      Response.json({
+        id: "gen-1",
+        object: "chat.completion",
+        choices: [{ index: 0, message: { role: "assistant", content: null, refusal: "This request was blocked." }, finish_reason: "content_filter" }],
+        usage: { cost: 0.001 },
+      });
+    const result = await call();
+    expect(result).toMatchObject({ ok: false, reason: "failed" });
+    expect(!result.ok && result.errorMessage).toContain("This request was blocked.");
+  });
+
+  test("a failure says how long the provider asked to wait", async () => {
+    respond = () => new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
+    const result = await call();
+    expect(!result.ok && result.errorMessage).toContain("Retry-After 30 s");
+  });
+
   test("passes on how long a refusal asks to wait before retrying", async () => {
     respond = () => new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
     expect(await call()).toMatchObject({ ok: false, reason: "failed", retryAfterSeconds: 30 });

@@ -123,13 +123,17 @@ export async function callModel(request: {
   if (choice?.finish_reason === ("error" as string)) {
     return { ok: false, reason: "failed", errorMessage: "the provider ended the answer with an error (finish_reason error)", costDollars, ...isCostEstimatedField, ...tokenCounts };
   }
+  // A refusal gives its reason in a field of its own (OpenRouter passes it on), which
+  // otherwise isn't seen anywhere.
+  const refusal = (choice?.message as { refusal?: string | null } | undefined)?.refusal;
+  const refusalText = refusal ? `: ${refusal}` : "";
   if (text === "") {
-    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
+    return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   const answerParts = request.answerFields ? readAnswerParts(text, request.answerFields) : undefined;
   // An answer cut off at the cap ends mid-JSON, so it lands here too and is retried.
   if (answerParts === null) {
-    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.viewersOnly} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
+    return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.viewersOnly} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
@@ -164,7 +168,8 @@ function toFailedResult(error: unknown, costDollarsIfUnknown: number): ModelResu
     // The package's message usually starts with the status already.
     const message = error.message.startsWith(String(error.status)) ? error.message : `${error.status} ${error.message}`;
     const retryAfterSeconds = readRetryAfterSeconds(error.headers);
-    return { ok: false, reason, errorMessage: message, costDollars: 0, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
+    const retryAfterText = retryAfterSeconds === undefined ? "" : ` (Retry-After ${retryAfterSeconds} s)`;
+    return { ok: false, reason, errorMessage: message + retryAfterText, costDollars: 0, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }) };
   }
   // No HTTP status. A failed connection counts as nothing, like a refusal. Anything else
   // (a timeout, a stop, an answer that can't be read) may have reached the model and be
