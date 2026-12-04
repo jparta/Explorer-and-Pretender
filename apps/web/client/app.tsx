@@ -6,12 +6,41 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { Carousel } from "./carousel.tsx";
 import { initialFocusedSlot } from "./carousel-order.ts";
 import { connectToEvents, type EventSourceLike } from "./connection.ts";
-import { advancePage, applySseEvent, emptyPage, type PageState } from "./page-state.ts";
+import { advancePage, applySseEvent, type PageState, pageResumingAt, resumeCursor, placesToSave } from "./page-state.ts";
+import type { SavedPlace } from "./slot-view.ts";
 import { SlotCard } from "./slot-card.tsx";
 
 const SETTINGS_REFRESH_MS = 30_000; // D87
 const SETTINGS_RETRY_MS = 2_000; // until the first answer, without which nothing is typed
 const SHOW_CONNECTION_LOST_AFTER_MS = 3_000;
+const SAVED_PLACES_STORAGE_KEY = "saved-places"; // in the tab's own storage (D92)
+
+// Storage can be missing or refuse (a private window, blocked site data); then a reload
+// starts each Session from its beginning, as before D92.
+// A Session ID with the cursor's own separators in it would garble the cursor.
+const isSavedPlaceOrNull = (place: unknown): place is SavedPlace | null =>
+  place === null ||
+  (typeof place === "object" &&
+    typeof (place as SavedPlace).sessionId === "string" &&
+    /^[^:@;]+$/.test((place as SavedPlace).sessionId) &&
+    Number.isInteger((place as SavedPlace).typedChars));
+
+function readSavedPlaces(): (SavedPlace | null)[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(SAVED_PLACES_STORAGE_KEY) ?? "[]");
+    return Array.isArray(saved) && saved.every(isSavedPlaceOrNull) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeSavedPlaces(places: (SavedPlace | null)[]) {
+  try {
+    sessionStorage.setItem(SAVED_PLACES_STORAGE_KEY, JSON.stringify(places));
+  } catch (error) {
+    console.warn("place not saved", error);
+  }
+}
 
 type PageAction =
   | { type: "event"; event: SseEvent }
@@ -20,18 +49,22 @@ type PageAction =
 
 function updatePage(page: PageState, action: PageAction): PageState {
   if (action.type === "event") return applySseEvent(page, action.event);
-  if (action.type === "start-over") return emptyPage;
+  // The server sends everything again; each slot picks up where it was (D92).
+  if (action.type === "start-over") return pageResumingAt(placesToSave(page));
   return advancePage(page, action.elapsedMs, action.revealRateCharsPerSecond);
 }
 
 type AppProps = {
-  openEventSource: () => EventSourceLike;
+  // cursor: the Sessions to get from their start, after a reload (D92).
+  openEventSource: (cursor: string | undefined) => EventSourceLike;
   fetchSettings: () => Promise<unknown>;
   sendPresence: (focusedSlot: number) => void;
 };
 
 export function App({ openEventSource, fetchSettings, sendPresence }: AppProps) {
-  const [page, dispatch] = useReducer(updatePage, emptyPage);
+  const [page, dispatch] = useReducer(updatePage, undefined, () => pageResumingAt(readSavedPlaces()));
+  const latestPage = useRef(page);
+  latestPage.current = page;
   const [chosenSlot, setChosenSlot] = useState<number>();
   const [isConnectionLost, setIsConnectionLost] = useState(false);
   const pageSettings = useRef<PageSettings>(undefined);
@@ -44,7 +77,7 @@ export function App({ openEventSource, fetchSettings, sendPresence }: AppProps) 
   useEffect(() => {
     let showConnectionLostTimer: ReturnType<typeof setTimeout> | undefined;
     const close = connectToEvents({
-      openEventSource,
+      openEventSource: () => openEventSource(resumeCursor(latestPage.current)),
       onEvent: (event) => dispatch({ type: "event", event }),
       onStartOver: () => dispatch({ type: "start-over" }),
       onConnectedChange: (isConnected) => {
@@ -85,6 +118,13 @@ export function App({ openEventSource, fetchSettings, sendPresence }: AppProps) 
       clearTimeout(timer);
     };
   }, [fetchSettings]);
+
+  // Saved when the page is left, a reload included; pagehide also fires where unload doesn't.
+  useEffect(() => {
+    const savePlaces = () => writeSavedPlaces(placesToSave(latestPage.current));
+    window.addEventListener("pagehide", savePlaces);
+    return () => window.removeEventListener("pagehide", savePlaces);
+  }, []);
 
   // Moves typing and endings along, once per frame; a hidden tab gets no frames (D89).
   useEffect(() => {

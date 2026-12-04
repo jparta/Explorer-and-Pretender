@@ -1,7 +1,8 @@
 // The whole page's state: SSE events and time in, what each card should show out.
 import { describe, expect, test } from "bun:test";
 import type { SlotState, SseEvent } from "@exhibition/shared/events";
-import { advancePage, applySseEvent, cardMode, emptyPage, type PageState } from "./page-state.ts";
+import { advancePage, applySseEvent, cardMode, emptyPage, type PageState, pageResumingAt, placesToSave, resumeCursor } from "./page-state.ts";
+import { parseCursor } from "../server/cursor.ts";
 
 const RATES_CHARS_PER_SECOND = { explorer: 1000, pretender: 1000 };
 const slots = (...states: SlotState[]): SseEvent => ({ type: "slots", slots: states.map((state) => ({ state })) });
@@ -77,5 +78,33 @@ describe("page state", () => {
       const done = after(apply(slots("idle", "running"), start, message, end(ending)), 20_000);
       expect(advancePage(done, 100, RATES_CHARS_PER_SECOND)).toBe(done);
     }
+  });
+
+  describe("a reload keeps your place (D92)", () => {
+    const shown = (page: PageState, slot: number) => page.slotViews[slot]!.session?.messages.map((m) => m.text.slice(0, m.shownChars));
+    const hello: SseEvent = { type: "message", slot: 1, role: "explorer", text: "hello" };
+    const world: SseEvent = { type: "message", slot: 1, role: "pretender", text: "world" };
+
+    test("says how far each slot's Session has been typed", () => {
+      const page = after(apply(slots("idle", "running"), start, hello, world), 3_000);
+      expect(placesToSave(page)).toEqual([null, { sessionId: "a", typedChars: 10 }]);
+    });
+
+    test("shows the same Session up to the saved place at once, without the waiting cursor, then types on", () => {
+      const page = [slots("idle", "running"), start, hello, world].reduce(applySseEvent, pageResumingAt([null, { sessionId: "a", typedChars: 7 }]));
+      expect(shown(page, 1)).toEqual(["hello", "wo"]);
+      expect(modeOf(page, 1)).toBe("session");
+      expect(shown(after(page, 100), 1)).toEqual(["hello", "world"]);
+    });
+
+    test("asks for each saved Session from its start, in a cursor the server reads", () => {
+      const cursorText = resumeCursor(pageResumingAt([null, { sessionId: "a", typedChars: 7 }]));
+      expect(parseCursor(cursorText ?? "", 2)).toEqual([undefined, { sessionId: "a", lastId: "0-0" }]);
+    });
+
+    test("starts a different Session from its beginning", () => {
+      const page = [slots("idle", "running"), start, hello].reduce(applySseEvent, pageResumingAt([null, { sessionId: "b", typedChars: 7 }]));
+      expect(shown(page, 1)).toEqual([""]);
+    });
   });
 });

@@ -9,7 +9,10 @@ import type { EventSourceLike } from "./connection.ts";
 GlobalRegistrator.register();
 const testing = await import("@testing-library/react");
 const { App } = await import("./app.tsx");
-afterEach(() => testing.cleanup());
+afterEach(() => {
+  testing.cleanup();
+  sessionStorage.clear(); // the reload test saves places there
+});
 afterAll(async () => {
   await Bun.sleep(20); // let React finish what it scheduled while there is still a window
   await GlobalRegistrator.unregister();
@@ -20,9 +23,11 @@ const WAIT_FOR_TYPING_OPTIONS = { timeout: 4_000 }; // typing starts only after 
 function renderPage({ charsPerSecond = 100_000 } = {}) {
   let source!: EventSourceLike;
   const presence: number[] = [];
+  const cursorsSent: (string | undefined)[] = [];
   const view = testing.render(
     <App
-      openEventSource={() => {
+      openEventSource={(cursor) => {
+        cursorsSent.push(cursor);
         source = { readyState: 1, onopen: null, onerror: null, onmessage: null, close: () => {} };
         return source;
       }}
@@ -34,7 +39,7 @@ function renderPage({ charsPerSecond = 100_000 } = {}) {
     for (const event of events) source.onmessage?.({ data: JSON.stringify(event) });
   };
   const receive = (...events: SseEvent[]) => testing.act(() => send(...events));
-  return { view, receive, send, presence };
+  return { view, receive, send, presence, cursorsSent };
 }
 
 describe("the page", () => {
@@ -120,6 +125,30 @@ describe("the page", () => {
       { type: "message", slot: 0, role: "explorer", text: "a long enough message" },
     );
     await testing.waitFor(() => expect(cursor()?.classList.contains("solid")).toBe(true), WAIT_FOR_TYPING_OPTIONS);
+  });
+
+  test("after a reload, shows the Session up to where it had been typed (D92)", async () => {
+    const events: SseEvent[] = [
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { type: "session-start", sessionId: "a", slot: 0, kind: "terminal" },
+      { type: "message", slot: 0, role: "explorer", text: "cat notes.txt" },
+    ];
+    const first = renderPage();
+    await first.receive(...events);
+    await testing.waitFor(() => expect(first.view.container.textContent).toContain("cat notes.txt"), WAIT_FOR_TYPING_OPTIONS);
+    window.dispatchEvent(new Event("pagehide"));
+    testing.cleanup();
+
+    const reloaded = renderPage({ charsPerSecond: 1 }); // too slow to type it again in time
+    // It asks for the whole Session, from before its first entry, so that it can be scrolled back through.
+    expect(reloaded.cursorsSent).toEqual(["0:a@0-0"]);
+    await reloaded.receive(...events);
+    await testing.waitFor(() => expect(reloaded.view.container.textContent).toContain("cat notes.txt"), { timeout: 500 });
+  });
+
+  test("ignores saved places it can't read", () => {
+    sessionStorage.setItem("saved-places", JSON.stringify([{ sessionId: 5 }, "a", { sessionId: "b;1:x@0-0", typedChars: 1 }]));
+    expect(renderPage().cursorsSent).toEqual([undefined]);
   });
 
   test("offers the latest text only when new text arrived while scrolled up", async () => {

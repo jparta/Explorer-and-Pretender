@@ -145,6 +145,8 @@ Each SSE message carries one `SseEvent` as JSON in its `data:` field. Its `id:` 
 
 When the connection drops, the browser reconnects by itself and sends the last cursor back as `Last-Event-ID`. One connection carries three Session streams, so the cursor has to name a position in each.
 
+A reloaded page can't set `Last-Event-ID`, so it sends a cursor in the address instead, `GET /events?cursor=…`, naming each Session it was showing from before its first entry (`@0-0`). It then gets each of those Sessions whole, to scroll back through, and shows them at once up to where it had typed (D92, D101). The header wins when both are sent.
+
 On every connection, the web server first sends the `slots` stream's last entry, every slot's current state. Then, per slot:
 
 - **The same Session is still running:** the entries after the cursor's position. This is the *catch-up read*.

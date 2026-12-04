@@ -23,6 +23,7 @@ The endpoints and the SSE cursor are in the architecture ([§5 HTTP endpoints](.
 | D81 | Limits per client address; presence is not tied to a connection |
 | D73 | The server first, with a test page; the React front end afterwards |
 | D87 | The page reads the reveal rates from `GET /settings` |
+| D101 | A reloaded page sends its cursor in the address, `?cursor=`, when it has no `Last-Event-ID` |
 | D88 | Bun serves the imported page |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
@@ -91,12 +92,12 @@ The handler works in four steps:
 
 1. **It subscribes to the reader loop:** it adds itself to the loop's list of listeners, so the loop passes it every new entry from now on. It doesn't send these to the browser yet; it keeps them in a list of its own, the *held* entries.
 2. **It sends every slot's state:** the `slots` stream's last entry, read with `XREVRANGE slots + - COUNT 1` on the commands connection.
-3. **It catches each slot up,** with `XRANGE` on the commands connection, from the cursor the browser sent back in its `Last-Event-ID` header, if any. What it sends follows the three cases of [architecture §5.1 The SSE stream](../architecture.md#51-the-sse-stream).
+3. **It catches each slot up,** with `XRANGE` on the commands connection, from the cursor the browser sent back in its `Last-Event-ID` header, or else in the address (`?cursor=`, sent by a reloaded page, D101), if any. What it sends follows the three cases of [architecture §5.1 The SSE stream](../architecture.md#51-the-sse-stream).
 4. **It sends the held entries, then each new one as it arrives.**
 
 An entry that arrives in Valkey after the handler subscribed but before its catch-up read finished is in *both* lists: the catch-up read returns it, and the reader loop passed it on too. Those are the possible repeats. The handler skips them by comparing stream IDs: within one stream, IDs only grow, so it keeps the ID of the last entry it sent from each stream (`slots` and each Session's), and skips any entry whose ID isn't newer. Nothing can be missing either: every entry written after the handler subscribed reaches it through the reader loop.
 
-**The cursor** in each message's `id:` field names, per slot, the Session shown and the last entry sent, for example `0:9f2c@1763045000000-0;1:a71b@1763045012345-3;2:-`. The handler ignores a cursor's parts for slots at or past the slot count, and uses the rest: slots may have been removed since the cursor was written, and a huge slot number must not make the server build a huge cursor. A cursor it can't parse, including one with a stream ID too large for Valkey, is treated as none, so the browser gets what a new viewer gets, and the handler logs a warning. Refusing the connection instead would leave the browser stuck: `EventSource` stops reconnecting after an error response, and it would send the same cursor again anyway.
+**The cursor** in each message's `id:` field, which the browser sends back as `Last-Event-ID` (or a reloaded page as `?cursor=`, D101), names, per slot, the Session shown and the last entry sent, for example `0:9f2c@1763045000000-0;1:a71b@1763045012345-3;2:-`. The handler ignores a cursor's parts for slots at or past the slot count, and uses the rest: slots may have been removed since the cursor was written, and a huge slot number must not make the server build a huge cursor. A cursor it can't parse, including one with a stream ID too large for Valkey, is treated as none, so the browser gets what a new viewer gets, and the handler logs a warning. Refusing the connection instead would leave the browser stuck: `EventSource` stops reconnecting after an error response, and it would send the same cursor again anyway.
 
 **Each message** carries one `SseEvent` as JSON ([architecture §4.3 What the browser receives](../architecture.md#43-what-the-browser-receives)): a Session event tagged with its slot, or every slot's state. The page checks it against the shared schema.
 

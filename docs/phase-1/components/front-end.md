@@ -10,10 +10,11 @@ The React page that shows the slots ([architecture §10 Front end](../architectu
 | D83 | Our own carousel on CSS scroll-snap |
 | D84 | Tests in `bun test` with happy-dom and Testing Library |
 | D85 | Desktop screens only |
-| D86 | After a refused connection, reconnect as a new viewer |
+| D86, D101 | After a refused connection, reconnect with a cursor in the address, keeping each slot's place |
 | D87 | The page reads the reveal rates from `GET /settings`, every 30 s |
 | D88 | Bun serves the imported page; its files bypass the per-address limits |
 | D89 | A hidden tab's display waits and holds later Sessions |
+| D92, D101 | A reload keeps your place, getting its Sessions whole by a cursor in the address |
 
 The rest of this doc is my own choices, each with its reason.
 
@@ -25,6 +26,8 @@ The page keeps one *view* per slot: the Session it is showing, how far that Sess
 - **advancing time**, which types more text and moves an ending along.
 
 **The view lags behind the server.** The runner waits for each reveal (D66), but a browser can still be behind, for example after its tab was in the background. So the next Session's events can arrive while the previous one is still typing. They are held, and the next Session takes the card only once the previous one has faded to black and its intermission has been shown long enough (S2.8), or, after a *sleeping* ending, once its notice is on screen. Nothing is skipped or hurried (S4.11).
+
+**A reload keeps your place (D92, D101).** When the page is left, a reload included (the `pagehide` event), it saves how far each slot's Session has been typed in the tab's own storage. The reloaded page asks the server for those Sessions from their start ([architecture §5.1](../architecture.md#51-the-sse-stream)) and shows each one at once up to that place, without the waiting cursor, then types on. A new connection after a lost one does the same. If the slot has moved on, the rest of the saved Session comes first, as for any reconnect, while its stream is still there. Without the tab's storage, as in some private windows, a reload starts from the latest message, as before.
 
 **Waiting for the first message.** Nothing of a Session is typed until the card has shown the waiting cursor long enough (S4.6); time it showed before the Session arrived counts. This applies to every Session, also one a new visitor joins halfway. The runner counts the first message's reveal from when it writes it, so when the first answer comes quicker than the cursor's minimum, the page falls a little behind; a shorter intermission on screen makes it up.
 
@@ -71,10 +74,10 @@ The carousel (D83) has one card per slot. It loops by **reordering the cards aro
 
 ## 4. Connection
 
-The browser's `EventSource` reconnects a dropped connection by itself and resumes from its position (S4.12). After an error answer, such as a `429`, it gives up. The page then opens a new one, which gets what a new viewer gets (D86):
+The browser's `EventSource` reconnects a dropped connection by itself and resumes from its position (S4.12). After an error answer, such as a `429`, it gives up. The page then opens a new one, which names the Sessions it was showing, as after a reload (D86, D101):
 
 - The pause before it doubles while attempts keep failing, up to a maximum, so a limited browser doesn't keep itself limited.
-- What the page shows stays until the new connection delivers its first event; then every view is dropped.
+- What the page shows stays until the new connection delivers its first event; then every view starts again, each at its saved place.
 - An event that fails the shared schema is skipped with a warning in the console.
 
 After a few seconds without a connection the header says "reconnecting…". Shorter gaps, such as a rollout's, pass unmentioned.

@@ -8,7 +8,8 @@ import "@fontsource/quicksand/latin-600.css";
 import "./styles.css";
 
 // EventSource's handlers take arguments that the page doesn't use, hence the cast.
-const openEventSource = () => new EventSource("/events") as unknown as EventSourceLike;
+const openEventSource = (cursor: string | undefined) =>
+  new EventSource(cursor ? `/events?cursor=${encodeURIComponent(cursor)}` : "/events") as unknown as EventSourceLike;
 
 const fetchSettings = async () => {
   const response = await fetch("/settings");

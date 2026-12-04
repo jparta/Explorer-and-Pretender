@@ -18,9 +18,14 @@ export const messageLengthChars = (message: Pick<ViewMessage, "commentary" | "te
 // shown: the ending is on screen; fading: the card is fading; black: it has faded.
 export type EndingPhase = "shown" | "fading" | "black";
 
+// How far a slot's Session had been typed when the page was left, so that a reload can
+// show it up to there at once (D92).
+export type SavedPlace = { sessionId: string; typedChars: number };
+
 export type SessionView = {
   sessionId: string;
   messages: ViewMessage[];
+  charsToShowAtOnce: number; // what is left of a saved place: shown untyped as messages arrive
   nextCharFraction: number; // the typed fraction of the next character
   ending?: Ending;
   endingPhase?: EndingPhase; // set once every message is typed
@@ -29,6 +34,7 @@ export type SessionView = {
 
 export type SlotView = {
   session?: SessionView;
+  savedPlace?: SavedPlace; // from before a reload, for the Session it names
   // Events of later Sessions, held until the shown one's ending is done.
   heldEvents: SessionEvent[];
   intermissionShownMs: number; // since the shown Session faded
@@ -50,7 +56,10 @@ export const isWaitingForFirstText = (session: SessionView) =>
 const canNextSessionTakeCard = (view: SlotView) =>
   view.session !== undefined && isEndingDone(view.session) && (view.session.ending === "sleeping" || isIntermissionShownLongEnough(view));
 
-const newSession = (sessionId: string): SessionView => ({ sessionId, messages: [], nextCharFraction: 0, endingElapsedMs: 0 });
+const newSession = (sessionId: string, charsToShowAtOnce: number): SessionView => ({ sessionId, messages: [], charsToShowAtOnce, nextCharFraction: 0, endingElapsedMs: 0 });
+
+export const placeTypedSoFar = (view: SlotView): SavedPlace | null =>
+  view.session ? { sessionId: view.session.sessionId, typedChars: view.session.messages.reduce((total, message) => total + message.shownChars, 0) } : null;
 
 export function applySessionEvent(view: SlotView, event: SessionEvent): SlotView {
   const { session } = view;
@@ -60,12 +69,16 @@ export function applySessionEvent(view: SlotView, event: SessionEvent): SlotView
     // An ended Session keeps the card until its text, ending and intermission have been shown.
     const mustHoldNextSession = session?.ending !== undefined && !canNextSessionTakeCard(view);
     if (mustHoldNextSession) return { ...view, heldEvents: [event] };
-    return { ...view, session: newSession(event.sessionId), intermissionShownMs: 0 };
+    const charsToShowAtOnce = view.savedPlace?.sessionId === event.sessionId ? view.savedPlace.typedChars : 0;
+    return { ...view, session: newSession(event.sessionId, charsToShowAtOnce), savedPlace: undefined, intermissionShownMs: 0 };
   }
   if (!session) return view;
   if (event.type === "session-end") return { ...view, session: { ...session, ending: event.ending } };
   const message = { role: event.role, commentary: event.commentary, text: event.text, codephrase: event.codephrase, shownChars: 0 };
-  return { ...view, session: { ...session, messages: [...session.messages, message] } };
+  // Messages arrive in order, so earlier ones are already whole when this one takes its share.
+  message.shownChars = Math.min(messageLengthChars(message), session.charsToShowAtOnce);
+  const charsToShowAtOnce = session.charsToShowAtOnce - message.shownChars;
+  return { ...view, session: { ...session, messages: [...session.messages, message], charsToShowAtOnce } };
 }
 
 // isCursorShown: whether the card shows the waiting cursor now, so that its time counts.

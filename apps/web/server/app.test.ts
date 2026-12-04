@@ -73,10 +73,10 @@ const startSession = (sessionId: string, slot: number) =>
 const message = (text: string): SessionEvent => ({ type: "message", role: "explorer", text });
 
 // Opens /events and collects its SSE messages: each one's id and parsed data.
-function openEvents(lastEventId?: string) {
+function openEvents(lastEventId?: string, path = "/events") {
   const messages: { id: string; data: unknown }[] = [];
   const done = (async () => {
-    const response = await web.app.request("/events", lastEventId ? { headers: { "Last-Event-ID": lastEventId } } : {});
+    const response = await web.app.request(path, lastEventId ? { headers: { "Last-Event-ID": lastEventId } } : {});
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let buffer = "";
@@ -126,6 +126,21 @@ describe("GET /events", () => {
     const id = await write(sessionKey("s1"), message("live"));
     expect((await events.waitFor(3))[2]).toEqual({ ...message("live"), slot: 0 });
     expect(events.messages[2]!.id).toBe(`0:s1@${id};1:-`);
+  });
+
+  test("a reloaded page that names its Session in the address from the first entry gets all of it (D92)", async () => {
+    await startSession("s1", 0);
+    await write(sessionKey("s1"), message("first"));
+    await write(sessionKey("s1"), message("latest"));
+    await writeSlotStates([{ state: "running", sessionId: "s1" }]);
+    await startServer();
+    const events = openEvents(undefined, `/events?cursor=${encodeURIComponent("0:s1@0-0")}`);
+    expect(await events.waitFor(4)).toEqual([
+      { type: "slots", slots: [{ state: "running", sessionId: "s1" }] },
+      { type: "session-start", sessionId: "s1", slot: 0, kind: "terminal" },
+      { ...message("first"), slot: 0 },
+      { ...message("latest"), slot: 0 },
+    ]);
   });
 
   test("a reconnect with a cursor gets exactly what it missed", async () => {

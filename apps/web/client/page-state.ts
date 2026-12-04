@@ -6,15 +6,35 @@ import {
   emptySlotView,
   isIntermissionShownLongEnough,
   isWaitingForFirstText,
+  type SavedPlace,
   type SlotView,
+  placeTypedSoFar,
 } from "./slot-view.ts";
 
-export type PageState = { slotStates: SlotStateWithSession[]; slotViews: SlotView[] };
-export const emptyPage: PageState = { slotStates: [], slotViews: [] };
+// savedPlacesBySlot: how far each slot had been typed before a reload, until its slot view exists (D92).
+export type PageState = { slotStates: SlotStateWithSession[]; slotViews: SlotView[]; savedPlacesBySlot: (SavedPlace | null)[] };
+export const emptyPage: PageState = { slotStates: [], slotViews: [], savedPlacesBySlot: [] };
+
+export const pageResumingAt = (savedPlacesBySlot: (SavedPlace | null)[]): PageState => ({ ...emptyPage, savedPlacesBySlot });
+
+// Where each slot is now, to save when the page is left; before the slot views exist, the
+// places saved before a reload.
+export const placesToSave = (page: PageState): (SavedPlace | null)[] =>
+  page.slotViews.length > 0 ? page.slotViews.map(placeTypedSoFar) : page.savedPlacesBySlot;
+
+// The cursor that asks the server for each saved Session from before its first entry, so a
+// reloaded page gets all of it to scroll back through (D92). In the server's cursor format
+// (architecture 5.1); undefined when there is nothing to resume.
+export function resumeCursor(page: PageState): string | undefined {
+  const places = placesToSave(page);
+  if (!places.some((place) => place)) return undefined;
+  return places.map((place, slot) => `${slot}:${place ? `${place.sessionId}@0-0` : "-"}`).join(";");
+}
 
 export function applySseEvent(page: PageState, event: SseEvent): PageState {
   if (event.type === "slots") {
-    return { slotStates: event.slots, slotViews: event.slots.map((_, slot) => page.slotViews[slot] ?? emptySlotView) };
+    const newSlotView = (slot: number): SlotView => ({ ...emptySlotView, savedPlace: page.savedPlacesBySlot[slot] ?? undefined });
+    return { ...page, slotStates: event.slots, slotViews: event.slots.map((_, slot) => page.slotViews[slot] ?? newSlotView(slot)) };
   }
   const view = page.slotViews[event.slot];
   if (!view) return page;

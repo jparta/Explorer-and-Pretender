@@ -77,7 +77,9 @@ export function createApp(options: {
       const keepAlive = setInterval(() => void stream.write(": keep-alive\n\n"), options.keepAliveMs);
       log.info("SSE connection opened", { open: closeFunctions.size });
       try {
-        await handler.start(c.req.header("Last-Event-ID"));
+        // A reloaded page names its Sessions in the address, since a new EventSource can't set
+        // Last-Event-ID (D92); the browser's own reconnects send the header, which wins.
+        await handler.start(c.req.header("Last-Event-ID") ?? c.req.query("cursor"));
         await closed;
       } catch (error) {
         // The browser reconnects, and its catch-up starts over.

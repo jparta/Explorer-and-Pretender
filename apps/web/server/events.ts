@@ -26,7 +26,8 @@ export class ConnectionHandler {
     private readonly options: { commandsClient: RedisClient; reader: ReaderLoop; send: SendMessage; log: Logger },
   ) {}
 
-  // Steps 1–4 of section 2.3. lastEventId is the cursor the browser sent back, if any.
+  // Steps 1–4 of section 2.3. lastEventId is the cursor the browser sent back, in Last-Event-ID
+  // or, after a reload, in the address (D92); undefined if none.
   async start(lastEventId: string | undefined): Promise<void> {
     // 1. Subscribe first, holding the new entries until the catch-up has been sent.
     this.unsubscribe = this.options.reader.subscribe((entry) => {
@@ -60,7 +61,7 @@ export class ConnectionHandler {
     this.unsubscribe();
   }
 
-  // The cursor the browser sent as Last-Event-ID; none if it sent none or it can't be read.
+  // The cursor the browser sent back; none if it sent none or it can't be read.
   private readBrowserCursor(lastEventId: string | undefined, slotCount: number): Cursor {
     if (!lastEventId) return [];
     const parsed = parseCursor(lastEventId, slotCount);

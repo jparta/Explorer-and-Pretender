@@ -57,6 +57,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S4.15** *Found:* as the Explorer types the Codephrase, it shimmers gold, the shimmer growing with each character. In step, the same characters light up wherever the Codephrase appeared earlier in the Pretender's messages. The shimmer stays as long as the Codephrase is on screen.
 - **S4.16** *Ran its course*, *interrupted* and *no viewers* are shown in a grey box, distinct from the message boxes, horizontally centred directly below the last message and scrolling with the chat. The box says why the Session ended: "This Session has run its course", "This Session was unexpectedly interrupted" or "This Session ended because nobody was watching".
 - **S4.17** After the Codephrase is found, the shimmer lingers, then the slot fades to black in a few discrete steps, like old adventure games, before the next Session starts. The other endings fade the same way, once the grey box has been readable for a moment. With reduced motion turned on in the operating system, the shimmer stays still and the slot turns black in one step instead. During the intermission, the black slot shows a centred grey box, straight-edged and level, saying "intermission".
+- **S4.18** A reload in the same tab keeps the viewer's place: each Session still shown is there at once up to where it had been typed, and can be scrolled back through (D92).
 
 ## 5. Constraints
 
