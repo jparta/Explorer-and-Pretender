@@ -14,6 +14,7 @@ const setup: SessionSetup = {
   revealRateCharsPerSecond: { explorer: 10, pretender: 40 },
   maxAttempts: 3,
   retryWaitMs: 1_000,
+  retryWaitJitterMs: 250,
   maxRetryWaitMs: 60_000,
 };
 
@@ -25,6 +26,7 @@ async function runScriptedSession(
     setup?: Partial<SessionSetup>;
     addSpend?: (role: string, isCostEstimated: boolean) => void; generationMs?: number;
     signal?: AbortSignal;
+    randomFraction?: () => number;
     write?: (event: MessageEvent) => Promise<void>;
   } = {},
 ) {
@@ -50,6 +52,8 @@ async function runScriptedSession(
         options.addSpend?.(role, isCostEstimated);
       },
       nowMs: () => clockMs,
+      // In the middle by default, so a retry wait has no jitter.
+      randomFraction: options.randomFraction ?? (() => 0.5),
       sleep: async (ms, signal) => {
         if (signal.aborted) throw signal.reason;
         clockMs += ms;
@@ -297,7 +301,7 @@ describe("runSession", () => {
     expect(written[1]!.atMs - written[0]!.atMs).toBe(5_000);
   });
 
-  test("retries a failed call, waiting between tries", async () => {
+  test("retries a failed call, waiting twice as long before each further try", async () => {
     // The Pretender's first answer fails twice, then succeeds on the third try.
     let failuresLeft = 2;
     const { ending, calls } = await runScriptedSession((role, call) => {
@@ -310,7 +314,26 @@ describe("runSession", () => {
     expect(ending).toBe("ran-its-course");
     expect(calls.slice(1, 4).map((c) => c.role)).toEqual(["pretender", "pretender", "pretender"]);
     expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.retryWaitMs);
-    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(setup.retryWaitMs);
+    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.retryWaitMs);
+  });
+
+  test.each([
+    [0, -250],
+    [1, 250],
+  ])("spreads each retry wait by up to the jitter either way (random fraction %p)", async (fraction, jitterMs) => {
+    let failuresLeft = 2;
+    const { calls } = await runScriptedSession(
+      (role, call) => {
+        if (role === "pretender" && failuresLeft > 0) {
+          failuresLeft--;
+          return failed;
+        }
+        return chatter(role, call);
+      },
+      { randomFraction: () => fraction },
+    );
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.retryWaitMs + jitterMs);
+    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.retryWaitMs + jitterMs);
   });
 
   test("waits as long as the provider asks before retrying", async () => {

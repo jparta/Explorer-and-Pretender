@@ -13,7 +13,8 @@ import type { RunSession } from "./slots.ts";
 import type { ValkeyStore } from "./store.ts";
 
 const MAX_ATTEMPTS = 3; // tries per message before the Session is interrupted (S2.5)
-const RETRY_WAIT_MS = 2_000; // long enough for a brief provider hiccup to pass, short enough not to show
+const RETRY_WAIT_MS = 2_000; // the first wait: long enough for a brief provider hiccup to pass, short enough not to show
+const RETRY_WAIT_JITTER_MS = 250; // so Sessions that failed together, as on a rate limit, don't all retry at once
 const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watched slot
 
 // The two fields each role answers in; the prompts name them too.
@@ -60,6 +61,7 @@ export function makeRunSession(options: {
         revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
         maxAttempts: MAX_ATTEMPTS,
         retryWaitMs: RETRY_WAIT_MS,
+        retryWaitJitterMs: RETRY_WAIT_JITTER_MS,
         maxRetryWaitMs: MAX_RETRY_WAIT_MS,
       },
       {
@@ -106,6 +108,7 @@ export function makeRunSession(options: {
           log.info("call cost", { slot: slotIndex, sessionId, role, costDollars, isCostEstimated, spendTodayDollars });
         },
         nowMs: Date.now,
+        randomFraction: Math.random,
         sleep: abortableSleep,
       },
       signal,

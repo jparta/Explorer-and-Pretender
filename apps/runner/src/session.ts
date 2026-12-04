@@ -20,7 +20,8 @@ export type SessionSetup = {
   exchangeCap: number;
   revealRateCharsPerSecond: Record<Role, number>;
   maxAttempts: number; // tries per message before the Session is interrupted (S2.5)
-  retryWaitMs: number;
+  retryWaitMs: number; // the first wait; each further one is twice as long
+  retryWaitJitterMs: number; // each wait is moved by up to this much, either way
   maxRetryWaitMs: number; // the longest wait the provider can ask for
 };
 
@@ -29,6 +30,8 @@ export type SessionDeps = {
   write: (event: MessageEvent) => Promise<void>;
   addSpend: (costDollars: number, role: Role, isCostEstimated: boolean) => Promise<void>;
   nowMs: () => number;
+  // A random number from 0 up to 1.
+  randomFraction: () => number;
   // Rejects when the signal is aborted.
   sleep: (ms: number, signal: AbortSignal) => Promise<void>;
 };
@@ -128,7 +131,7 @@ function isCodephraseInCommentary(answer: AnswerParts | undefined, codephrase: s
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { codephrase: string; maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
+  retry: { codephrase: string; maxAttempts: number; retryWaitMs: number; retryWaitJitterMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
 ): Promise<{ kind: "text"; text: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
@@ -149,8 +152,11 @@ async function callModelWithRetries(
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (!result.ok && result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
     if (attempt >= retry.maxAttempts) return { kind: "ending", ending: "interrupted" };
-    // The provider's own wait, when it names one, replaces ours, up to the maximum.
-    const waitMs = result.ok || result.retryAfterSeconds === undefined ? retry.retryWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
+    // The provider's own wait, when it names one, replaces ours, up to the maximum. Ours
+    // doubles with each try, and the jitter keeps Sessions that failed together, as when a
+    // rate limit is hit, from all trying again at the same moment.
+    const backoffWaitMs = retry.retryWaitMs * 2 ** (attempt - 1) + (deps.randomFraction() * 2 - 1) * retry.retryWaitJitterMs;
+    const waitMs = result.ok || result.retryAfterSeconds === undefined ? backoffWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
     await deps.sleep(waitMs, signal);
   }
 }
