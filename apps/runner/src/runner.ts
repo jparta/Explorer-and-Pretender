@@ -13,7 +13,7 @@ import type { RunSession } from "./slots.ts";
 import type { ValkeyStore } from "./store.ts";
 
 const MAX_ATTEMPTS = 3; // tries per message before the Session is interrupted (S2.5)
-const RETRY_WAIT_MS = 2_000; // the first wait: long enough for a brief provider hiccup to pass, short enough not to show
+const FIRST_RETRY_WAIT_MS = 2_000; // long enough for a brief provider hiccup to pass, short enough not to show
 const RETRY_WAIT_JITTER_MS = 250; // so Sessions that failed together, as on a rate limit, don't all retry at once
 const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watched slot
 
@@ -60,7 +60,7 @@ export function makeRunSession(options: {
         exchangeCap: config.exchangeCap,
         revealRateCharsPerSecond: config.sharedSettings.revealRateCharsPerSecond,
         maxAttempts: MAX_ATTEMPTS,
-        retryWaitMs: RETRY_WAIT_MS,
+        firstRetryWaitMs: FIRST_RETRY_WAIT_MS,
         retryWaitJitterMs: RETRY_WAIT_JITTER_MS,
         maxRetryWaitMs: MAX_RETRY_WAIT_MS,
       },
@@ -91,13 +91,13 @@ export function makeRunSession(options: {
             outcome: result.ok ? "ok" : result.reason,
             wasCutOff: result.wasCutOff ?? false,
             durationMs: Date.now() - startedAtMs,
-            answerChars: result.ok ? result.text.length : 0,
+            answerChars: result.ok ? result.modelResponse.length : 0,
             inputTokens,
             outputTokens,
             reasoningTokens,
             costDollars,
             isCostEstimated,
-            ...(config.isMessageTextLogged && result.ok ? { messageText: result.text } : {}),
+            ...(config.isMessageTextLogged && result.ok ? { messageText: result.modelResponse } : {}),
           });
           return result;
         },

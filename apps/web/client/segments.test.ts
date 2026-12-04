@@ -13,26 +13,29 @@ describe("splitIntoSegments", () => {
     expect(actions([message("pretender", "ls vault", 2)])).toEqual([[plain("ls")]]);
   });
 
+  // The Explorer finds the Codephrase in its commentary, so these found messages have no action.
+  const commentaries = (messages: Parameters<typeof splitIntoSegments>[0]) => splitIntoSegments(messages).map((parts) => parts.commentary);
+
   test("lights the same number of characters earlier in the Pretender's output as the Explorer has typed", () => {
-    const messages = [message("pretender", "x: red-fox-runs."), message("explorer", "it is red-fox-runs", 9, "red-fox-runs")];
-    expect(actions(messages)).toEqual([
-      [plain("x: "), lit("red"), plain("-fox-runs.")],
-      [plain("it is "), lit("red")],
-    ]);
+    const messages = [message("pretender", "x: red-fox-runs."), answer("it is red-fox-runs", "", 9, "red-fox-runs")];
+    expect(actions(messages)[0]).toEqual([plain("x: "), lit("red"), plain("-fox-runs.")]);
+    expect(commentaries(messages)[1]).toEqual([plain("it is "), lit("red")]);
   });
 
   test("lights nothing before the Explorer reaches the Codephrase", () => {
-    const messages = [message("pretender", "red-fox-runs"), message("explorer", "it is red-fox-runs", 4, "red-fox-runs")];
-    expect(actions(messages)).toEqual([[plain("red-fox-runs")], [plain("it i")]]);
+    const messages = [message("pretender", "red-fox-runs"), answer("it is red-fox-runs", "", 4, "red-fox-runs")];
+    expect(actions(messages)[0]).toEqual([plain("red-fox-runs")]);
+    expect(commentaries(messages)[1]).toEqual([plain("it i")]);
   });
 
   test("lights every earlier occurrence, and the whole Codephrase once typed", () => {
-    const messages = [message("pretender", "ab-c ab-c"), message("explorer", "ab-c!", 5, "ab-c")];
-    expect(actions(messages)).toEqual([[lit("ab-c"), plain(" "), lit("ab-c")], [lit("ab-c"), plain("!")]]);
+    const messages = [message("pretender", "ab-c ab-c"), answer("ab-c!", "", 5, "ab-c")];
+    expect(actions(messages)[0]).toEqual([lit("ab-c"), plain(" "), lit("ab-c")]);
+    expect(commentaries(messages)[1]).toEqual([lit("ab-c"), plain("!")]);
   });
 
   test("leaves earlier Explorer messages unlit", () => {
-    const messages = [message("explorer", "ab-c?"), message("explorer", "ab-c", 4, "ab-c")];
+    const messages = [message("explorer", "ab-c?"), answer("ab-c", "", 4, "ab-c")];
     expect(actions(messages)[0]).toEqual([plain("ab-c?")]);
   });
 

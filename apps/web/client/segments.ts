@@ -13,12 +13,12 @@ export function splitIntoSegments(messages: Message[]): MessageSegments[] {
   const found = messages[foundIndex];
   const codephrase = found?.codephrase ?? "";
   // How many of the Codephrase's characters the Explorer has typed.
-  const foundIn = found?.commentary ?? found?.text ?? "";
-  const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - foundIn.indexOf(codephrase))) : 0;
+  const commentaryWhichIncludesCodephrase = found?.commentary ?? "";
+  const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - commentaryWhichIncludesCodephrase.indexOf(codephrase))) : 0;
 
   return messages.map((message, index) => {
     const shouldLight = litChars > 0 && (index === foundIndex || (index < foundIndex && message.role === "pretender"));
-    const split = (whole: string, shownChars: number): Segment[] => {
+    const toSegments = (whole: string, shownChars: number): Segment[] => {
       const shown = whole.slice(0, Math.max(0, shownChars));
       if (!shouldLight) return shown ? [{ text: shown, isCodephrase: false }] : [];
 
@@ -33,6 +33,6 @@ export function splitIntoSegments(messages: Message[]): MessageSegments[] {
       return segments;
     };
     const commentaryChars = message.commentary?.length ?? 0;
-    return { commentary: split(message.commentary ?? "", message.shownChars), text: split(message.text, message.shownChars - commentaryChars) };
+    return { commentary: toSegments(message.commentary ?? "", message.shownChars), text: toSegments(message.text, message.shownChars - commentaryChars) };
   });
 }

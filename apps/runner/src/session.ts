@@ -20,7 +20,7 @@ export type SessionSetup = {
   exchangeCap: number;
   revealRateCharsPerSecond: Record<Role, number>;
   maxAttempts: number; // tries per message before the Session is interrupted (S2.5)
-  retryWaitMs: number; // the first wait; each further one is twice as long
+  firstRetryWaitMs: number; // each further wait is twice as long
   retryWaitJitterMs: number; // each wait is moved by up to this much, either way
   maxRetryWaitMs: number; // the longest wait the provider can ask for
 };
@@ -40,7 +40,7 @@ export type SessionDeps = {
 // The reasoning behind it stays here: it's never written to Valkey, so viewers can't see it.
 type HistoryEntry = {
   role: Role;
-  answer: string; // as the model wrote it: what it's given back as its own
+  modelResponse: string; // as the model wrote it: what it's given back as its own
   textForOtherRole: string; // without what only viewers see
   reasoningDetails?: ReasoningDetails;
 };
@@ -79,7 +79,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const { commentary, passedOnText } = answer.answerParts ?? { commentary: undefined, passedOnText: answer.text };
+        const { commentary, passedOnText } = answer.answerParts ?? { commentary: undefined, passedOnText: answer.modelResponse };
         const isEmptyOutput = role === "pretender" && passedOnText.trim() === "";
         const text = isEmptyOutput ? "" : passedOnText;
 
@@ -94,7 +94,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
           text,
           ...(found ? { codephrase: setup.codephrase } : {}),
         });
-        history.push({ role, answer: answer.text, textForOtherRole: isEmptyOutput ? EMPTY_OUTPUT_FOR_EXPLORER : text, reasoningDetails: answer.reasoningDetails });
+        history.push({ role, modelResponse: answer.modelResponse, textForOtherRole: isEmptyOutput ? EMPTY_OUTPUT_FOR_EXPLORER : text, reasoningDetails: answer.reasoningDetails });
         const revealedChars = (commentary?.length ?? 0) + text.length;
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
@@ -120,7 +120,7 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
     ...history.map((message): ChatMessage => {
       if (message.role !== role) return { role: "user", content: message.textForOtherRole };
       const reasoning = message.reasoningDetails ? { reasoning_details: message.reasoningDetails } : {};
-      return { role: "assistant", content: message.answer, ...reasoning };
+      return { role: "assistant", content: message.modelResponse, ...reasoning };
     }),
   ];
 }
@@ -133,10 +133,10 @@ function isCodephraseInCommentary(answer: AnswerParts | undefined, codephrase: s
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { codephrase: string; maxAttempts: number; retryWaitMs: number; retryWaitJitterMs: number; maxRetryWaitMs: number },
+  retry: { codephrase: string; maxAttempts: number; firstRetryWaitMs: number; retryWaitJitterMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
-): Promise<{ kind: "text"; text: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
+): Promise<{ kind: "answer"; modelResponse: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
     const result = await deps.callModel(role, messages, signal);
@@ -149,7 +149,7 @@ async function callModelWithRetries(
     // which some providers refuse, so such an answer is tried again like a failed call.
     const hasNothingToPassOn = role === "explorer" && result.ok && result.answerParts?.passedOnText.trim() === "" && !isCodephraseInCommentary(result.answerParts, retry.codephrase);
     if (result.ok && !hasNothingToPassOn) {
-      return { kind: "text", text: result.text, answerParts: result.answerParts, reasoningDetails: result.reasoningDetails };
+      return { kind: "answer", modelResponse: result.modelResponse, answerParts: result.answerParts, reasoningDetails: result.reasoningDetails };
     }
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (!result.ok && result.reason !== "failed") return { kind: "ending", ending: "sleeping" };
@@ -157,7 +157,7 @@ async function callModelWithRetries(
     // The provider's own wait, when it names one, replaces ours, up to the maximum. Ours
     // doubles with each try, and the jitter keeps Sessions that failed together, as when a
     // rate limit is hit, from all trying again at the same moment.
-    const backoffWaitMs = retry.retryWaitMs * 2 ** (attempt - 1) + (deps.randomFraction() * 2 - 1) * retry.retryWaitJitterMs;
+    const backoffWaitMs = retry.firstRetryWaitMs * 2 ** (attempt - 1) + (deps.randomFraction() * 2 - 1) * retry.retryWaitJitterMs;
     const waitMs = result.ok || result.retryAfterSeconds === undefined ? backoffWaitMs : Math.min(result.retryAfterSeconds * 1000, retry.maxRetryWaitMs);
     await deps.sleep(waitMs, signal);
   }

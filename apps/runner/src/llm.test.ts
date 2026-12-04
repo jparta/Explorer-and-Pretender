@@ -53,7 +53,7 @@ const refusal = (status: number, limitSource: string) =>
 describe("callModel", () => {
   test("sends a chat completion and returns the text and cost", async () => {
     respond = () => answer("ls -la");
-    expect(await call()).toEqual({ ok: true, text: "ls -la", costDollars: 0.0012, wasCutOff: false });
+    expect(await call()).toEqual({ ok: true, modelResponse: "ls -la", costDollars: 0.0012, wasCutOff: false });
     expect(requests).toHaveLength(1);
     expect(requests[0]!.headers.get("authorization")).toBe("Bearer sk-test");
     expect(requests[0]!.body).toMatchObject({
@@ -69,7 +69,7 @@ describe("callModel", () => {
     respond = () => answer(content);
     expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({
       ok: true,
-      text: content,
+      modelResponse: content,
       answerParts: { commentary: "Let me look.", passedOnText: "ls" },
     });
     expect(requests[0]!.body.response_format).toEqual({
@@ -136,7 +136,7 @@ describe("callModel", () => {
 
   test("a message cut off at the length cap is kept, and marked", async () => {
     respond = () => answer("ls -la /ho", "length");
-    expect(await call()).toEqual({ ok: true, text: "ls -la /ho", costDollars: 0.0012, wasCutOff: true });
+    expect(await call()).toEqual({ ok: true, modelResponse: "ls -la /ho", costDollars: 0.0012, wasCutOff: true });
   });
 
   test("an empty message cut off at the cap is a failure that still cost money", async () => {

@@ -52,8 +52,8 @@ const toResponseFormat = ({ commentary, passedOn }: AnswerFieldNames) => ({
 
 type ModelOutcome =
   // wasCutOff: the message reached the length cap (S5.3) and was cut there.
-  // text: the answer as the model wrote it. answerParts: its two fields, when asked for.
-  | { ok: true; text: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
+  // modelResponse: the answer as the model wrote it. answerParts: its two fields, when asked for.
+  | { ok: true; modelResponse: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails; costDollars: number; wasCutOff: boolean; isCostEstimated?: true }
   // key-limit-reached: the key's own daily limit is spent (S6.3). credits-spent: the account's
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
@@ -116,7 +116,7 @@ export async function callModel(request: {
   const choice = completion?.choices?.[0];
   const isCostEstimatedField = reportedCostDollars === undefined ? ({ isCostEstimated: true } as const) : {};
 
-  const text = choice?.message?.content ?? "";
+  const modelResponse = choice?.message?.content ?? "";
   // An empty answer, even one cut off at the cap (a reasoning model can spend the whole
   // cap on reasoning), is a failure to retry; it may still have cost money. So is an
   // answer the provider ended with an error, whatever text it got before that.
@@ -127,23 +127,23 @@ export async function callModel(request: {
   // otherwise isn't seen anywhere.
   const refusal = (choice?.message as { refusal?: string | null } | undefined)?.refusal;
   const refusalText = refusal ? `: ${refusal}` : "";
-  if (text === "") {
+  if (modelResponse === "") {
     return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
-  const answerParts = request.answerFields ? readAnswerParts(text, request.answerFields) : undefined;
+  const answerParts = request.answerFields ? readAnswerParts(modelResponse, request.answerFields) : undefined;
   // An answer cut off at the cap ends mid-JSON, so it lands here too and is retried.
   if (answerParts === null) {
     return { ok: false, reason: "failed", errorMessage: `no ${request.answerFields?.commentary} and ${request.answerFields?.passedOn} in the answer (finish_reason ${choice?.finish_reason})${refusalText}`, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
-  return { ok: true, text, ...(answerParts ? { answerParts } : {}), ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+  return { ok: true, modelResponse, ...(answerParts ? { answerParts } : {}), ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
 }
 
 // null when the answer isn't JSON with both fields.
-function readAnswerParts(text: string, names: AnswerFieldNames): AnswerParts | null {
+function readAnswerParts(modelResponse: string, names: AnswerFieldNames): AnswerParts | null {
   try {
-    const fields = (JSON.parse(text) ?? {}) as Record<string, unknown>;
+    const fields = (JSON.parse(modelResponse) ?? {}) as Record<string, unknown>;
     const commentary = fields[names.commentary];
     const passedOnText = fields[names.passedOn];
     return typeof commentary === "string" && typeof passedOnText === "string" ? { commentary, passedOnText } : null;

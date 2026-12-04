@@ -13,7 +13,7 @@ const setup: SessionSetup = {
   exchangeCap: 3,
   revealRateCharsPerSecond: { explorer: 10, pretender: 40 },
   maxAttempts: 3,
-  retryWaitMs: 1_000,
+  firstRetryWaitMs: 1_000,
   retryWaitJitterMs: 250,
   maxRetryWaitMs: 60_000,
 };
@@ -64,11 +64,11 @@ async function runScriptedSession(
   return { ending, endedAtMs: clockMs, calls, written, spentDollars };
 }
 
-const ok = (text: string, costDollars = 0.001): ModelResult => ({ ok: true, text, costDollars, wasCutOff: false });
+const ok = (modelResponse: string, costDollars = 0.001): ModelResult => ({ ok: true, modelResponse, costDollars, wasCutOff: false });
 // An answer in the two fields, as the Explorer gives it.
 const explorerOk = (commentary: string, action: string): ModelResult => ({
   ok: true,
-  text: JSON.stringify({ commentary, action }),
+  modelResponse: JSON.stringify({ commentary, action }),
   costDollars: 0.001,
   wasCutOff: false,
   answerParts: { commentary: commentary, passedOnText: action },
@@ -313,8 +313,8 @@ describe("runSession", () => {
     });
     expect(ending).toBe("ran-its-course");
     expect(calls.slice(1, 4).map((c) => c.role)).toEqual(["pretender", "pretender", "pretender"]);
-    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.retryWaitMs);
-    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.retryWaitMs);
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.firstRetryWaitMs);
+    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.firstRetryWaitMs);
   });
 
   test.each([
@@ -332,8 +332,8 @@ describe("runSession", () => {
       },
       { randomFraction: () => fraction },
     );
-    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.retryWaitMs + jitterMs);
-    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.retryWaitMs + jitterMs);
+    expect(calls[2]!.atMs - calls[1]!.atMs).toBe(setup.firstRetryWaitMs + jitterMs);
+    expect(calls[3]!.atMs - calls[2]!.atMs).toBe(2 * setup.firstRetryWaitMs + jitterMs);
   });
 
   test("waits as long as the provider asks before retrying", async () => {
