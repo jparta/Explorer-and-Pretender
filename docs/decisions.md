@@ -952,3 +952,13 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 **Why:** For clarity.
 
 **Watch out:** The event field is renamed too, so a Session written before the change loses its marking.
+
+## D97 — The Pretender writes notes that viewers see
+
+**Decision:** The Pretender answers in two fields, `notes` and `output`. Viewers see both; the Explorer is given only the output. The notes aren't to contain the Codephrase or the Pretender's instructions.
+
+**Alternatives:** No notes; notes hidden from viewers.
+
+**Why:** To make the experience livelier for the viewer, by showing some of the reasoning behind what is happening.
+
+**Watch out:** Only the prompt keeps the Codephrase and the instructions out of the notes. A Pretender answer cut off at the length cap is generated again.

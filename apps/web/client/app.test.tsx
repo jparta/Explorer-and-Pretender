@@ -162,6 +162,17 @@ describe("the page", () => {
     expect(view.container.querySelector(".viewers-only")).toBeNull();
   });
 
+  test("shows the Pretender's notes apart from its output", async () => {
+    const { view, receive } = renderPage();
+    await receive(
+      { type: "slots", slots: [{ state: "running", sessionId: "a" }] },
+      { slot: 0, type: "session-start", sessionId: "a", kind: "terminal" },
+      { slot: 0, type: "message", role: "pretender", viewersOnlyText: "A quiet box.", text: "total 0" },
+    );
+    await testing.waitFor(() => expect(view.container.querySelector(".passed-on")?.textContent).toBe("total 0"), WAIT_FOR_TYPING_OPTIONS);
+    expect(view.container.querySelector(".message.pretender .viewers-only")?.textContent).toBe("A quiet box.");
+  });
+
   test("says a Session ended because nobody was watching (S4.16)", async () => {
     const { view, receive } = renderPage();
     await receive(

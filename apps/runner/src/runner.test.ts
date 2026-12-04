@@ -30,7 +30,7 @@ const provider = Bun.serve({
     const messages: { role: string; content: string }[] = body.messages;
     const text =
       body.model === "test/pretender"
-        ? /[a-z]+-[a-z]+-[a-z]+/.exec(messages[0]!.content)![0]
+        ? JSON.stringify({ notes: "A file.", output: /[a-z]+-[a-z]+-[a-z]+/.exec(messages[0]!.content)![0] })
         : messages.length === 1
           ? JSON.stringify({ commentary: "Let me look.", action: "ls" })
           : JSON.stringify({ commentary: `I found it: ${messages.at(-1)!.content}`, action: "done" });
@@ -124,7 +124,7 @@ test.each([true, false])("a watched slot runs a Session until the Explorer finds
   expect(events).toEqual([
     { type: "session-start", sessionId, slot: 0, kind: "terminal" },
     { type: "message", role: "explorer", viewersOnlyText: "Let me look.", text: "ls" },
-    { type: "message", role: "pretender", text: codephrase },
+    { type: "message", role: "pretender", viewersOnlyText: "A file.", text: codephrase },
     { type: "message", role: "explorer", viewersOnlyText: `I found it: ${codephrase}`, text: "done", codephrase },
     { type: "session-end", ending: "found" },
   ]);

@@ -4,7 +4,7 @@
 // in one place. Doesn't touch the network itself: the model, Valkey and the clock are
 // passed in, which lets the tests run it on a fake clock.
 import type { Ending, MessageEvent, Role } from "@exhibition/shared";
-import type { ChatMessage, CommentaryAndAction, ModelResult, ReasoningDetails } from "./llm.ts";
+import type { ChatMessage, AnswerParts, ModelResult, ReasoningDetails } from "./llm.ts";
 
 // The runner is this much slower than the display, so no backlog builds up in the
 // browser (architecture 7). To be tuned in trial runs.
@@ -38,7 +38,7 @@ export type SessionDeps = {
 type HistoryEntry = {
   role: Role;
   answer: string; // as the model wrote it: what it's given back as its own
-  textForOtherRole: string; // the Explorer's action, without its commentary
+  textForOtherRole: string; // without what only viewers see
   reasoningDetails?: ReasoningDetails;
 };
 
@@ -71,12 +71,12 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
       for (const role of ["explorer", "pretender"] as const) {
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
-        const { commentary: viewersOnlyText, action: text } = answer.commentaryAndAction ?? { commentary: undefined, action: answer.text };
+        const { viewersOnlyText, passedOnText: text } = answer.answerParts ?? { viewersOnlyText: undefined, passedOnText: answer.text };
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
 
-        const found = role === "explorer" && isCodephraseInCommentary(answer.commentaryAndAction, setup.codephrase);
+        const found = role === "explorer" && isCodephraseInCommentary(answer.answerParts, setup.codephrase);
         await deps.write({
           type: "message",
           role,
@@ -115,8 +115,9 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
   ];
 }
 
-function isCodephraseInCommentary(answer: CommentaryAndAction | undefined, codephrase: string): boolean {
-  return answer?.commentary.includes(codephrase) ?? false;
+// The Explorer's commentary is what only viewers see of its answer.
+function isCodephraseInCommentary(answer: AnswerParts | undefined, codephrase: string): boolean {
+  return answer?.viewersOnlyText.includes(codephrase) ?? false;
 }
 
 async function callModelWithRetries(
@@ -125,7 +126,7 @@ async function callModelWithRetries(
   retry: { codephrase: string; maxAttempts: number; retryWaitMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
-): Promise<{ kind: "text"; text: string; commentaryAndAction?: CommentaryAndAction; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
+): Promise<{ kind: "text"; text: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
   for (let attempt = 1; ; attempt++) {
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
     const result = await deps.callModel(role, messages, signal);
@@ -134,11 +135,11 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    // With no action and no Codephrase the Pretender would be given nothing, which some
+    // With nothing to pass on, and no Codephrase found, the other model would be given nothing, which some
     // providers refuse, so such an answer is tried again like a failed call.
-    const hasNothingToPassOn = result.ok && result.commentaryAndAction?.action.trim() === "" && !isCodephraseInCommentary(result.commentaryAndAction, retry.codephrase);
+    const hasNothingToPassOn = result.ok && result.answerParts?.passedOnText.trim() === "" && !(role === "explorer" && isCodephraseInCommentary(result.answerParts, retry.codephrase));
     if (result.ok && !hasNothingToPassOn) {
-      return { kind: "text", text: result.text, commentaryAndAction: result.commentaryAndAction, reasoningDetails: result.reasoningDetails };
+      return { kind: "text", text: result.text, answerParts: result.answerParts, reasoningDetails: result.reasoningDetails };
     }
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).
     if (!result.ok && result.reason !== "failed") return { kind: "ending", ending: "sleeping" };

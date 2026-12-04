@@ -13,7 +13,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 ## 2. Sessions
 
 - **S2.1** There are 3 slots. Each slot shows at most one Session at a time.
-- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each Explorer message has two parts: *commentary*, which viewers see and the Pretender doesn't, and the *action*, which the Pretender answers.
+- **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each message has two parts, one of which only viewers see: the Explorer writes *commentary* and an *action*, which the Pretender answers; the Pretender writes *notes* and its *output*, which the Explorer answers.
 - **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codephrase exactly as given.
 - **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codephrase being found.
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
@@ -27,7 +27,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 - **S3.1** Each Session gets a new Codephrase of the form adjective-noun-verb, e.g. `verbose-keepalive-hibernates`.
 - **S3.2** Codephrases contain no offensive words.
 - **S3.3** Only the Pretender is given the Codephrase.
-- **S3.4** Viewers never see the instructions given to either model. They discover what is happening by watching.
+- **S3.4** Viewers never see the instructions given to either model. They discover what is happening by watching, helped by the commentary and the notes, in which the models are asked not to repeat their instructions.
 - **S3.5** The exhibition never reveals the Codephrase itself. Viewers see it only if it appears in the Session.
 
 ## 4. Viewing
@@ -62,7 +62,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S5.1** The Explorer's and the Pretender's models are set in configuration, independently.
 - **S5.2** Any provider with an OpenAI-compatible chat API, hosted or local, can be used by changing configuration only.
-- **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths. A Pretender message that reaches it is cut there; an Explorer message that reaches it can't be split into its two parts, so it is generated again.
+- **S5.3** Each message has a maximum length. The value is set after trial runs show normal message lengths. A message that reaches it can't be split into its two parts, so it is generated again.
 - **S5.4** Both models see the full history of the Session's messages. Each also gets its own earlier reasoning back, never the other's; viewers see none.
 
 ## 6. Cost limits

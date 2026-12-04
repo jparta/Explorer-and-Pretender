@@ -3,10 +3,10 @@
 // each Session. Tested end to end in runner.test.ts.
 import { setTimeout as sleepUnlessAborted } from "node:timers/promises";
 import type OpenAI from "openai";
-import { type Logger, PretenderKind, utcDate } from "@exhibition/shared";
+import { type Logger, PretenderKind, type Role, utcDate } from "@exhibition/shared";
 import { makeCodephrase, type WordLists } from "./codephrase.ts";
 import type { RunnerConfig } from "./config.ts";
-import { callModel } from "./llm.ts";
+import { type AnswerFieldNames, callModel } from "./llm.ts";
 import { log as defaultLog } from "./log.ts";
 import { fillPrompt, PACING_FACTOR, runSession } from "./session.ts";
 import type { RunSession } from "./slots.ts";
@@ -15,6 +15,12 @@ import type { ValkeyStore } from "./store.ts";
 const MAX_ATTEMPTS = 3; // tries per message before the Session is interrupted (S2.5)
 const RETRY_WAIT_MS = 2_000; // long enough for a brief provider hiccup to pass, short enough not to show
 const MAX_RETRY_WAIT_MS = 60_000; // so a long Retry-After can't freeze a watched slot
+
+// The two fields each role answers in; the prompts name them too.
+const ANSWER_FIELDS: Record<Role, AnswerFieldNames> = {
+  explorer: { viewersOnly: "commentary", passedOn: "action" },
+  pretender: { viewersOnly: "notes", passedOn: "output" },
+};
 
 const promptsDir = new URL("../prompts/", import.meta.url);
 
@@ -65,7 +71,7 @@ export function makeRunSession(options: {
             maxTokens: config.maxMessageTokens,
             reasoningEffort: config.reasoningEffort[role],
             messages,
-            shouldAnswerInCommentaryAndAction: role === "explorer",
+            answerFields: ANSWER_FIELDS[role],
             signal,
             costDollarsIfUnknown: config.p95CostDollars.terminal[role],
           });

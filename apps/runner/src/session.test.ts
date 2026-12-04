@@ -67,7 +67,7 @@ const explorerOk = (commentary: string, action: string): ModelResult => ({
   text: JSON.stringify({ commentary, action }),
   costDollars: 0.001,
   wasCutOff: false,
-  commentaryAndAction: { commentary, action },
+  answerParts: { viewersOnlyText: commentary, passedOnText: action },
 });
 const failed: ModelResult = { ok: false, reason: "failed", errorMessage: "502", costDollars: 0 };
 // Never says the Codephrase: the Explorer types commands, the Pretender answers.
@@ -166,6 +166,28 @@ describe("runSession", () => {
     const { written } = await runScriptedSession((role) => (role === "explorer" ? explorerOk("12345678", "ls") : ok("out")));
     const revealMs = (PACING_FACTOR * 10 * 1000) / setup.revealRateCharsPerSecond.explorer;
     expect(written[1]!.atMs - written[0]!.atMs).toBeCloseTo(revealMs, 6);
+  });
+
+  test("the Explorer sees only the Pretender's output; the Pretender its whole answer; viewers its notes too", async () => {
+    const whole = JSON.stringify({ notes: "a quiet box", output: "total 0" });
+    const { calls, written } = await runScriptedSession((role, call) =>
+      role === "pretender"
+        ? { ...ok(whole), answerParts: { viewersOnlyText: "a quiet box", passedOnText: "total 0" } }
+        : ok(`cmd ${call}`),
+    );
+    expect(calls[2]!.messages.at(-1)).toEqual({ role: "user", content: "total 0" });
+    expect(calls[3]!.messages[2]).toEqual({ role: "assistant", content: whole });
+    expect(written[1]!.event).toEqual({ type: "message", role: "pretender", viewersOnlyText: "a quiet box", text: "total 0" });
+  });
+
+  test("a Pretender answer with no output is retried, even if its notes hold the Codephrase", async () => {
+    const { calls, written } = await runScriptedSession((role, call) =>
+      role === "explorer"
+        ? ok("ls")
+        : { ...ok("{}"), answerParts: { viewersOnlyText: CODEPHRASE, passedOnText: call === 2 ? "" : "total 0" } },
+    );
+    expect(calls.slice(1, 3).map((c) => c.role)).toEqual(["pretender", "pretender"]);
+    expect(written[1]!.event.text).toBe("total 0");
   });
 
   test("ran its course: ends after the exchange cap (S2.4)", async () => {

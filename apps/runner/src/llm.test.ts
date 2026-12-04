@@ -1,7 +1,7 @@
 // Model calls against a fake provider served from this test process: requests, cost,
 // cut-off messages, OpenRouter's limit refusals, failures, timeouts and stopping.
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { callModel, createModelClient } from "./llm.ts";
+import { type AnswerFieldNames, callModel, createModelClient } from "./llm.ts";
 import type { Logger } from "@exhibition/shared";
 
 // A fake for the provider: answers each request with the response a test sets.
@@ -22,16 +22,17 @@ beforeEach(() => {
   warnings = [];
 });
 
+const EXPLORER_FIELDS = { viewersOnly: "commentary", passedOn: "action" };
 const makeClient = (timeoutMs = 2_000) =>
   createModelClient({ baseUrl: `http://localhost:${provider.port}/api/v1`, apiKey: "sk-test", timeoutMs });
 
-const call = (options: { timeoutMs?: number; signal?: AbortSignal; shouldAnswerInCommentaryAndAction?: boolean } = {}) =>
+const call = (options: { timeoutMs?: number; signal?: AbortSignal; answerFields?: AnswerFieldNames } = {}) =>
   callModel({
     client: makeClient(options.timeoutMs),
     model: "vendor/model",
     maxTokens: 200,
     reasoningEffort: "low",
-    shouldAnswerInCommentaryAndAction: options.shouldAnswerInCommentaryAndAction,
+    answerFields: options.answerFields,
     messages: [{ role: "user", content: "hello" }],
     signal: options.signal ?? new AbortController().signal,
     costDollarsIfUnknown: 0.05,
@@ -66,10 +67,10 @@ describe("callModel", () => {
   test("asks for commentary and action as a strict JSON schema, and reads them from the answer", async () => {
     const content = JSON.stringify({ commentary: "Let me look.", action: "ls" });
     respond = () => answer(content);
-    expect(await call({ shouldAnswerInCommentaryAndAction: true })).toMatchObject({
+    expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({
       ok: true,
       text: content,
-      commentaryAndAction: { commentary: "Let me look.", action: "ls" },
+      answerParts: { viewersOnlyText: "Let me look.", passedOnText: "ls" },
     });
     expect(requests[0]!.body.response_format).toEqual({
       type: "json_schema",
@@ -86,6 +87,17 @@ describe("callModel", () => {
     });
   });
 
+  test("asks for and reads whichever two fields it's given the names of", async () => {
+    const content = JSON.stringify({ notes: "A quiet box.", output: "$ " });
+    respond = () => answer(content);
+    expect(await call({ answerFields: { viewersOnly: "notes", passedOn: "output" } })).toMatchObject({
+      answerParts: { viewersOnlyText: "A quiet box.", passedOnText: "$ " },
+    });
+    expect(requests[0]!.body.response_format).toMatchObject({
+      json_schema: { name: "notes_and_output", schema: { required: ["notes", "output"] } },
+    });
+  });
+
   test("asks for no format otherwise", async () => {
     respond = () => answer("ls");
     await call();
@@ -96,7 +108,7 @@ describe("callModel", () => {
     "fails, with the cost counted, when commentary and action can't be read from %p",
     async (content) => {
       respond = () => answer(content);
-      expect(await call({ shouldAnswerInCommentaryAndAction: true })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.0012 });
+      expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({ ok: false, reason: "failed", costDollars: 0.0012 });
     },
   );
 

@@ -13,6 +13,8 @@ Explorer, Pretender, Codephrase and Session are always capitalised.
 - **Codephrase:** a phrase of the form adjective-noun-verb, such as `verbose-keepalive-hibernates`, new for each Session and given only to the Pretender.
 - **Session:** one interaction between the Explorer and the Pretender, from the Explorer's first message to the Session's ending.
 - **Message:** what the Explorer or the Pretender writes in one turn.
+- **Commentary, action:** the two parts of an Explorer message. Only viewers see the commentary; the Pretender answers the action.
+- **Notes, output:** the two parts of a Pretender message. Only viewers see the notes; the Explorer answers the output.
 - **Exchange:** one Explorer message plus the Pretender's answer.
 - **Ending:** how a Session ends.
   - *Found:* the commentary of an Explorer message contains the Codephrase.
