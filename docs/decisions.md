@@ -1039,4 +1039,6 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Why:** It removes complications on the way to hosting: a few lines instead of a controller, RBAC and a runner split. Sessions as Jobs comes later, in Robust.
 
-**Watch out:** A runner deploy takes up to a Session's length, and no new Sessions start meanwhile. The waiting code is replaced once Sessions run as Jobs. A VM or node restart still interrupts Sessions.
+**Defaults accepted:** the runner waits up to `SHUTDOWN_WAIT_FOR_SESSIONS_SECONDS`, 600 s, then ends the rest as interrupted itself, so their endings are recorded at once; the grace period is the wait plus 30 s. Locally the wait is 0, so a code change doesn't wait for Sessions. No new Session starts during the wait. The Deployment keeps the Recreate strategy (D24), so there is never more than one runner.
+
+**Watch out:** A runner deploy takes up to 10 minutes, and no new Sessions start meanwhile. The waiting code is replaced once Sessions run as Jobs. A VM or node restart still interrupts Sessions.
