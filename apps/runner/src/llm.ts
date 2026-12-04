@@ -6,12 +6,12 @@ import { log as defaultLog } from "./log.ts";
 
 export type ChatMessage = OpenAI.Chat.ChatCompletionMessageParam;
 
-// Per model call: generous while the models are tried, so slow reasoning isn't cut off
+// Per model call: several times the slowest answer seen, so only a stuck call times out
 // (a timed-out call may still be billed). Three tries of
 // this, plus the waits between them (which the provider can lengthen with Retry-After, up to a maximum),
 // is the longest a Session can stand still before it ends as interrupted (runner
 // component doc, section 2.3).
-export const MODEL_CALL_TIMEOUT_MS = 5 * 60_000;
+export const MODEL_CALL_TIMEOUT_MS = 60_000;
 
 // How much a model reasons before answering, as OpenRouter names the levels. For Claude
 // models OpenRouter turns it into a share of max_tokens for reasoning, "none" turning it

@@ -14,9 +14,9 @@ configMapGenerator:
       # Counted from session-end, so it includes the 7 s the page shows the ending and fade (D90).
       - ENDING_AND_INTERMISSION_SECONDS=17
       - DAILY_SPEND_CAP_DOLLARS=2
-      # High while trying the models, so the cap doesn't cut messages or reasoning short;
-      # set after the trial runs show normal message lengths (S5.3).
-      - MAX_MESSAGE_TOKENS=50000
+      # About four times the longest answer seen with the current prompts, reasoning
+      # included, so it cuts only a runaway one (S5.3).
+      - MAX_MESSAGE_TOKENS=8000
       - LLM_BASE_URL=https://openrouter.ai/api/v1
       - EXPLORER_MODEL=anthropic/claude-haiku-5.5  # D62
       - PRETENDER_MODEL=anthropic/claude-haiku-5.5
@@ -24,9 +24,10 @@ configMapGenerator:
       - EXPLORER_REASONING_EFFORT=medium
       - PRETENDER_REASONING_EFFORT=medium
       # The cost counted for a call whose cost is unknown: the 95th percentile for its kind
-      # of Pretender and role (D80). Placeholders until measured (docs/changes.md).
-      - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.01
-      - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.01
+      # of Pretender and role (D80). Measured over six full Sessions; measure again after a
+      # model or prompt change (docs/changes.md).
+      - TERMINAL_EXPLORER_P95_COST_DOLLARS=0.001
+      - TERMINAL_PRETENDER_P95_COST_DOLLARS=0.0012
       # Verbose logging: "true" adds each message's text to the log.
       - LOG_MESSAGE_TEXT=false
       - VALKEY_HOST=valkey

@@ -82,7 +82,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 | Intermission between Sessions | at most 10 s (about; longer after a runner restart) and at least 5 s on screen, after 7 s of ending and fade |
 | Time without viewers before a Session stops | 30 s |
 | Reveal rate, Explorer / Pretender | 30 / 120 characters per second |
-| Maximum message length | after trial runs |
+| Maximum message length, reasoning included | 8,000 tokens |
 | Reasoning effort, Explorer / Pretender | after trial runs |
 | Daily spend cap | $2 |
 | Provider key daily limit | 10% above the cap |
