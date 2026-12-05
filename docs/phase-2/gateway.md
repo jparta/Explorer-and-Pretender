@@ -44,13 +44,13 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 
 **Not yet checked:** that Traefik really sees the visitor's address. Locally, k3d's own load balancer container stands in front, so every request reaches Traefik from that container; the check in [§4](#4-checking-it) shows only that made-up headers don't count. k3s's docs add a condition: source addresses are kept only if no node sets `node-external-ip` ([k3s: Service Load Balancer](https://docs.k3s.io/networking/networking-services)). So the VM's k3s install must leave that setting out, and round 2 checks on the VM that the web server counts a real visitor's address.
 
-**IPv4 only for now:** the limits count exact addresses. An IPv6 visitor usually holds a whole block of addresses (a /64) and could switch between them to get around the limits, so the domain gets no IPv6 (AAAA) record in Phase 2.
+**IPv6 visitors count per /64 block:** an IPv6 visitor usually holds a whole block of addresses (a /64) and could switch between them to get around the limits, so the limits count each /64 block as one client, and each IPv4 address on its own. With that, the domain can get an IPv6 (AAAA) record next to its IPv4 one in round 2.
 
 **Consequence:** if another proxy is ever put in front of Traefik, such as a CDN, the last entry is that proxy's address and every visitor shares the limits again. Traefik would then need to be told to trust that proxy's header.
 
 ## 4. Checking it
 
-Checked by hand in the local cluster:
+`bun run check:gateway` checks the running local cluster's way in: the settings answer through the Gateway, a pod other than Traefik can't reach the web pods, and made-up `X-Forwarded-For` entries don't get around the limits. The last check uses up this machine's limit for one window, so a second run right after it fails its first check until the window has passed. In detail:
 
 - The Gateway is `Programmed`, and the HTTPRoute is `Accepted` with its references resolved: `kubectl get gateway,httproute -n exhibition`.
 - `http://localhost:8080/settings` answers through Traefik.

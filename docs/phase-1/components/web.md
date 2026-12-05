@@ -126,6 +126,7 @@ Each pod limits, per client address, how many event connections are open at once
 Consequences:
 
 - The counts are in memory, so each of the two pods counts on its own.
+- An IPv6 address counts per /64 block, the block one visitor usually holds, so switching addresses within it doesn't get around the limits; an IPv4 address counts on its own.
 - A browser doesn't reconnect by itself after `/events` answers with an error, so the page opens a new connection itself (D86).
 - Behind Traefik, the address that counts is the one Traefik saw, read from `X-Forwarded-For` only when the request comes from the pod range in `TRUSTED_PROXY_CIDR` ([Gateway doc §3](../../phase-2/gateway.md#3-the-visitors-address)). Through Tilt's port forward, every request has the same address and shares the limits.
 - Presence is not tied to an event connection (D81): anything that sends the presence request keeps Sessions running, bounded by the daily spend cap.

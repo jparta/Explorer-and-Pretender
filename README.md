@@ -47,8 +47,6 @@ The exhibition runs on a local Kubernetes cluster (k3s, run inside Docker by k3d
 
 4. Open the page at http://localhost:8080, through the Gateway as visitors reach it, or at http://localhost:3000, straight to one web pod through Tilt's port forward. Focusing a slot there, as a viewer, starts a Session in it, which spends a little of the API key's budget.
 
-   A cluster created before `cluster.yaml` mapped port 8080 doesn't get the mapping from `ctlptl apply`; add it with `k3d cluster edit exhibition --port-add 8080:80@loadbalancer`.
-
 After changing the API key in `.env`, restart the runner: Tilt updates the key's Secret, but the runner reads the key only when it starts.
 
 ```
