@@ -675,6 +675,8 @@ The kubelet's probes still get in: Kubernetes lets traffic from a pod's own node
 
 ## D70 — The web server's NetworkPolicy: open in on its port, out only to DNS and Valkey
 
+*Amended by D112: only Traefik may connect in.*
+
 **Decision:** Any pod or address may connect to the web pods on the web server's port. The web pods may connect out only to DNS and to Valkey.
 
 **Alternatives:** No NetworkPolicy for web; incoming traffic limited to the cluster's node (enough for Tilt's port forward today); outgoing traffic left open.
@@ -1117,3 +1119,18 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** So that DNS can be DigitalOcean's, next to the VM. Porkbun's price is about Cloudflare's, renewal included.
 
 **Watch out:** Two accounts still: Porkbun holds the registration, and the nameserver change there is a one-time step by hand, outside OpenTofu.
+
+## D112 — Phase 2's smaller platform defaults
+
+**Decision:**
+- **Locally,** the cluster's load balancer maps `localhost:8080` to Traefik's port 80, so the Gateway can be tried in development; Tilt's port forward stays.
+- **No TLS locally.** Only the cloud cluster gets a certificate.
+- **cert-manager** is installed by a k3s `HelmChart` object with a pinned chart version, as k3s installs Traefik.
+- **Let's Encrypt's staging service first,** then the production one once a staging certificate has been issued.
+- **Plain HTTP redirects to HTTPS,** except the path Let's Encrypt checks (`/.well-known/acme-challenge/`).
+- **The visitor's address:** the web server trusts `X-Forwarded-For` from the cluster's pod range (`TRUSTED_PROXY_CIDR`) and takes its last entry, the one Traefik added.
+- **Only Traefik may connect to the web pods,** besides the node (the kubelet's probes and port forwards). Amends D70.
+
+**Alternatives:** the Gateway only in the cloud; TLS locally with a self-signed certificate; cert-manager from a manifest file or by hand with Helm; production certificates from the start; no redirect; trusting only Traefik's own pod address; anyone may connect to the web pods.
+
+**Why:** These were the recommended defaults, accepted by the author. Staging first avoids Let's Encrypt's rate limits while the setup is wrong. Letting only Traefik in means no other pod can pretend to be the proxy and choose the address the limits count.
