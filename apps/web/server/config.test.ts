@@ -35,7 +35,7 @@ test("refuses to start with settings missing, naming each: the values live only 
 });
 
 test("refuses a trusted proxy range that isn't an IPv4 range (D110)", () => {
-  for (const trustedProxyCidr of ["10.42.0.0", "10.42.0.0/33", "fd00::/8", "anything"]) {
+  for (const trustedProxyCidr of ["10.42.0.0", "10.42.0.0/33", "300.42.0.0/16", "fd00::/8", "anything"]) {
     expect(() => loadWebConfig({ ...env, TRUSTED_PROXY_CIDR: trustedProxyCidr })).toThrow(/TRUSTED_PROXY_CIDR/);
   }
 });

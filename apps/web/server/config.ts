@@ -1,6 +1,7 @@
 // The web server's settings (web component doc, section 5), from environment variables
 // set by the ConfigMaps (D45): the shared settings, extended with the web server's own
 // and checked in one go. The values live only in the ConfigMaps, so there are no defaults.
+import { isIpv4Range } from "./client-address.ts";
 import { parseEnvironment, positiveWholeNumber, SharedEnvironment, toSettings } from "@exhibition/shared";
 import { z } from "zod";
 
@@ -13,7 +14,7 @@ const WebEnvironment = SharedEnvironment.extend({
   CLIENT_MAX_REQUESTS_PER_WINDOW: positiveWholeNumber,
   CLIENT_REQUEST_WINDOW_SECONDS: positiveWholeNumber,
   // The pods allowed to say who the visitor is, in X-Forwarded-For: Traefik's (D110).
-  TRUSTED_PROXY_CIDR: z.string().regex(/^(\d{1,3}\.){3}\d{1,3}\/([0-9]|[12][0-9]|3[0-2])$/, "an IPv4 range such as 10.42.0.0/16"),
+  TRUSTED_PROXY_CIDR: z.string().refine(isIpv4Range, "an IPv4 range such as 10.42.0.0/16"),
 });
 
 export type WebConfig = ReturnType<typeof loadWebConfig>;

@@ -20,6 +20,12 @@ function withoutIpv6Prefix(address: string): string {
   return address.startsWith("::ffff:") ? address.slice("::ffff:".length) : address;
 }
 
+// Whether text is an IPv4 range such as 10.42.0.0/16, with every number in bounds.
+export function isIpv4Range(cidr: string): boolean {
+  const [rangeStart, prefixLengthText, ...rest] = cidr.split("/");
+  return rest.length === 0 && ipv4ToNumber(rangeStart ?? "") !== undefined && /^(\d|[12]\d|3[0-2])$/.test(prefixLengthText ?? "");
+}
+
 function isInIpv4Range(address: string, cidr: string): boolean {
   const [rangeStart, prefixLengthText] = cidr.split("/");
   const addressNumber = ipv4ToNumber(address);
