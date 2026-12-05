@@ -1,6 +1,7 @@
 // What one client address may do (D81): so many requests in any stretch of a window's
 // length, and so many event connections open at once. Counted in memory, so each web pod
-// counts on its own.
+// counts on its own. An IPv6 visitor usually holds a whole /64 block and can switch
+// between its addresses, so IPv6 addresses count per /64 block.
 export type ClientAddressLimits = { openConnectionsPerAddress: number; requestsPerWindow: number; requestWindowSeconds: number };
 
 export class ClientLimits {
@@ -18,7 +19,8 @@ export class ClientLimits {
 
   // Says whether the request is within the limit, and counts it if so: a sliding window,
   // so a refused request uses up nothing.
-  countRequestIfWithinLimit(address: string): boolean {
+  countRequestIfWithinLimit(clientAddress: string): boolean {
+    const address = addressBlockOf(clientAddress);
     const nowMs = this.nowMs();
     const windowStartMs = nowMs - this.limits.requestWindowSeconds * 1000;
     this.forgetIdleAddresses(windowStartMs);
@@ -40,7 +42,8 @@ export class ClientLimits {
 
   // Counts a new open connection and returns the call that releases it, or nothing if
   // the address already has as many as it may.
-  countConnectionIfWithinLimit(address: string): (() => void) | undefined {
+  countConnectionIfWithinLimit(clientAddress: string): (() => void) | undefined {
+    const address = addressBlockOf(clientAddress);
     const open = this.openByAddress.get(address) ?? 0;
     if (open >= this.limits.openConnectionsPerAddress) return undefined;
     this.openByAddress.set(address, open + 1);
@@ -50,4 +53,16 @@ export class ClientLimits {
       else this.openByAddress.set(address, remainingOpenCount);
     };
   }
+}
+
+// What the limits count as one client: an IPv6 address's /64 block, written as its first
+// four groups, or any other address as it is.
+export function addressBlockOf(address: string): string {
+  if (!address.includes(":") || address.startsWith("::ffff:")) return address;
+  const [head = "", tail] = address.split("::");
+  const headGroups = head === "" ? [] : head.split(":");
+  const tailGroups = tail === undefined || tail === "" ? [] : tail.split(":");
+  const missingGroups = tail === undefined ? [] : Array(Math.max(0, 8 - headGroups.length - tailGroups.length)).fill("0");
+  const groups = [...headGroups, ...missingGroups, ...tailGroups];
+  return `${groups.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
 }

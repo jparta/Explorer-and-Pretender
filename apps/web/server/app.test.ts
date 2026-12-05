@@ -342,6 +342,15 @@ describe("limits per client address (D81)", () => {
     expect((await get("a")).status).toBe(200);
   });
 
+  test("IPv6 addresses count per /64 block, the block one visitor usually holds; IPv4 addresses count one by one", async () => {
+    await startServer();
+    for (let i = 0; i < 5; i++) expect((await get(`2001:db8:1:2::${i + 1}`)).status).toBe(200);
+    expect((await get("2001:0db8:0001:0002:ffff:ffff:ffff:ffff")).status).toBe(429);
+    expect((await get("2001:db8:1:3::1")).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await get(`198.51.100.${i + 1}`)).status).toBe(200);
+    expect((await get("198.51.100.6")).status).toBe(200);
+  });
+
   test("the window slides: each request counts for one window's length from when it was made", async () => {
     await startServer();
     for (let i = 0; i < 3; i++) await get("e");
