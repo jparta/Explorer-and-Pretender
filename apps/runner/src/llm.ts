@@ -58,7 +58,11 @@ type ModelOutcome =
   // prepaid credit is spent (D59). costDollars: what to count for the call: the reported cost, the configured one
   // if it's unknown (D80), or 0.
   // retryAfterSeconds: how long the provider asked to wait before the next try. modelRefusalReason: why the model refused, as the provider gives it.
-  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number; modelRefusalReason?: string; wasCutOff?: true };
+  // refusalDetails: the rest of what the provider sent with a refusal (content_filter).
+  | { ok: false; reason: "key-limit-reached" | "credits-spent" | "failed"; errorMessage: string; costDollars: number; isCostEstimated?: true; retryAfterSeconds?: number; modelRefusalReason?: string; refusalDetails?: RefusalDetails; wasCutOff?: true };
+
+// providerFields: the response's fields as JSON, without the answer's text and reasoning.
+export type RefusalDetails = { generationId: string; nativeFinishReason?: string; providerFields: string };
 
 // OpenRouter's fields beyond the OpenAI API (D13). The package keeps them at runtime;
 // they're only missing from its types.
@@ -126,7 +130,8 @@ export async function callModel(request: {
   // A refusal gives its reason in a field of its own (OpenRouter passes it on), which
   // otherwise isn't seen anywhere.
   const refusal = (choice?.message as { refusal?: string | null } | undefined)?.refusal;
-  const refusalField = refusal ? { modelRefusalReason: refusal } : {};
+  const refusalDetails = choice?.finish_reason === "content_filter" ? readRefusalDetails(completion) : undefined;
+  const refusalField = { ...(refusal ? { modelRefusalReason: refusal } : {}), ...(refusalDetails ? { refusalDetails } : {}) };
   if (modelResponse === "") {
     return { ok: false, reason: "failed", errorMessage: `empty answer (finish_reason ${choice?.finish_reason})`, ...refusalField, costDollars, ...(choice?.finish_reason === "length" ? ({ wasCutOff: true } as const) : {}), ...isCostEstimatedField, ...tokenCounts };
   }
@@ -138,6 +143,20 @@ export async function callModel(request: {
   // OpenRouter's field, missing from the package's types.
   const reasoningDetails = (choice?.message as { reasoning_details?: ReasoningDetails } | undefined)?.reasoning_details;
   return { ok: true, modelResponse, ...(answerParts ? { answerParts } : {}), ...(reasoningDetails?.length ? { reasoningDetails } : {}), costDollars, wasCutOff: choice?.finish_reason === "length", ...isCostEstimatedField, ...tokenCounts };
+}
+
+// What the provider says about a refusal, beyond its generic refusal text: the generation id,
+// to look the call up in OpenRouter, the provider's own finish reason, and every other field
+// of the response, where a category such as Anthropic's stop_details may be. The answer's
+// text and reasoning are left out; the rest is cut at REFUSAL_FIELDS_MAX_CHARS.
+const REFUSAL_FIELDS_MAX_CHARS = 4000;
+function readRefusalDetails(completion: OpenAI.Chat.ChatCompletion): RefusalDetails {
+  const { choices, usage: _usage, ...responseFields } = completion as OpenAI.Chat.ChatCompletion & Record<string, unknown>;
+  const choice = (choices?.[0] ?? {}) as unknown as Record<string, unknown>;
+  const { content: _content, reasoning: _reasoning, reasoning_details: _reasoningDetails, ...messageFields } = (choice.message ?? {}) as Record<string, unknown>;
+  const providerFields = JSON.stringify({ ...responseFields, choice: { ...choice, message: messageFields } }).slice(0, REFUSAL_FIELDS_MAX_CHARS);
+  const nativeFinishReason = typeof choice.native_finish_reason === "string" ? choice.native_finish_reason : undefined;
+  return { generationId: completion.id, ...(nativeFinishReason ? { nativeFinishReason } : {}), providerFields };
 }
 
 // null when the answer isn't JSON with both fields.

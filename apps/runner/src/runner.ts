@@ -85,6 +85,7 @@ export function makeRunSession(options: {
               reason: result.reason,
               error: result.errorMessage,
               ...(result.modelRefusalReason === undefined ? {} : { modelRefusalReason: result.modelRefusalReason }),
+              ...(result.refusalDetails === undefined ? {} : { refusalDetails: result.refusalDetails }),
               ...(result.retryAfterSeconds === undefined ? {} : { retryAfterSeconds: result.retryAfterSeconds }),
             });
           }

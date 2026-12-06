@@ -194,6 +194,37 @@ describe("callModel", () => {
     expect(!result.ok && result.errorMessage).not.toContain("This request was blocked.");
   });
 
+  test("a refused answer keeps the generation id and every detail field the provider sent, but not the answer's text", async () => {
+    respond = () =>
+      Response.json({
+        id: "gen-7",
+        object: "chat.completion",
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: "half an answer", refusal: "Generic text.", reasoning: "some reasoning" },
+            finish_reason: "content_filter",
+            native_finish_reason: "refusal",
+            stop_details: { type: "refusal", category: "reasoning_extraction", explanation: "Looks like reasoning." },
+          },
+        ],
+        usage: { cost: 0.001 },
+      });
+    const result = await call({ answerFields: { commentaryField: "commentary", passedOnField: "output" } });
+    expect(result).toMatchObject({ ok: false, refusalDetails: { generationId: "gen-7", nativeFinishReason: "refusal" } });
+    const providerFields = (!result.ok && result.refusalDetails?.providerFields) || "";
+    expect(providerFields).toContain("reasoning_extraction");
+    expect(providerFields).toContain("Looks like reasoning.");
+    expect(providerFields).not.toContain("half an answer");
+    expect(providerFields).not.toContain("some reasoning");
+  });
+
+  test("an answer that wasn't refused has no refusal details", async () => {
+    respond = () => answer("");
+    const result = await call();
+    expect(!result.ok && result.refusalDetails).toBeFalsy();
+  });
+
   test("passes on how long a refusal asks to wait before retrying", async () => {
     respond = () => new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
     expect(await call()).toMatchObject({ ok: false, reason: "failed", retryAfterSeconds: 30 });
