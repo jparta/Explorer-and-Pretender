@@ -1122,6 +1122,8 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 ## D112 — Phase 2's smaller platform defaults
 
+*Amended by D113: Tilt's port forward goes.*
+
 **Decision:**
 - **Locally,** the cluster's load balancer maps `localhost:8080` to Traefik's port 80, so the Gateway can be tried in development; Tilt's port forward stays.
 - **No TLS locally.** Only the cloud cluster gets a certificate.
@@ -1134,3 +1136,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Alternatives:** the Gateway only in the cloud; TLS locally with a self-signed certificate; cert-manager from a manifest file or by hand with Helm; production certificates from the start; no redirect; trusting only Traefik's own pod address; anyone may connect to the web pods.
 
 **Why:** These were the recommended defaults, accepted by the author. Staging first avoids Let's Encrypt's rate limits while the setup is wrong. Letting only Traefik in means no other pod can pretend to be the proxy and choose the address the limits count.
+
+## D113 — The local page is reached only through the Gateway
+
+*Amends D112.*
+
+**Decision:** Tilt no longer forwards `localhost:3000` to a web pod. The page is at `localhost:8080`, through the Gateway, locally as in the cloud.
+
+**Alternatives:** keep the port forward beside the Gateway (D112's choice).
+
+**Why:** The author: "Better to test it near to prod setup." A second way in that visitors never have has its own behaviour: one pod, no Traefik, every request from the same address.
+
+**Watch out:** Without the forward, a local page problem can't be told apart from a Gateway problem by trying the other way in; a `kubectl port-forward` by hand still goes to one pod.
