@@ -31,7 +31,7 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 2. k3s's built-in load balancer (ServiceLB) passes it to Traefik's Service, and Traefik's pod receives it on its `web` entrypoint.
 3. Traefik matches the Gateway's listener and the HTTPRoute, adds the address it received the request from to `X-Forwarded-For`, and sends the request to a ready web pod through the `web` Service.
 
-Tilt's port forward to `localhost:3000` still works, straight to one web pod, without Traefik.
+Tilt no longer forwards a port to the web pods ([D113](../decisions.md#d113--the-local-page-is-reached-only-through-the-gateway)): the page is reached only through the Gateway, so what is tried locally is what visitors get.
 
 ## 3. The visitor's address
 

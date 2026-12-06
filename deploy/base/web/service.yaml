@@ -1,5 +1,5 @@
 # One stable name and address in front of both web pods; sends new connections to the
-# ready ones. (Tilt's port forward to localhost goes to one pod, not through this Service.)
+# ready ones.
 apiVersion: v1
 kind: Service
 metadata:

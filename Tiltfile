@@ -60,7 +60,7 @@ docker_build_with_restart(
         sync('apps/web', '/app/apps/web'),
     ],
 )
-# The web server at http://localhost:3000. Tilt forwards to one web pod, not through the
-# Service, so the Service's own routing isn't what a browser here uses.
-k8s_resource('web', resource_deps=['valkey'], port_forwards=['3000:3000'])
+# No port forward: the page is at http://localhost:8080, through the Gateway as visitors
+# reach it (D113).
+k8s_resource('web', resource_deps=['valkey'])
 

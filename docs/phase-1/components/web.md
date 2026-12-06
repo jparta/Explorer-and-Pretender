@@ -34,7 +34,7 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | Object | Name | What it is for |
 |---|---|---|
 | Deployment | `web` | Two pods (D25), rolled out one extra pod at a time (D71), from the Alpine variant of Bun's image (D75) |
-| Service | `web` | One stable name and address in front of both pods, which spreads new connections across the ready ones. Tilt's port forward to `localhost` goes to one web pod, not through the Service. Visitors come through the Gateway ([Gateway doc](../../phase-2/gateway.md)) |
+| Service | `web` | One stable name and address in front of both pods, which spreads new connections across the ready ones. Visitors come through the Gateway ([Gateway doc](../../phase-2/gateway.md)) |
 | ConfigMap | `settings-<hash>` | The settings several components read ([shared component doc §4 Settings](shared.md#4-settings)) |
 | ConfigMap | `web-config-<hash>` | The web server's own settings ([§5 Settings](#5-settings)) |
 | Secret | `valkey-passwords` | Only its `web` entry is mounted ([Valkey component doc §6.1 Where the passwords come from](valkey.md#61-where-the-passwords-come-from)) |
@@ -128,7 +128,7 @@ Consequences:
 - The counts are in memory, so each of the two pods counts on its own.
 - An IPv6 address counts per /64 block, the block one visitor usually holds, so switching addresses within it doesn't get around the limits; an IPv4 address counts on its own.
 - A browser doesn't reconnect by itself after `/events` answers with an error, so the page opens a new connection itself (D86).
-- Behind Traefik, the address that counts is the one Traefik saw, read from `X-Forwarded-For` only when the request comes from the pod range in `TRUSTED_PROXY_CIDR` ([Gateway doc §3](../../phase-2/gateway.md#3-the-visitors-address)). Through Tilt's port forward, every request has the same address and shares the limits.
+- Behind Traefik, the address that counts is the one Traefik saw, read from `X-Forwarded-For` only when the request comes from the pod range in `TRUSTED_PROXY_CIDR` ([Gateway doc §3](../../phase-2/gateway.md#3-the-visitors-address)). A request that doesn't come from that range, such as one through a `kubectl port-forward` made by hand, counts under its own peer address, which is the same for every such request.
 - Presence is not tied to an event connection (D81): anything that sends the presence request keeps Sessions running, bounded by the daily spend cap.
 
 ### 2.6 Shutdown (D74)
@@ -175,7 +175,7 @@ The web server passes the reveal rates in `settings` on to the page (D87). No se
 ## 6. Kubernetes
 
 - **Probes:** as in [§4 Health checks](#4-health-checks-d29-d76-d78-d79), on the web port.
-- **NetworkPolicy (D70, D112):** incoming connections on the web port only from Traefik's pods in `kube-system`; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. Tilt's port forward reaches the pod through the node, so the policy doesn't affect it.
+- **NetworkPolicy (D70, D112):** incoming connections on the web port only from Traefik's pods in `kube-system`; outgoing only to DNS (port 53, UDP and TCP) and to the Valkey pods on Valkey's port. A port forward made by hand reaches the pod through the node, so the policy doesn't affect it.
 - **Rollouts (D71):** `maxSurge: 1`, `maxUnavailable: 0`.
 - **Shutdown (D74):** the pod keeps Kubernetes' default grace period of 30 s; shutting down takes a little over 5 s ([§2.6 Shutdown](#26-shutdown-d74)).
 - **Development:** Tilt syncs changed files into the running container and restarts the server after each sync, with its `restart_process` extension rather than `bun --watch` as for the runner (D102); the page is served by Bun's dev server ([front end doc §6](front-end.md#6-serving-and-building), D16). The image on its own serves the built page.
@@ -203,7 +203,7 @@ Tests check behaviour at the boundaries, against a throwaway Valkey with the clu
 - **Health checks:** `/readyz` answers `503` until the reader loop has started, while `/livez` answers `200`. `/readyz` sends no `PING` while the client that answered before is disconnected.
 - **Shutdown:** the SSE connections close after the wait.
 - **The visitor's address:** the connection's address counts unless it is in the trusted range; from the range, the last `X-Forwarded-For` entry counts, and the connection's address when the header is missing or empty.
-- **End to end:** checked by hand in the cluster: the page and `/events` through Tilt's port forward and through the Gateway, and a pod's shutdown.
+- **End to end:** checked by hand in the cluster: the page and `/events` through the Gateway, and a pod's shutdown.
 
 ## Sources
 
