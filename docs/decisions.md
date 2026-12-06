@@ -1055,6 +1055,8 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Watch out:** A Basic 2 vCPU / 4 GB droplet costs $24 a month, several times Hetzner's price ([DigitalOcean pricing](https://www.digitalocean.com/pricing/droplets), checked December 2026).
 
+*Reconsidered on 2026-12-06, kept.* The author's Hetzner console showed the 2 vCPU / 4 GB server (CPX22) at €21.32 a month in Helsinki, about DigitalOcean's price, and the 2 GB one (CPX12) at €12.54. A load test of the local cluster put the whole stack at about 1.04 GiB, so 2 GB would likely fit with little to spare. The author: "Let's go with DigitalOcean for now, but keep Hetzner in mind in case the cost seems too high."
+
 ## D106 — OpenTofu's state is committed to the repository, encrypted
 
 **Decision:** OpenTofu encrypts its state with its own state encryption, and the encrypted state file is committed to the repository. The author keeps the key outside the repository.
