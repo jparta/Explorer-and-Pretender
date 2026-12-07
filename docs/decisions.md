@@ -1231,3 +1231,19 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "The game is not 'don't guess wrong'. It's fine to guess wrong." The check needs nothing more than whether the Explorer's output has the Codephrase in it. In round D of the Luna trials, about 7 of 40 Sessions were likely interrupted by wrong guesses: a decoy in the commentary left the action empty, and that answer was retried until the Session ended. The one malformed answer left after OpenRouter's repair (D119) was valid JSON without its commentary.
 
 **Watch out:** Listing several candidates counts as found if one of them is the Codephrase. A Codephrase the Explorer only types into a command, such as a search for it, counts too.
+
+## D121 — The VM's setup: k3s by minor release, 4 GB of swap, `www` too
+
+**Decision:**
+- k3s is installed with its install script from a minor-release channel (now `v1.37`), so a new VM gets that minor release's latest patch release.
+- A 4 GB swap file, with the kubelet told to start anyway (`fail-swap-on=false`); pods don't swap, by Kubernetes' default.
+- DNS: the bare domain and `www`.
+- The reserved IP has `prevent_destroy`, so `tofu destroy` fails until that line is removed.
+- SSH as root, with the author's key only. Ubuntu 24.04. Reboots for updates at 03:00 UTC.
+- The VM's kubeconfig is a file of its own, so kubectl and Tilt never reach the VM by accident.
+
+**Alternatives:** k3s pinned to one patch release, or whatever "stable" is at boot; downloading the k3s binary and checking its checksum by hand; no swap, or 1 GB; the bare domain only; no guard on the reserved IP; a user of the author's own with sudo; Ubuntu 26.04; the kubeconfig merged into `~/.kube/config`.
+
+**Why:** The author: the minor-release channel "so that security patches are made available but that breaking changes won't be made unexpectedly"; swap of twice the RAM "is a common amount, and reasonable"; `www` "so that people can use it if they are more used to that". The rest are the defaults offered, accepted as they were.
+
+**Watch out:** A rebuild can bring a different patch release than the last one, so two rebuilds a week apart may differ. Swap on a 2 GB VM hides a memory shortage as slowness instead of failures: check the memory after the first deploy (D118).
