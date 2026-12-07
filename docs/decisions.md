@@ -1334,3 +1334,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "Phase 2 is in my mind 'ready for portfolio'"; Phase 2.5 is its finishing touch, named apart so the public site working and the project being presentable are two steps.
 
 **Watch out:** Phase 2.5 has one item so far; what "ready for a portfolio" takes beyond the README is still to be listed.
+
+## D129 — Before anything is published, a subagent checks it for what mustn't be public
+
+**Decision:** Before every publish, a git push or an image push, a subagent started fresh checks what is about to become public for secrets, keys, personal data and anything else that shouldn't be public:
+- a git push: the commits not yet on the remote;
+- an image push: the commits from the one named by the cloud overlay's `newTag` (the images last published) to HEAD, over the paths the Dockerfiles copy and the Dockerfiles themselves, and then the built image itself (its environment, build history and files) before it's pushed.
+
+**Alternatives:** the check only before an image push; no check, relying on `.gitignore`, the `git archive` build and review.
+
+**Why:** The author wants to make sure nothing that shouldn't be public ends up in the images, and chose "before every publish": the repository is public too, so a git push exposes as much as an image push. The image's own contents are checked as well, because an image can hold what git never had, such as a build argument or a generated file. The author: the check "must not reduce vigilance elsewhere, like gitignore, but since this is a check done in the background, it is not very visible, and thus should not reduce vigilance."
+
+**Watch out:** The check is a last net, not the guard: `.gitignore`, the build from committed files and review stay as they are. A subagent can miss things, and a secret it misses is public at once and for good (a public package can't be made private again). For the image check to run between building and pushing, the build script has to stop before it pushes.
