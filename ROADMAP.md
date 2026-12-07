@@ -47,6 +47,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Deployed with GitOps (Flux or Argo CD): the cluster follows the repository by itself, and removes what is no longer in it, such as old hash-named ConfigMaps and the old values they held
 - [ ] Images pinned by digest, kept up to date by a bot that opens pull requests (D39)
 - [ ] Metrics and dashboards, sized against the VM's memory (D47)
+- [ ] Keys rotated on a schedule, with a written procedure per key and their expiry dates tracked; automated wherever it can be, in preference to steps done by hand. Keys that expire today: the DigitalOcean token, the GHCR write token and the OpenRouter keys
 
 ## Ideas, not promises
 
