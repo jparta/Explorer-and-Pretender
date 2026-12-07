@@ -1,9 +1,9 @@
-# The VM, its address, its firewall and the domain's record (deployment doc §1).
+# The VM, its address, its firewall and the domain's record (VM doc §1).
 
 locals {
   region = "ams3" # D118
-  # k3s's release, pinned so that a rebuild gets the same one (deployment doc §3).
-  k3s_version = "v1.37.3+k3s1"
+  # k3s's minor release: a rebuild gets its latest patch release (VM doc §3).
+  k3s_channel = "v1.37"
 }
 
 resource "digitalocean_ssh_key" "author" {
@@ -21,7 +21,7 @@ resource "digitalocean_droplet" "vm" {
   backups    = false
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     reserved_ip = digitalocean_reserved_ip.address.ip_address
-    k3s_version = local.k3s_version
+    k3s_channel = local.k3s_channel
   })
 }
 
@@ -83,14 +83,16 @@ resource "digitalocean_firewall" "vm" {
   }
 }
 
-# The domain's zone at DigitalOcean (D109, D111), and its one record (D114).
+# The domain's zone at DigitalOcean (D109, D111), with IPv4 records only (D114).
 resource "digitalocean_domain" "site" {
   name = var.domain
 }
 
+# The bare domain and www both point to the VM.
 resource "digitalocean_record" "site" {
-  domain = digitalocean_domain.site.id
-  type   = "A"
-  name   = "@"
-  value  = digitalocean_reserved_ip.address.ip_address
+  for_each = toset(["@", "www"])
+  domain   = digitalocean_domain.site.id
+  type     = "A"
+  name     = each.key
+  value    = digitalocean_reserved_ip.address.ip_address
 }

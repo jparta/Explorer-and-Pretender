@@ -1,5 +1,5 @@
 #cloud-config
-# The VM's first boot (deployment doc §3). OpenTofu fills in ${reserved_ip} and ${k3s_version}.
+# The VM's first boot (VM doc §3). OpenTofu fills in ${reserved_ip} and ${k3s_channel}.
 # Any change here makes OpenTofu recreate the droplet: user_data can't change on a running one.
 write_files:
   # k3s reads this file however it's installed, so it's written before the install.
@@ -11,11 +11,19 @@ write_files:
       # certificate must name it for kubectl to connect through it (D115).
       tls-san:
         - ${reserved_ip}
+      # The kubelet refuses to start on a machine with swap unless told otherwise. Pods still
+      # don't swap (Kubernetes' default NoSwap); k3s itself and the OS can.
+      kubelet-arg:
+        - fail-swap-on=false
   # Ubuntu installs security updates by itself; this lets it reboot when one needs it,
   # at night (D110). The time is the VM's, UTC.
   - path: /etc/apt/apt.conf.d/52unattended-upgrades-reboot
     content: |
       Unattended-Upgrade::Automatic-Reboot "true";
       Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+# 4 GiB of swap, a cushion for the 2 GB VM (D118); cloud-init makes the file and enables it.
+swap:
+  filename: /swapfile
+  size: 4294967296
 runcmd:
-  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' sh -
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_CHANNEL='${k3s_channel}' sh -

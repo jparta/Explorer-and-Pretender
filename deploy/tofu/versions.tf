@@ -1,4 +1,4 @@
-# OpenTofu, its DigitalOcean provider, and the state's encryption (deployment doc §2).
+# OpenTofu, its DigitalOcean provider, and the state's encryption (VM doc §2).
 terraform {
   required_version = "~> 1.13"
 

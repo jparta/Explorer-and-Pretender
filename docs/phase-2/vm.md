@@ -27,7 +27,7 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | `digitalocean_reserved_ip_assignment.vm` | Puts the address on the droplet |
 | `digitalocean_firewall.vm` | Lets in 80 and 443 from anywhere, 22 (SSH) and 6443 (the Kubernetes API) only from the author; lets everything out |
 | `digitalocean_ssh_key.author` | The author's public key, the only way to log in |
-| `digitalocean_domain.site`, `digitalocean_record.site` | The domain's zone and its one A record, the bare domain pointing to the reserved IP |
+| `digitalocean_domain.site`, `digitalocean_record.site` | The domain's zone and two A records, the bare domain and `www`, pointing to the reserved IP |
 
 **Why the address is assigned by a resource of its own:** the provider can also assign it with `droplet_id` on the reserved IP itself, but the two ways can't be mixed. Kept apart, the reserved IP doesn't depend on the droplet, so recreating the droplet moves the same address to the new one. `prevent_destroy` makes OpenTofu refuse any plan that would delete the address, since a new one would mean a new DNS record and a new kubeconfig. So `tofu destroy` fails too, until that line is removed.
 
@@ -48,9 +48,10 @@ What's not in the repository:
 
 - writes k3s's settings to `/etc/rancher/k3s/config.yaml`, which k3s reads however it was installed: the pod range, which must equal the web server's `TRUSTED_PROXY_CIDR` ([Gateway doc §3](gateway.md#3-the-visitors-address)), and the reserved IP in the API server's certificate (`tls-san`, D115). It leaves out `node-external-ip`, which would hide visitors' addresses from Traefik. `deploy/vm.test.ts` checks all three;
 - lets Ubuntu's automatic security updates reboot when an update needs it, at 03:00 UTC (D110); Ubuntu's images install security updates by themselves already;
-- installs k3s with its install script, pinned to one release, so that a rebuild gets the same k3s.
+- makes a 4 GiB swap file, a cushion for the 2 GB VM, and tells the kubelet to start anyway (`fail-swap-on=false`); pods still don't swap, by Kubernetes' default (`NoSwap`), but k3s itself and the OS can ([Kubernetes: swap memory management](https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/));
+- installs k3s with its install script from the `v1.37` channel: a rebuild gets 1.37's latest patch release, and a new minor release is a change here.
 
-**Any change to the user data recreates the droplet,** since a droplet's user data can't change once it's made. That includes a new k3s version. So the VM is rebuilt, not changed in place: the address stays, and Valkey's data is lost (D110 accepts that). The images and Secrets then have to be put on the new VM again.
+**Any change to the user data recreates the droplet,** since a droplet's user data can't change once it's made. That includes a new k3s minor release. Why rebuild rather than change in place: the VM is then always what these files describe, with nothing done by hand that a rebuild would lose. So the VM is rebuilt, not changed in place: the address stays, and Valkey's data is lost (D110 accepts that). The images and Secrets then have to be put on the new VM again.
 
 ## 4. Commands
 
@@ -62,7 +63,6 @@ Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $name, 
 
 - `tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed.
 - `tofu plan` shows what would change; `tofu apply` makes it so (the author runs it, D108).
-- **If the domain was already added in DigitalOcean's console,** the apply fails on `digitalocean_domain.site`; `tofu import digitalocean_domain.site <domain>` takes it over first.
 
 k3s takes a minute or two after the droplet starts. Then the kubeconfig, in a file of its own, so that kubectl and Tilt never reach the VM by accident:
 
