@@ -1,13 +1,14 @@
-# cert-manager, installed by k3s's Helm controller from Jetstack's chart (D124). Its
-# values are in the chart's values.yaml in the cert-manager repository.
+# cert-manager, installed by k3s's Helm controller from the OCI chart cert-manager recommends
+# (D124). k3s's docs don't list oci:// charts, but its Helm controller passes the address to
+# helm, which reads them; tried on the local cluster on 2026-12-07. Its values are in the
+# chart's values.yaml in the cert-manager repository.
 apiVersion: helm.cattle.io/v1
 kind: HelmChart
 metadata:
   name: cert-manager
   namespace: kube-system
 spec:
-  repo: https://charts.jetstack.io
-  chart: cert-manager
+  chart: oci://quay.io/jetstack/charts/cert-manager
   version: v1.21.3
   targetNamespace: cert-manager
   createNamespace: true

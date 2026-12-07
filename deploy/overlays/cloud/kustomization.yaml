@@ -5,6 +5,35 @@ namespace: exhibition
 resources:
   - ../../base
   - redirects.yaml
+  - domain.yaml
 patches:
   - path: gateway-https.yaml
   - path: web-route-https.yaml
+# The domain, from domain.yaml, into every hostname. For www, the delimiter "www." splits
+# "www.from-domain-yaml" into "" and "from-domain-yaml", and the second part is replaced.
+# Kustomize matches [name=...] as a pattern, so ^https$ keeps it from matching https-www too.
+replacements:
+  - source: &domain
+      kind: ConfigMap
+      name: site-domain
+      fieldPath: data.domain
+    targets:
+      - select: { kind: Gateway, name: exhibition }
+        fieldPaths:
+          - spec.listeners.[name=^https$].hostname
+      - select: { kind: HTTPRoute, name: http-to-https }
+        fieldPaths:
+          - spec.hostnames.0
+      - select: { kind: HTTPRoute, name: www-to-bare-domain }
+        fieldPaths:
+          - spec.rules.0.filters.0.requestRedirect.hostname
+  - source: *domain
+    targets:
+      - select: { kind: Gateway, name: exhibition }
+        fieldPaths:
+          - spec.listeners.[name=https-www].hostname
+        options: { delimiter: "www.", index: 1 }
+      - select: { kind: HTTPRoute, name: http-to-https }
+        fieldPaths:
+          - spec.hostnames.1
+        options: { delimiter: "www.", index: 1 }

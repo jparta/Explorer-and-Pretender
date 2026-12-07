@@ -1,0 +1,12 @@
+# The site's domain, written once: kustomization.yaml's replacements copy it into the
+# Gateway's listeners and the redirect routes. Kustomize leaves this object out of what it
+# outputs (local-config). DNS takes the domain from deploy/tofu/terraform.tfvars, so a new
+# domain is changed there too.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: site-domain
+  annotations:
+    config.kubernetes.io/local-config: "true"
+data:
+  domain: jparta.dev

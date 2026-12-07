@@ -1,7 +1,8 @@
 # Plain HTTP goes to HTTPS, and www to the bare domain, with permanent redirects (D124).
 # The HTTP redirect names both hostnames, as cert-manager's check route does: between routes
 # for the same hostname, the check's exact path wins over this route's match of every path,
-# so Let's Encrypt still reaches its file over plain HTTP.
+# so Let's Encrypt still reaches its file over plain HTTP. The hostnames are filled in from
+# domain.yaml.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -11,8 +12,8 @@ spec:
     - name: exhibition
       sectionName: http
   hostnames:
-    - jparta.dev
-    - www.jparta.dev
+    - from-domain-yaml
+    - www.from-domain-yaml
   rules:
     - filters:
         - type: RequestRedirect
@@ -32,5 +33,5 @@ spec:
     - filters:
         - type: RequestRedirect
           requestRedirect:
-            hostname: jparta.dev
+            hostname: from-domain-yaml
             statusCode: 301

@@ -2,6 +2,7 @@
 // Kubernetes accepts either way and which shows only when a certificate isn't issued or a
 // page doesn't load.
 import { describe, expect, test } from "bun:test";
+import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 
@@ -30,14 +31,19 @@ type Resource = {
   };
 };
 
-const DOMAIN = "jparta.dev";
+const deployPath = (path: string) => fileURLToPath(new URL(`./${path}`, import.meta.url));
+// The domain is written once, in the cloud overlay's domain.yaml.
+const domainSource = Bun.YAML.parse(await Bun.file(deployPath("overlays/cloud/domain.yaml")).text()) as {
+  data: { domain: string };
+};
+const DOMAIN = domainSource.data.domain;
 // The ports inside Traefik's pod that k3s's chart exposes as 80 and 443. A Gateway
 // listener must use the inside port, or Traefik refuses it.
 const TRAEFIK_WEB_PORT = 8000;
 const TRAEFIK_WEBSECURE_PORT = 8443;
 
 const render = async (kustomizationDir: string) => {
-  const yaml = await $`kubectl kustomize ${fileURLToPath(new URL(`./${kustomizationDir}`, import.meta.url))}`.text();
+  const yaml = await $`kubectl kustomize ${deployPath(kustomizationDir)}`.text();
   // One document parses to an object, several to a list.
   return [Bun.YAML.parse(yaml) as Resource | Resource[]].flat().filter(Boolean);
 };
@@ -65,6 +71,20 @@ describe("the cloud overlay", async () => {
     expect(secretNames.size).toBe(1);
     const issuerName = gateway?.metadata.annotations?.["cert-manager.io/cluster-issuer"];
     expect(issuers.some((issuer) => issuer.metadata.name === issuerName)).toBe(true);
+  });
+
+  test("asks for a certificate browsers trust: Let's Encrypt's production service", () => {
+    expect(gateway?.metadata.annotations?.["cert-manager.io/cluster-issuer"]).toBe("letsencrypt-production");
+  });
+
+  test("the domain is written in one file of the overlay", async () => {
+    const files = (await readdir(deployPath("overlays/cloud"))).filter((name) => name.endsWith(".yaml"));
+    const filesNamingTheDomain = [];
+    for (const name of files) {
+      if ((await Bun.file(deployPath(`overlays/cloud/${name}`)).text()).includes(DOMAIN)) filesNamingTheDomain.push(name);
+    }
+    expect(filesNamingTheDomain).toEqual(["domain.yaml"]);
+    expect(resources.some((resource) => resource.metadata.name === "site-domain")).toBe(false);
   });
 
   test("serves the site only over HTTPS on the bare domain", () => {
@@ -111,10 +131,12 @@ test("locally the site is served over plain HTTP, with no certificate", async ()
   expect(gateway?.metadata.annotations?.["cert-manager.io/cluster-issuer"]).toBeUndefined();
 });
 
-test("cert-manager installs its own resource types and watches Gateways", async () => {
+test("cert-manager comes from its recommended OCI chart, installs its own resource types and watches Gateways", async () => {
   const helmChart = (await render("platform/cloud")).find(
     (resource) => resource.kind === "HelmChart" && resource.metadata.name === "cert-manager",
-  );
+  ) as Resource & { spec: { chart?: string; repo?: string } };
+  expect(helmChart.spec.chart).toBe("oci://quay.io/jetstack/charts/cert-manager");
+  expect(helmChart.spec.repo).toBeUndefined();
   const values = Bun.YAML.parse(helmChart?.spec.valuesContent ?? "") as {
     crds?: { enabled?: boolean };
     config?: { gatewayAPI?: { enabled?: boolean } };

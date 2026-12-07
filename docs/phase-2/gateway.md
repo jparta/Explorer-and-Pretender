@@ -72,7 +72,7 @@ On the VM the site is served over HTTPS at the bare domain, with a certificate f
 
 | Object | Where | What it is for |
 |---|---|---|
-| HelmChart `cert-manager` | `kube-system`, from `deploy/platform/cloud/` | k3s's Helm controller installs cert-manager into its own namespace, with its resource types and with Gateway support switched on |
+| HelmChart `cert-manager` | `kube-system`, from `deploy/platform/cloud/` | k3s's Helm controller installs cert-manager into its own namespace from the OCI chart cert-manager recommends, with its resource types and with Gateway support switched on |
 | ClusterIssuers `letsencrypt-staging`, `letsencrypt-production` | cluster-wide, from `deploy/platform/cloud/issuers/` | Let's Encrypt's two services; each answers the domain check through the Gateway's `http` listener |
 | Gateway `exhibition`, patched | `exhibition`, from `deploy/overlays/cloud/` | Adds the `https` and `https-www` listeners, one per name, both naming the Secret `site-certificate`; the annotation says which issuer to ask |
 | HTTPRoute `web`, patched | the same | Attaches only to the `https` listener |
@@ -80,14 +80,18 @@ On the VM the site is served over HTTPS at the bare domain, with a certificate f
 
 **How the certificate is made:** cert-manager watches Gateways with its annotation. For the listeners that name the same Secret, it asks for one certificate covering all their hostnames, here the bare domain and `www`. Let's Encrypt then fetches a file at `/.well-known/acme-challenge/<token>` over plain HTTP on each name; cert-manager serves it with a short-lived HTTPRoute of its own on the `http` listener, with an exact path. Once issued, the certificate is stored in `site-certificate` and renewed about a month before it expires.
 
-**Why the check gets through the redirect:** the Gateway API ranks routes for the same hostname by how specific their match is, and an exact path beats a match of every path ([Gateway API spec: HTTPRouteRule](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/)). That ranking applies between routes whose hostnames match, so `http-to-https` names both hostnames, as cert-manager's route does. A redirect with no hostnames would leave the ranking between the two routes up to Traefik.
+**Why the check gets through the redirect:** the Gateway API ranks routes for the same hostname by how specific their match is, and an exact path beats a match of every path ([Gateway API spec: HTTPRouteRule](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/)). That ranking applies between routes whose hostnames match, so `http-to-https` names both hostnames, as cert-manager's route does. A redirect with no hostnames would leave the ranking between the two routes up to Traefik. Seen working on the VM: the first certificate was issued with the redirect in place.
 
 **Listener ports:** a Gateway listener must use a port Traefik's pod listens on, not the port visitors use: 8000 for `web` (port 80 outside) and 8443 for `websecure` (443). The VM's Traefik runs with those two entrypoints.
 
-**Staging first:** the annotation names `letsencrypt-staging` until a staging certificate has been issued. Its certificates aren't trusted by browsers, but a mistake there doesn't count against production's weekly limit. Then it's changed to `letsencrypt-production`, and cert-manager replaces the certificate.
+**Staging first:** the annotation named `letsencrypt-staging` until a staging certificate had been issued (on 2026-12-07, in under a minute). Staging's certificates aren't trusted by browsers, but a mistake there doesn't count against production's weekly limit. It now names `letsencrypt-production`; changing the annotation makes cert-manager replace the certificate. Use staging again when trying a change to how the certificate is made.
+
+**The OCI chart:** k3s's docs list only a chart repository or an HTTPS address to a chart archive, not `oci://`. Its Helm controller hands the address to `helm`, which reads OCI charts; tried on the local cluster before using it.
 
 **Applying it:** `bun run vm:apply` (`deploy/scripts/apply-to-vm.ts`) applies, with the VM's own kubeconfig and context, `deploy/platform/`, then `deploy/platform/cloud/`, waits until cert-manager's resource types exist and its webhook answers, then applies the issuers and the cloud overlay. The issuers can't come in the same step: Kubernetes refuses a ClusterIssuer until cert-manager has installed the type.
 
 **Checking it:** `kubectl get certificate -n exhibition` shows `READY True` once issued. If it stays `False`, `kubectl describe challenge -n exhibition` says what Let's Encrypt saw. `curl -I http://<domain>` should answer 301 to `https://`, and `curl -I https://www.<domain>` 301 to the bare domain.
 
-**Consequences:** the domain is written in the cloud overlay as well as in `terraform.tfvars`; a new domain means changing both. Port 80 must stay open to everyone, for the renewals.
+**The domain** is written once in the overlay, in `deploy/overlays/cloud/domain.yaml`; the overlay's `replacements` copy it into the listeners and the redirect routes, which hold a placeholder until then. Kustomize leaves that ConfigMap out of what it outputs, since it's marked `local-config`.
+
+**Consequences:** DNS takes the domain from `terraform.tfvars`, so a new domain means changing it there and in `domain.yaml`. Port 80 must stay open to everyone, for the renewals.

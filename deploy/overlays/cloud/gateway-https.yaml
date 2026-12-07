@@ -1,12 +1,13 @@
 # HTTPS for the bare domain and www, with one certificate for both: cert-manager makes it
 # for every listener that names the Secret, from the issuer in the annotation (D124).
-# 8443 is the port inside Traefik's pod that the VM reaches on 443.
+# 8443 is the port inside Traefik's pod that the VM reaches on 443. The hostnames are
+# filled in from domain.yaml.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: exhibition
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-staging
+    cert-manager.io/cluster-issuer: letsencrypt-production
 spec:
   gatewayClassName: traefik
   listeners:
@@ -16,7 +17,7 @@ spec:
     - name: https
       protocol: HTTPS
       port: 8443
-      hostname: jparta.dev
+      hostname: from-domain-yaml
       tls:
         mode: Terminate
         certificateRefs:
@@ -24,7 +25,7 @@ spec:
     - name: https-www
       protocol: HTTPS
       port: 8443
-      hostname: www.jparta.dev
+      hostname: www.from-domain-yaml
       tls:
         mode: Terminate
         certificateRefs:
