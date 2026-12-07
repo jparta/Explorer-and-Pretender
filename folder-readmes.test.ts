@@ -8,5 +8,6 @@ test.each(FOLDERS_WITH_A_README)("%s has a short README that links to its doc", 
   expect(await readme.exists()).toBe(true);
   const text = await readme.text();
   expect(text).toMatch(/\]\([^)]+\.md[^)]*\)/);
-  expect(text.trim().split("\n").filter((line) => line.trim() !== "").length).toBeLessThanOrEqual(4);
+  const linesBesidesHeadings = text.split("\n").filter((line) => line.trim() !== "" && !line.startsWith("#"));
+  expect(linesBesidesHeadings.length).toBeLessThanOrEqual(3);
 });
