@@ -9,7 +9,9 @@ import { $ } from "bun";
 export const REGISTRY_REPOSITORY = "ghcr.io/jparta/explorer-and-pretender";
 // GitHub links a package to the repository named by this label, and shows it there.
 const SOURCE_REPOSITORY_URL = "https://github.com/jparta/Explorer-and-Pretender";
-// The droplet's processor; the build machine may differ.
+// The droplet's processor: its k3s node reports amd64 (checked 2026-12-07 with
+// kubectl get node -o jsonpath='{.items[0].status.nodeInfo.architecture}'). The build
+// machine may differ.
 const VM_PLATFORM = "linux/amd64";
 export const IMAGES = [
   { name: "web", dockerfile: "apps/web/Dockerfile" },
