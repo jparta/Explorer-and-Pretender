@@ -28,6 +28,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] A session controller creates the Jobs, with least-privilege RBAC
 - [ ] A Session survives a restart of its Job's pod: it resumes where it was instead of being interrupted
 - [ ] Writes that belong together go to Valkey as one transaction (`MULTI`/`EXEC`), such as `session-start` with its expiry, so a crash between them can't leave half of it
+- [ ] Deploys run from a GitHub Actions pipeline instead of the author's machine, so the cluster's admin credentials don't live there (D108)
 - [ ] The restructurings deferred from Phase 1's simplify pass ([docs/deferred.md](docs/deferred.md))
 
 ## Phase 4 — More worlds

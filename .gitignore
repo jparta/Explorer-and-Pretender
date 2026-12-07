@@ -21,3 +21,6 @@ dist/
 *.tfvars
 deploy/tofu/.terraform/
 deploy/tofu/*.tfstate.backup
+# Saved plans (`bun run tofu plan -out=<name>.tfplan`): encrypted, but out of date as soon as
+# they are applied.
+deploy/tofu/*.tfplan

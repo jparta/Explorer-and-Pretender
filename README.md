@@ -73,10 +73,11 @@ Then, before handing over a change:
 bun run check:all
 ```
 
-- **`bun run check:all`** runs every check in turn, stopping at the first that fails: the tests, the type check, Biome (D61) and the link check. Each can also be run on its own, as `bun test`, `bun run check`, `bun run lint` and `bun run check:links`.
+- **`bun run check:all`** runs every check in turn, stopping at the first that fails: the tests, the type check, Biome (D61), the link check and OpenTofu's tests. Each can also be run on its own, as `bun test`, `bun run check`, `bun run lint`, `bun run check:links` and `bun run check:tofu`.
 - **`bun test`** runs every `*.test.ts` file in the repository. Many tests start a throwaway Valkey container, so Docker must be running.
 - **`bun run check`** runs the TypeScript compiler without producing output (`tsc --noEmit`). Bun runs TypeScript by removing the types without checking them, so type errors show only here and in the editor.
 - **`bun run lint`** runs Biome's linter (D61), which reports likely mistakes. Biome doesn't format the code (D67). In test files the rule against `!` (telling TypeScript a value can't be missing) is off, since a wrong `!` there makes the test fail loudly anyway.
 - **`bun run check:links`** checks the links in every Markdown file, headings included, with lychee in Docker.
+- **`bun run check:tofu`** runs OpenTofu's tests of the VM's files with a mocked provider. It needs [OpenTofu](https://opentofu.org/docs/intro/install/) and `bun run tofu init` once ([VM doc §4](docs/phase-2/vm.md#4-commands)).
 
 **The live test,** `bun run test:live`, runs one short Session against the real model provider, with the API key from `.env`, and prints the conversation; `bun run test:live --full` runs a full-length one. It's not part of `check:all`: it costs money (a short run about a tenth of a cent, a full one about 1.5 cents with the current models), its answers vary, and it needs the real key. Run it after changing the models, the prompts or the reasoning effort. See the [runner component doc](docs/phase-1/components/runner.md).

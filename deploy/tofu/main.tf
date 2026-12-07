@@ -54,16 +54,16 @@ resource "digitalocean_firewall" "vm" {
     port_range       = "443"
     source_addresses = ["0.0.0.0/0"]
   }
-  # The author: SSH and the Kubernetes API (D110).
+  # The author, from each of their addresses: SSH and the Kubernetes API (D110, D123).
   inbound_rule {
     protocol         = "tcp"
     port_range       = "22"
-    source_addresses = ["${var.admin_ipv4}/32"]
+    source_addresses = [for address in var.admin_ipv4s : "${address}/32"]
   }
   inbound_rule {
     protocol         = "tcp"
     port_range       = "6443"
-    source_addresses = ["${var.admin_ipv4}/32"]
+    source_addresses = [for address in var.admin_ipv4s : "${address}/32"]
   }
 
   # Out to anywhere: package updates, images, the model provider, Let's Encrypt.

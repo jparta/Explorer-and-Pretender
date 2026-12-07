@@ -16,12 +16,17 @@ variable "domain" {
   type        = string
 }
 
-variable "admin_ipv4" {
-  description = "The author's IPv4 address, the only one allowed to SSH and the Kubernetes API (D110, D116)."
-  type        = string
+variable "admin_ipv4s" {
+  description = "The author's IPv4 addresses, such as home and a phone's hotspot: the only ones allowed to SSH and the Kubernetes API (D110, D116, D123)."
+  type        = list(string)
   validation {
-    condition     = can(cidrhost("${var.admin_ipv4}/32", 0))
-    error_message = "An IPv4 address such as 203.0.113.7, without a /32."
+    condition     = length(var.admin_ipv4s) > 0
+    error_message = "At least one address, or nobody can reach SSH and the Kubernetes API."
+  }
+  validation {
+    # cidrhost alone would also accept an IPv6 address.
+    condition     = alltrue([for address in var.admin_ipv4s : can(regex("^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$", address)) && can(cidrhost("${address}/32", 0))])
+    error_message = "IPv4 addresses such as 203.0.113.7, without a /32 (D114)."
   }
 }
 

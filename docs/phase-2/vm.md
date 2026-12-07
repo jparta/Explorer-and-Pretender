@@ -13,7 +13,7 @@ How Phase 2's cloud machine is made: OpenTofu creates a DigitalOcean droplet, it
 | D110 | Ubuntu LTS with automatic security updates and night reboots; a firewall opening 80 and 443, with SSH and the Kubernetes API only from the author |
 | D114 | IPv4 only |
 | D115 | A reserved IP |
-| D116, D117 | The author's address in `terraform.tfvars`; the token and passphrase in `deploy/tofu/.env`, both git-ignored |
+| D116, D117, D123 | The author's addresses in `terraform.tfvars`; the token and passphrase in `deploy/tofu/.env`, both git-ignored |
 | D118 | `s-1vcpu-2gb` in `ams3` |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
@@ -40,7 +40,7 @@ The state, `deploy/tofu/terraform.tfstate`, is committed encrypted (D106): OpenT
 What's not in the repository:
 
 - `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one.
-- `deploy/tofu/terraform.tfvars`, from `terraform.tfvars.example`: the domain, the author's IPv4 address, and the SSH key's path if it isn't `~/.ssh/id_ed25519.pub`.
+- `deploy/tofu/terraform.tfvars`, from `terraform.tfvars.example`: the domain, the author's IPv4 addresses (`admin_ipv4s`, D123), and the SSH key's path if it isn't `~/.ssh/id_ed25519.pub`.
 
 ## 3. The first boot
 
@@ -59,6 +59,8 @@ From the repository's root, in any shell:
 
 - `bun run tofu <command>` runs OpenTofu in `deploy/tofu/` with `deploy/tofu/.env` loaded, and stops if a secret is missing from it (`deploy/scripts/tofu.ts`). So `bun run tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed; `bun run tofu plan` shows what would change; `bun run tofu apply` makes it so (the author runs it, D108).
 - `bun run vm:kubeconfig`, once k3s has started, a minute or two after the droplet: it fetches k3s's kubeconfig over SSH, with the private key next to `ssh_public_key_path`, points it at the reserved IP, names its context `exhibition-vm`, writes it to `~/.kube/exhibition-vm.yaml`, a file of its own so that kubectl and Tilt never reach the VM by accident, and runs `kubectl get nodes` with it (`deploy/scripts/vm-kubeconfig.ts`). The first SSH connection trusts the VM's host key; after a rebuild the key changes and SSH refuses until the old one is removed with `ssh-keygen -R <reserved IP>`.
+- **Working from a new network,** such as a phone's hotspot: add its address to `admin_ipv4s` and run `bun run tofu apply`. Only the firewall changes, in place, in seconds; remove addresses you no longer use the same way. A hotspot's address often changes with each connection.
+- `bun run check:tofu` runs OpenTofu's own tests, in `deploy/tofu/tests/`, against a mocked provider, so nothing is created and no secrets are needed; it's part of `check:all` and needs `tofu init` to have run once.
 
 To use kubectl on the VM in a PowerShell window: `$env:KUBECONFIG = "$HOME\.kube\exhibition-vm.yaml"`. A new window is back on the local cluster.
 
