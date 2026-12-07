@@ -1289,3 +1289,16 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Watch out:** HTTP-01 needs port 80 open and the domain pointing at the VM before a certificate can be issued. Let's Encrypt's production service limits how many certificates a domain gets per week, which is why staging comes first.
 
+## D125 — Images are tagged with the commit, public on GHCR, pushed by scripts
+
+**Decision:**
+- Each image is tagged with the short hash of the commit it was built from; a release also gets a version tag.
+- The images are public on GHCR, so the VM pulls them without credentials.
+- The author builds, pushes and applies with scripts, each pinned to the VM's kubeconfig (D108).
+
+**Alternatives:** version numbers only; private images, with a GitHub token on the VM as a pull secret; commands typed from the doc.
+
+**Why:** The author: "Let's use commit hashes for image tags, version on releases", and "Since the repo is public, it makes sense the images are public, too. It also simpler." A hash is set automatically and maps an image to exactly one commit; public packages are free and need no token on the VM, which would expire ([GitHub: Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages)).
+
+**Watch out:** The build script must refuse a working tree with uncommitted changes, or a tag would claim code that isn't in the image. Anyone can pull the images, so a secret built into one by mistake would be public. New GHCR packages start private: each is switched to public once, on GitHub.
+
