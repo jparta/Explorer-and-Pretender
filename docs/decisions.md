@@ -1204,3 +1204,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: cost and availability. It costs half of the 4 GB size, and the droplets weren't available in Frankfurt. The local cluster's whole stack used about 1.04 GiB under load (D105), so with Ubuntu and cert-manager an estimated 1.4–1.5 GB is in use.
 
 **Watch out:** About 500 MB to spare, by estimate. One vCPU is shared by k3s's control plane, Traefik, the web server and the runner, so a burst of visitors slows everything down. Check the memory on the VM after the first deploy.
+
+## D119 — The runner asks OpenRouter to repair malformed JSON answers
+
+**Decision:** Every call that asks for a JSON answer also asks for OpenRouter's response-healing plugin, which repairs a malformed JSON answer before it is returned.
+
+**Alternatives:** parsing leniently in the runner, taking the last complete JSON object; accepting the retries; routing to another provider.
+
+**Why:** The author: "Yes, send the repair plugin", after Luna trial round D. Luna, through OpenAI, broke the strict schema in about 8% of answers despite structured outputs (text before the JSON, garbled text after it, or the JSON twice), and a retry after a malformed answer failed again about half the time, so whole Sessions ended as interrupted. With the plugin, 1 answer in 678 was malformed, and the cost per token didn't visibly change ([OpenRouter: Response Healing](https://openrouter.ai/docs/guides/features/plugins/response-healing.md)).
+
+**Watch out:** It repairs JSON syntax, not the schema: the one answer left unreadable was valid JSON missing a field, which is still retried. It's an OpenRouter feature, so a move away from OpenRouter loses it.
