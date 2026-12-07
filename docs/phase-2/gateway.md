@@ -28,9 +28,9 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 
 ## 2. A request's way in
 
-1. The visitor's request reaches the node on port 80. Locally, k3d's load balancer container maps `localhost:8080` to it (`cluster.yaml`, D112).
+1. The visitor's request reaches the node on port 80. Locally, k3d's load balancer container maps `localhost:8080` to it (`cluster.yaml`, D112), on `127.0.0.1` only (D122), so other devices on the network can't reach it.
 2. k3s's built-in load balancer (ServiceLB) passes it to Traefik's Service, and Traefik's pod receives it on its `web` entrypoint.
-3. Traefik matches the Gateway's listener and the HTTPRoute, adds the address it received the request from to `X-Forwarded-For`, and sends the request to a ready web pod through the `web` Service.
+3. Traefik matches the Gateway's listener and the HTTPRoute, adds the address it received the request from to `X-Forwarded-For`, and sends the request to a ready web pod. Traefik connects to the pod's own address and spreads requests across the pods itself; the `web` Service only tells it which pods are ready ([Traefik: native load balancing](https://doc.traefik.io/traefik/v3.3/routing/providers/kubernetes-gateway/#native-load-balancing), off by default).
 
 Tilt no longer forwards a port to the web pods ([D113](../decisions.md#d113--the-local-page-is-reached-only-through-the-gateway)): the page is reached only through the Gateway, so what is tried locally is what visitors get.
 
@@ -53,9 +53,12 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 
 ## 4. Checking it
 
-`bun run check:gateway` checks the running local cluster's way in: the settings answer through the Gateway, a pod other than Traefik can't reach the web pods, and made-up `X-Forwarded-For` entries don't get around the limits. The last check uses up this machine's limit for one window, so a second run right after it fails its first check until the window has passed. In detail:
+`bun run check:gateway` checks the running local cluster's way in. It always uses the `k3d-exhibition` context, whatever kubectl's current one is, so it never runs against the VM. It checks, in this order:
 
-- The Gateway is `Programmed`, and the HTTPRoute is `Accepted` with its references resolved: `kubectl get gateway,httproute -n exhibition`.
 - `http://localhost:8080/settings` answers through Traefik.
-- Requests sent 30 at a time, each with a different made-up `X-Forwarded-For`, got about as many answers as the limit allows per web pod and `429` for the rest: the limits count Traefik's entry, not the made-up ones.
 - A throwaway pod in the `exhibition` namespace can't connect to `web:3000`.
+- Made-up `X-Forwarded-For` entries don't get around the limits: it reads the per-window limit and the web replica count from the cluster and sends (replicas + 1) × the limit requests at once, each with its own made-up entries. If the made-up entries counted, none would be refused; some are, so the limits count Traefik's entry.
+
+The last check uses up this machine's limit for one window, so a second run right after it fails its first check until the window has passed.
+
+The script doesn't look at the Gateway's status. If the settings don't answer, `kubectl get gateway,httproute -n exhibition` shows whether the Gateway is `Programmed` and the HTTPRoute `Accepted` with its references resolved.

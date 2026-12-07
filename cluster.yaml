@@ -3,8 +3,8 @@
 # and removed with
 #   ctlptl delete -f cluster.yaml
 #
-# One k3s node (D34), run inside Docker by k3d, on the same k3s release as
-# production (D36), with a local registry that Tilt pushes images to (D32).
+# One k3s node (D34), run inside Docker by k3d, on the same k3s minor release as
+# the VM (D36, D121), with a local registry that Tilt pushes images to (D32).
 
 apiVersion: ctlptl.dev/v1alpha1
 kind: Registry
@@ -21,7 +21,7 @@ k3d:
   v1alpha5Simple:
     servers: 1
     agents: 0
-    # k3s's stable channel; update together with the Phase 3 VM.
+    # The VM's k3s minor release (D121); update together with deploy/tofu/main.tf.
     image: rancher/k3s:v1.37.2-k3s1
     # The Kubernetes API on this machine only, at a fixed address that doesn't depend
     # on the network, and that kubectl's config points at (D64).
@@ -30,8 +30,9 @@ k3d:
       hostIP: "127.0.0.1"
       hostPort: "6550"
     # The Gateway at http://localhost:8080: port 80 of k3s's load balancer, where
-    # Traefik listens (D110).
+    # Traefik listens (D110). Bound to 127.0.0.1, so other devices on the network can't
+    # reach it.
     ports:
-      - port: 8080:80
+      - port: 127.0.0.1:8080:80
         nodeFilters:
           - loadbalancer

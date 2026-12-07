@@ -300,7 +300,7 @@ React, built and served by Bun (D16). Details are in its [component doc](compone
 
 ## 11. Kubernetes
 
-The manifests are a Kustomize base, with one folder per component under `deploy/base/`, and an overlay for the local cluster in `deploy/overlays/local/` (D10). Tilt builds the images, applies the overlay and forwards the web port to `localhost` (D2, D5).
+The manifests are a Kustomize base, with one folder per component under `deploy/base/`, and an overlay for the local cluster in `deploy/overlays/local/` (D10). Tilt builds the images and applies the overlay (D2, D5); the page is reached through the Gateway at `localhost:8080` (D113).
 
 - **web:** a Deployment with two replicas (D25), reached through a ClusterIP Service inside the cluster. From Phase 2, visitors, and the author's machine, reach it through a Gateway implemented by Traefik, locally at `localhost:8080` ([Gateway doc](../phase-2/gateway.md)).
 - **runner:** a Deployment with one replica and the Recreate strategy (D24). It needs no Service, because nothing connects to it. Its NetworkPolicy lets no other pod connect in, and lets it connect out only to DNS, to Valkey, and to port 443 on any public address (D57). The node's liveness probes still get in. Details are in its [component doc](components/runner.md).

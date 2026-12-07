@@ -4,11 +4,14 @@
 // Run with `bun run check:gateway` while the cluster runs.
 import { $ } from "bun";
 
-const GATEWAY_URL = process.env.GATEWAY_URL ?? "http://localhost:8080";
+// The local Gateway, on the same cluster as KUBE_CONTEXT, since the checks compare the two.
+const GATEWAY_URL = "http://localhost:8080";
 const NAMESPACE = "exhibition";
+// Always the local cluster, whatever kubectl's current context is, so the check never runs against the VM.
+const KUBE_CONTEXT = "k3d-exhibition";
 
 async function kubectlJsonPath(resource: string, jsonPath: string): Promise<string> {
-  return (await $`kubectl -n ${NAMESPACE} get ${resource} -o jsonpath=${jsonPath}`.text()).trim();
+  return (await $`kubectl --context ${KUBE_CONTEXT} -n ${NAMESPACE} get ${resource} -o jsonpath=${jsonPath}`.text()).trim();
 }
 
 async function checkSettingsAnswer(): Promise<string | undefined> {
@@ -38,7 +41,7 @@ async function checkMadeUpAddressesAreRefused(): Promise<string | undefined> {
 
 async function checkOtherPodsCantConnect(): Promise<string | undefined> {
   const result =
-    await $`kubectl -n ${NAMESPACE} run gateway-check-probe --rm -i --restart=Never --image=busybox:1.37 -- wget -q -T 3 -O /dev/null http://web:3000/livez`
+    await $`kubectl --context ${KUBE_CONTEXT} -n ${NAMESPACE} run gateway-check-probe --rm -i --restart=Never --image=busybox:1.37 -- wget -q -T 3 -O /dev/null http://web:3000/livez`
       .nothrow()
       .quiet();
   if (result.exitCode === 0) return "a pod other than Traefik could connect to web:3000";
