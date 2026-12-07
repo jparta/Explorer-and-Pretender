@@ -1241,9 +1241,10 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 - The reserved IP has `prevent_destroy`, so `tofu destroy` fails until that line is removed.
 - SSH as root, with the author's key only. Ubuntu 24.04. Reboots for updates at 03:00 UTC.
 - The VM's kubeconfig is a file of its own, so kubectl and Tilt never reach the VM by accident.
+- Any change to cloud-init's user data rebuilds the VM, rather than being ignored and applied by hand; the reserved IP stays, Valkey's data is lost.
 
-**Alternatives:** k3s pinned to one patch release, or whatever "stable" is at boot; downloading the k3s binary and checking its checksum by hand; no swap, or 1 GB; the bare domain only; no guard on the reserved IP; a user of the author's own with sudo; Ubuntu 26.04; the kubeconfig merged into `~/.kube/config`.
+**Alternatives:** k3s pinned to one patch release, or whatever "stable" is at boot; downloading the k3s binary and checking its checksum by hand; no swap, or 1 GB; the bare domain only; no guard on the reserved IP; a user of the author's own with sudo; Ubuntu 26.04; the kubeconfig merged into `~/.kube/config`; upgrading in place by hand.
 
-**Why:** The author: the minor-release channel "so that security patches are made available but that breaking changes won't be made unexpectedly"; swap of twice the RAM "is a common amount, and reasonable"; `www` "so that people can use it if they are more used to that". The rest are the defaults offered, accepted as they were.
+**Why:** The author: the minor-release channel "so that security patches are made available but that breaking changes won't be made unexpectedly"; swap of twice the RAM "is a common amount, and reasonable"; `www` "so that people can use it if they are more used to that". The rebuild: "VM rebuild ok", after it was explained that a droplet reads its user data only when it is made, so a rebuild keeps the VM what the files describe. The rest are the defaults offered, accepted as they were.
 
 **Watch out:** A rebuild can bring a different patch release than the last one, so two rebuilds a week apart may differ. Swap on a 2 GB VM hides a memory shortage as slowness instead of failures: check the memory after the first deploy (D118).
