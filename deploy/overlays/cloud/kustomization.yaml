@@ -14,10 +14,10 @@ patches:
 images:
   - name: web
     newName: ghcr.io/jparta/explorer-and-pretender/web
-    newTag: not-built-yet
+    newTag: 1c67321
   - name: runner
     newName: ghcr.io/jparta/explorer-and-pretender/runner
-    newTag: not-built-yet
+    newTag: 1c67321
 # The domain, from domain.yaml, into every hostname. For www, the delimiter "www." splits
 # "www.from-domain-yaml" into "" and "from-domain-yaml", and the second part is replaced.
 # Kustomize matches [name=...] as a pattern, so ^https$ keeps it from matching https-www too.
