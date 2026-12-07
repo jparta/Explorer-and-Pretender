@@ -1097,6 +1097,8 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 ## D110 — Phase 2's platform: Traefik, Let's Encrypt, and the accepted defaults
 
+*Amended by D118: the VM starts at 1 vCPU and 2 GB.*
+
 **Decision:**
 - **Gateway:** k3s's bundled Traefik implements the Gateway API (D5), switched on through a HelmChartConfig.
 - **TLS:** cert-manager gets the certificate from Let's Encrypt, proving the domain over HTTP (HTTP-01) through the Gateway.
@@ -1189,4 +1191,16 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Why:** The author: easy to manage, and not tied to a particular password manager.
 
-**Watch out:** The file is plain text, readable by any program running as the author. Losing it loses the passphrase, and the committed state can't be decrypted without it, so a copy belongs somewhere else too. It sits apart from the root `.env`, which Bun loads into every script run there.
+**Watch out:** The file is plain text, readable by any program running as the author. The committed state can't be decrypted without the passphrase; the author's password manager holds the source of truth, and the file is a copy of it. It sits apart from the root `.env`, which Bun loads into every script run there.
+
+## D118 — The VM starts at 1 vCPU and 2 GB, in Amsterdam
+
+*Amends D110's VM size.*
+
+**Decision:** The droplet is the Basic 1 vCPU / 2 GB size (`s-1vcpu-2gb`) in Amsterdam (`ams3`). If memory runs short, it is resized up with "CPU and RAM only", which keeps the disk, so it can be resized back down.
+
+**Alternatives:** 2 vCPU / 4 GB (D110), whose bigger disk can't shrink, so going back down would mean recreating the droplet; Frankfurt (`fra1`).
+
+**Why:** The author: cost and availability. It costs half of the 4 GB size, and the droplets weren't available in Frankfurt. The local cluster's whole stack used about 1.04 GiB under load (D105), so with Ubuntu and cert-manager an estimated 1.4–1.5 GB is in use.
+
+**Watch out:** About 500 MB to spare, by estimate. One vCPU is shared by k3s's control plane, Traefik, the web server and the runner, so a burst of visitors slows everything down. Check the memory on the VM after the first deploy.
