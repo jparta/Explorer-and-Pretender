@@ -1302,3 +1302,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Watch out:** The build script must refuse a working tree with uncommitted changes, or a tag would claim code that isn't in the image. Anyone can pull the images, so a secret built into one by mistake would be public. New GHCR packages start private: each is switched to public once, on GitHub.
 
+
+## D126 — The DigitalOcean token has custom scopes, only for what OpenTofu manages
+
+**Decision:** The token in `deploy/tofu/.env` is a custom-scoped token, not a Full Access one:
+- create, read, update and delete for `droplet`, `reserved_ip`, `firewall`, `domain` and `ssh_key`;
+- the reads that DigitalOcean requires for creating droplets and reserved IPs: `regions:read`, `sizes:read`, `actions:read`, `image:read`, `snapshot:read`, `vpc:read`, `project:read`.
+
+**Alternatives:** Full Access; create and read only, the least that the first apply needs.
+
+**Why:** The author accepted the default offered ("ok"). The token sits in a file on the author's machine; with these scopes, a leaked token reaches only these five kinds of resource. Update and delete are needed after the first apply: a new admin address changes the firewall in place, and a rebuild (D121) replaces the droplet. The required reads are listed on each scope's page ([DigitalOcean: Scopes for API Tokens](https://docs.digitalocean.com/reference/api/scopes/)).
+
+**Watch out:** DigitalOcean's docs don't name the scope for assigning a reserved IP or for DNS records; `reserved_ip:update` and the `domain` scopes are inferred. A missing scope shows as a 403 partway through an apply; add the scope and apply again, and the resources already made are kept.
