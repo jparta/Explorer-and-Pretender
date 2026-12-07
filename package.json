@@ -16,6 +16,7 @@
     "check:gateway": "bun deploy/scripts/check-gateway.ts",
     "check:tofu": "tofu -chdir=deploy/tofu test",
     "tofu": "bun --env-file=deploy/tofu/.env deploy/scripts/tofu.ts",
+    "vm:build-and-push-images": "bun deploy/scripts/build-and-push-images.ts",
     "vm:apply-kubernetes-objects": "bun deploy/scripts/apply-kubernetes-objects-to-vm.ts",
     "vm:set-up-kubectl": "bun --env-file=deploy/tofu/.env deploy/scripts/set-up-kubectl-for-vm.ts"
   },

@@ -9,6 +9,15 @@ resources:
 patches:
   - path: gateway-https.yaml
   - path: web-route-https.yaml
+# The images, from GHCR (D107, D125). bun run vm:build-and-push-images writes the tag: the
+# short hash of the commit they were built from.
+images:
+  - name: web
+    newName: ghcr.io/jparta/explorer-and-pretender/web
+    newTag: not-built-yet
+  - name: runner
+    newName: ghcr.io/jparta/explorer-and-pretender/runner
+    newTag: not-built-yet
 # The domain, from domain.yaml, into every hostname. For www, the delimiter "www." splits
 # "www.from-domain-yaml" into "" and "from-domain-yaml", and the second part is replaced.
 # Kustomize matches [name=...] as a pattern, so ^https$ keeps it from matching https-www too.
