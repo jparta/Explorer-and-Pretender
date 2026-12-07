@@ -21,7 +21,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Basic operations: OS updates (automatic security updates; no Valkey backup for now, D110)
 - [ ] A stopping runner lets its running Sessions finish (D104)
 
-## Phase 2.5 — Portfolio
+## Phase 2.5 — Portfolio, the finishing touch of Phase 2 (D128)
 
 - [ ] Ready to show in a portfolio, with the main README written clean
 

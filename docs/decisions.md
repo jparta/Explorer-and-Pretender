@@ -1324,3 +1324,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author accepted the default offered ("yes"). A leaked or misbehaving key can then be revoked on one side only, and each side's spending shows apart.
 
 **Watch out:** One more key to keep in the password manager. Each key's own limit guards only its side: running locally and on the VM at once can spend up to both limits in a day.
+
+## D128 — Phase 2.5, the finishing touch of Phase 2: ready for a portfolio
+
+**Decision:** Phase 2 ends with Phase 2.5: the project made ready to show in a portfolio, with the main README written clean. It amends D103's phases: Phase 3 starts after it.
+
+**Alternatives:** the README and portfolio work as part of a later phase, or as items of Phase 2 itself.
+
+**Why:** The author: "Phase 2 is in my mind 'ready for portfolio'"; Phase 2.5 is its finishing touch, named apart so the public site working and the project being presentable are two steps.
+
+**Watch out:** Phase 2.5 has one item so far; what "ready for a portfolio" takes beyond the README is still to be listed.
