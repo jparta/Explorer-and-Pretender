@@ -1248,3 +1248,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: the minor-release channel "so that security patches are made available but that breaking changes won't be made unexpectedly"; swap of twice the RAM "is a common amount, and reasonable"; `www` "so that people can use it if they are more used to that". The rebuild: "VM rebuild ok", after it was explained that a droplet reads its user data only when it is made, so a rebuild keeps the VM what the files describe. The rest are the defaults offered, accepted as they were.
 
 **Watch out:** A rebuild can bring a different patch release than the last one, so two rebuilds a week apart may differ. Swap on a 2 GB VM hides a memory shortage as slowness instead of failures: check the memory after the first deploy (D118).
+
+## D122 — The local Gateway answers only on this machine
+
+*Amends D112: `localhost:8080` is bound to `127.0.0.1`.*
+
+**Decision:** k3d maps the Gateway's port to `127.0.0.1:8080` only, as it already does for the Kubernetes API (D64).
+
+**Alternatives:** every interface (`0.0.0.0`), as before.
+
+**Why:** The author: "Let's use localhost", in the Gateway review (I1), after it was explained that a router's firewall faces the internet but doesn't stop devices on the same network, which could otherwise reach the local exhibition at the machine's address, unless Windows' firewall blocked them.
+
+**Watch out:** k3d reads the ports only when it creates a cluster; an existing cluster is changed with `k3d cluster edit`. A phone on the same network can no longer open the local page.
