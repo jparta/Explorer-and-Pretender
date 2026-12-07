@@ -15,6 +15,10 @@ This is a learning project by Joonatan Partanen.
 
 The documents, and comments in the code and manifests, refer to decisions by number, such as D36, and to spec requirements the same way, such as S2.4.
 
+## Running it in the cloud
+
+The VM is made with OpenTofu, and k3s is installed on it on its first boot: `bun run tofu apply`, then `bun run vm:kubeconfig`. The steps and what they need are in the [VM doc](docs/phase-2/vm.md#4-commands).
+
 ## Running it locally
 
 The exhibition runs on a local Kubernetes cluster (k3s, run inside Docker by k3d), with Tilt building and deploying it.

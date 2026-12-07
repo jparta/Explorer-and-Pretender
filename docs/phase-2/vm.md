@@ -55,22 +55,12 @@ What's not in the repository:
 
 ## 4. Commands
 
-From `deploy/tofu/`, in PowerShell. Load the secrets into the shell first:
+From the repository's root, in any shell:
 
-```powershell
-Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
-```
+- `bun run tofu <command>` runs OpenTofu in `deploy/tofu/` with `deploy/tofu/.env` loaded, and stops if a secret is missing from it (`deploy/scripts/tofu.ts`). So `bun run tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed; `bun run tofu plan` shows what would change; `bun run tofu apply` makes it so (the author runs it, D108).
+- `bun run vm:kubeconfig`, once k3s has started, a minute or two after the droplet: it fetches k3s's kubeconfig over SSH, with the private key next to `ssh_public_key_path`, points it at the reserved IP, names its context `exhibition-vm`, writes it to `~/.kube/exhibition-vm.yaml`, a file of its own so that kubectl and Tilt never reach the VM by accident, and runs `kubectl get nodes` with it (`deploy/scripts/vm-kubeconfig.ts`). The first SSH connection trusts the VM's host key; after a rebuild the key changes and SSH refuses until the old one is removed with `ssh-keygen -R <reserved IP>`.
 
-- `tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed.
-- `tofu plan` shows what would change; `tofu apply` makes it so (the author runs it, D108).
-
-k3s takes a minute or two after the droplet starts. Then the kubeconfig, in a file of its own, so that kubectl and Tilt never reach the VM by accident:
-
-```powershell
-$ip = tofu output -raw reserved_ip
-ssh root@$ip "sed 's/127.0.0.1/$ip/' /etc/rancher/k3s/k3s.yaml" > $HOME\.kube\exhibition-vm.yaml
-$env:KUBECONFIG = "$HOME\.kube\exhibition-vm.yaml"; kubectl get nodes
-```
+To use kubectl on the VM in a PowerShell window: `$env:KUBECONFIG = "$HOME\.kube\exhibition-vm.yaml"`. A new window is back on the local cluster.
 
 ## 5. After the first apply
 

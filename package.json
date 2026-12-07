@@ -13,7 +13,9 @@
     "check:all": "bun test && bun run check && bun run lint && bun run check:links",
     "test:live": "bun apps/runner/scripts/live-session.ts",
     "trial:report": "bun apps/runner/scripts/trial-report.ts",
-    "check:gateway": "bun deploy/scripts/check-gateway.ts"
+    "check:gateway": "bun deploy/scripts/check-gateway.ts",
+    "tofu": "bun --env-file=deploy/tofu/.env deploy/scripts/tofu.ts",
+    "vm:kubeconfig": "bun --env-file=deploy/tofu/.env deploy/scripts/vm-kubeconfig.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
