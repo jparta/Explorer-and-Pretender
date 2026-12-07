@@ -47,10 +47,11 @@ type HistoryEntry = {
 
 const CODEPHRASE_PLACEHOLDER = "<Codephrase>";
 
-// What the Explorer is given for a terminal that printed nothing, as a command without
-// output rightly does. Viewers see the output empty, but the provider rejects an empty
-// message (it drops it, and the conversation then ends on the model's own turn).
-const EMPTY_OUTPUT_FOR_EXPLORER = " ";
+// What the other role is given for an empty output or action: a terminal rightly prints
+// nothing for some commands, and an Explorer may leave its action empty (D120). Viewers
+// see it empty, but the provider rejects an empty message (it drops it, and the
+// conversation then ends on the model's own turn).
+const EMPTY_TEXT_FOR_OTHER_ROLE = " ";
 
 export function fillPrompt(template: string, codephrase: string): string {
   return template.replaceAll(CODEPHRASE_PLACEHOLDER, codephrase);
@@ -80,13 +81,15 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         const answer = await callModelWithRetries(role, contextFor(role, setup, history), setup, deps, signal);
         if (answer.kind === "ending") return end(answer.ending);
         const { commentary, passedOnText } = answer.answerParts ?? { commentary: undefined, passedOnText: answer.modelResponse };
-        const isEmptyOutput = role === "pretender" && passedOnText.trim() === "";
-        const text = isEmptyOutput ? "" : passedOnText;
+        const isEmpty = passedOnText.trim() === "";
+        const text = isEmpty ? "" : passedOnText;
 
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
 
-        const found = role === "explorer" && isCodephraseInCommentary(answer.answerParts, setup.codephrase);
+        // Anywhere in the Explorer's answer, commentary or action (S2.3, D120). The Codephrase
+        // is words and hyphens, which JSON writes as they are.
+        const found = role === "explorer" && answer.modelResponse.includes(setup.codephrase);
         await deps.write({
           type: "message",
           role,
@@ -94,7 +97,7 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
           text,
           ...(found ? { codephrase: setup.codephrase } : {}),
         });
-        history.push({ role, modelResponse: answer.modelResponse, textForOtherRole: isEmptyOutput ? EMPTY_OUTPUT_FOR_EXPLORER : text, reasoningDetails: answer.reasoningDetails });
+        history.push({ role, modelResponse: answer.modelResponse, textForOtherRole: isEmpty ? EMPTY_TEXT_FOR_OTHER_ROLE : text, reasoningDetails: answer.reasoningDetails });
         const revealedChars = (commentary?.length ?? 0) + text.length;
         revealedAtMs = deps.nowMs() + (PACING_FACTOR * revealedChars * 1000) / setup.revealRateCharsPerSecond[role];
         if (found) return end("found");
@@ -125,15 +128,10 @@ function contextFor(role: Role, setup: SessionSetup, history: HistoryEntry[]): C
   ];
 }
 
-// The Explorer's commentary is what only viewers see of its answer.
-function isCodephraseInCommentary(answer: AnswerParts | undefined, codephrase: string): boolean {
-  return answer?.commentary.includes(codephrase) ?? false;
-}
-
 async function callModelWithRetries(
   role: Role,
   messages: ChatMessage[],
-  retry: { codephrase: string; maxAttempts: number; firstRetryWaitMs: number; retryWaitJitterMs: number; maxRetryWaitMs: number },
+  retry: { maxAttempts: number; firstRetryWaitMs: number; retryWaitJitterMs: number; maxRetryWaitMs: number },
   deps: SessionDeps,
   signal: AbortSignal,
 ): Promise<{ kind: "answer"; modelResponse: string; answerParts?: AnswerParts; reasoningDetails?: ReasoningDetails } | { kind: "ending"; ending: Ending }> {
@@ -145,10 +143,7 @@ async function callModelWithRetries(
     await deps.addSpend(result.costDollars, role, result.isCostEstimated ?? false);
 
     if (signal.aborted) return { kind: "ending", ending: "interrupted" };
-    // An Explorer with no action, and no Codephrase found, would give the Pretender nothing,
-    // which some providers refuse, so such an answer is tried again like a failed call.
-    const hasNothingToPassOn = role === "explorer" && result.ok && result.answerParts?.passedOnText.trim() === "" && !isCodephraseInCommentary(result.answerParts, retry.codephrase);
-    if (result.ok && !hasNothingToPassOn) {
+    if (result.ok) {
       return { kind: "answer", modelResponse: result.modelResponse, answerParts: result.answerParts, reasoningDetails: result.reasoningDetails };
     }
     // Retrying can't help until the next day, or until someone tops up (S6.2, D59).

@@ -111,7 +111,15 @@ describe("callModel", () => {
     expect(requests[0]!.body.plugins).toBeUndefined();
   });
 
-  test.each(["not JSON", '{"commentary":"cut of', '{"commentary":"no action"}', "null"])(
+  test.each([
+    ['{"commentary":"no action"}', { commentary: "no action", passedOnText: "" }],
+    ['{"action":"ls"}', { commentary: "", passedOnText: "ls" }],
+  ])("reads a field missing from %p as empty, since a provider can leave one out despite the schema (D120)", async (content, answerParts) => {
+    respond = () => answer(content);
+    expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({ ok: true, answerParts });
+  });
+
+  test.each(["not JSON", '{"commentary":"cut of', '{"commentary":5,"action":"ls"}', "null"])(
     "fails, with the cost counted, when commentary and action can't be read from %p",
     async (content) => {
       respond = () => answer(content);

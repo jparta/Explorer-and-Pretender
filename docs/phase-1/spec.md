@@ -14,7 +14,7 @@ What must be true when Phase 1 is done. Each requirement can be checked from the
 
 - **S2.1** There are 3 slots. Each slot shows at most one Session at a time.
 - **S2.2** A Session alternates messages: the Explorer writes, the Pretender answers as a terminal would. The Explorer goes first. Each message has two parts, one of which only viewers see: the Explorer writes *commentary* and an *action*, which the Pretender answers; the Pretender writes *commentary* and its *output*, which the Explorer answers.
-- **S2.3** *Found:* the Session ends when the commentary of an Explorer message contains the Codephrase exactly as given.
+- **S2.3** *Found:* the Session ends when an Explorer message, its commentary or its action, contains the Codephrase exactly as given (D120).
 - **S2.4** *Ran its course:* the Session ends after 15 exchanges without the Codephrase being found.
 - **S2.5** *Interrupted:* if the model provider keeps failing, the Session ends as interrupted.
 - **S2.6** A Session starts in a slot only when someone is watching that slot and it is idle.

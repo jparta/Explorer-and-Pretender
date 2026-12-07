@@ -153,17 +153,21 @@ describe("runSession", () => {
     expect(written.at(-1)!.event).toEqual({ type: "message", role: "explorer", commentary: `It is ${CODEPHRASE}.`, text: "", codephrase: CODEPHRASE });
   });
 
-  test("the Codephrase in the action alone doesn't count (S2.3)", async () => {
-    const { ending } = await runScriptedSession((role) => (role === "explorer" ? explorerOk("hm", `cat ${CODEPHRASE}`) : ok("out")));
-    expect(ending).toBe("ran-its-course");
+  test("found: the Codephrase in the action counts too, with the action shown (S2.3, D120)", async () => {
+    const action = `echo ${CODEPHRASE} > /home/codephrase.txt`;
+    const { ending, calls, written } = await runScriptedSession((role) => (role === "explorer" ? explorerOk("", action) : ok("out")));
+    expect(ending).toBe("found");
+    expect(calls.length).toBe(1);
+    expect(written.at(-1)!.event).toEqual({ type: "message", role: "explorer", commentary: "", text: action, codephrase: CODEPHRASE });
   });
 
-  test("an Explorer answer with no action and no Codephrase is retried, as the Pretender would get nothing", async () => {
-    const { calls, written } = await runScriptedSession((role, call) =>
-      role === "pretender" ? ok("out") : explorerOk("hm", call === 1 ? "  " : "ls"),
-    );
-    expect(calls.slice(0, 2).map((c) => c.role)).toEqual(["explorer", "explorer"]);
-    expect(written[0]!.event.text).toBe("ls");
+  test("an Explorer answer with no action is shown empty and passed on as a single space, without a retry (D120)", async () => {
+    const { calls, written } = await runScriptedSession((role) => (role === "pretender" ? ok("out") : explorerOk("a hunch", "  ")), {
+      setup: { exchangeCap: 1 },
+    });
+    expect(calls.map((c) => c.role)).toEqual(["explorer", "pretender"]);
+    expect(written[0]!.event).toEqual({ type: "message", role: "explorer", commentary: "a hunch", text: "" });
+    expect(calls[1]!.messages.at(-1)).toEqual({ role: "user", content: " " });
   });
 
   test("paces by the commentary and the action together", async () => {
