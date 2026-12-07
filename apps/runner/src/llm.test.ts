@@ -98,10 +98,17 @@ describe("callModel", () => {
     });
   });
 
-  test("asks for no format otherwise", async () => {
+  test("asks OpenRouter to repair a malformed JSON answer, since a provider can break the schema anyway", async () => {
+    respond = () => answer(JSON.stringify({ commentary: "", action: "ls" }));
+    await call({ answerFields: EXPLORER_FIELDS });
+    expect(requests[0]!.body.plugins).toEqual([{ id: "response-healing" }]);
+  });
+
+  test("asks for no format otherwise, and no repair", async () => {
     respond = () => answer("ls");
     await call();
     expect(requests[0]!.body.response_format).toBeUndefined();
+    expect(requests[0]!.body.plugins).toBeUndefined();
   });
 
   test.each(["not JSON", '{"commentary":"cut of', '{"commentary":"no action"}', "null"])(

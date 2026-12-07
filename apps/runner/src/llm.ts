@@ -100,6 +100,9 @@ export async function callModel(request: {
         max_tokens: request.maxTokens,
         messages: request.messages,
         ...(request.answerFields ? { response_format: toResponseFormat(request.answerFields) } : {}),
+        // OpenRouter's repair of a malformed JSON answer, since a provider can break the schema
+        // anyway (D119). Missing from the package's types.
+        ...(request.answerFields ? ({ plugins: [{ id: "response-healing" }] } as object) : {}),
         // OpenRouter's field (D13), missing from the package's types.
         ...({ reasoning: { effort: request.reasoningEffort } } as object),
       },
