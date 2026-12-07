@@ -7,6 +7,7 @@ How visitors' requests reach the web server in Phase 2: through k3s's bundled Tr
 | D5 | The Gateway API, implemented by k3s's bundled Traefik |
 | D110 | Traefik keeps the visitor's address; the web server trusts `X-Forwarded-For` only from Traefik |
 | D112 | `localhost:8080` locally; trust the pod range and take the last entry; only Traefik may connect to web |
+| D114 | IPv4 only for now |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
 
@@ -44,7 +45,9 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 
 **Not yet checked:** that Traefik really sees the visitor's address. Locally, k3d's own load balancer container stands in front, so every request reaches Traefik from that container; the check in [§4](#4-checking-it) shows only that made-up headers don't count. k3s's docs add a condition: source addresses are kept only if no node sets `node-external-ip` ([k3s: Service Load Balancer](https://docs.k3s.io/networking/networking-services)). So the VM's k3s install must leave that setting out, and round 2 checks on the VM that the web server counts a real visitor's address.
 
-**IPv6 visitors count per /64 block:** an IPv6 visitor usually holds a whole block of addresses (a /64) and could switch between them to get around the limits, so the limits count each /64 block as one client, and each IPv4 address on its own. That settles the limits; for IPv6 visitors to reach Traefik at all, k3s must also run dual-stack, with an IPv6 range for pods and for Services next to the IPv4 ones. That can only be set when the cluster is first created ([k3s: Basic Network Options](https://docs.k3s.io/networking/basic-network-options)), so round 2 decides it before the domain gets an IPv6 (AAAA) record. `TRUSTED_PROXY_CIDR` can stay IPv4 as long as the web Service is IPv4 only, the default when IPv4 is the first range given: Traefik then reaches the web pods over IPv4. It must equal k3s's IPv4 pod range (`--cluster-cidr`): if they differ, every visitor counts as Traefik's one address.
+**IPv6 visitors count per /64 block:** an IPv6 visitor usually holds a whole block of addresses (a /64) and could switch between them to get around the limits, so the limits count each /64 block as one client, and each IPv4 address on its own. For now the site is IPv4 only ([D114](../decisions.md#d114--the-site-is-ipv4-only-for-now)), so this matters only once k3s runs dual-stack, which can only be set when the cluster is first created.
+
+**The trusted range must equal k3s's pod range:** `TRUSTED_PROXY_CIDR` must be k3s's IPv4 pod range (`--cluster-cidr`, `10.42.0.0/16` unless set otherwise). If they differ, Traefik's address falls outside the trusted range and every visitor counts as Traefik's one address.
 
 **Consequence:** if another proxy is ever put in front of Traefik, such as a CDN, the last entry is that proxy's address and every visitor shares the limits again. Traefik would then need to be told to trust that proxy's header.
 
