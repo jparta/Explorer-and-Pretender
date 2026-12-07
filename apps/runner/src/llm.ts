@@ -162,12 +162,13 @@ function readRefusalDetails(completion: OpenAI.Chat.ChatCompletion): RefusalDeta
   return { generationId: completion.id, ...(nativeFinishReason ? { nativeFinishReason } : {}), providerFields };
 }
 
-// null when the answer isn't a JSON object of text fields. A field left out reads as empty,
-// since a provider can leave one out despite the schema (D120).
+// null when the answer isn't a JSON object with at least one of the two text fields. One
+// field left out reads as empty, since a provider can leave one out despite the schema (D120).
 function readAnswerParts(modelResponse: string, names: AnswerFieldNames): AnswerParts | null {
   try {
     const fields = JSON.parse(modelResponse) as unknown;
-    if (typeof fields !== "object" || fields === null) return null;
+    if (typeof fields !== "object" || fields === null || Array.isArray(fields)) return null;
+    if (!(names.commentaryField in fields) && !(names.passedOnField in fields)) return null;
     const { [names.commentaryField]: commentary = "", [names.passedOnField]: passedOnText = "" } = fields as Record<string, unknown>;
     return typeof commentary === "string" && typeof passedOnText === "string" ? { commentary, passedOnText } : null;
   } catch {

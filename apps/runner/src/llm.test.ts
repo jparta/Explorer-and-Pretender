@@ -119,7 +119,7 @@ describe("callModel", () => {
     expect(await call({ answerFields: EXPLORER_FIELDS })).toMatchObject({ ok: true, answerParts });
   });
 
-  test.each(["not JSON", '{"commentary":"cut of', '{"commentary":5,"action":"ls"}', "null"])(
+  test.each(["not JSON", '{"commentary":"cut of', '{"commentary":5,"action":"ls"}', "null", "{}", '["ls"]'])(
     "fails, with the cost counted, when commentary and action can't be read from %p",
     async (content) => {
       respond = () => answer(content);

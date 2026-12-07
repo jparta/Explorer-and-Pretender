@@ -87,9 +87,8 @@ export async function runSession(setup: SessionSetup, deps: SessionDeps, signal:
         await waitUntilRevealed();
         if (signal.aborted) return "interrupted";
 
-        // Anywhere in the Explorer's answer, commentary or action (S2.3, D120). The Codephrase
-        // is words and hyphens, which JSON writes as they are.
-        const found = role === "explorer" && answer.modelResponse.includes(setup.codephrase);
+        // Anywhere in the Explorer's answer, commentary or action (S2.3, D120).
+        const found = role === "explorer" && [commentary ?? "", passedOnText].some((part) => part.includes(setup.codephrase));
         await deps.write({
           type: "message",
           role,

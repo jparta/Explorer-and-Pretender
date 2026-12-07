@@ -52,4 +52,16 @@ describe("splitIntoSegments", () => {
     ]);
     expect(splitIntoSegments([messages[0]!, answer("is ab-c", "echo ab-c", 16, "ab-c")])[1]!.text).toEqual([plain("echo "), lit("ab-c")]);
   });
+
+  test("lights the Codephrase found in the action alone as it's typed there (D120)", () => {
+    const messages = [message("pretender", "ab-c"), answer("got it", "echo ab-c", 11, "ab-c")];
+    expect(splitIntoSegments(messages)).toEqual([
+      { commentary: [], text: [plain("ab-c")] },
+      { commentary: [plain("got it")], text: [plain("echo ")] },
+    ]);
+    expect(splitIntoSegments([messages[0]!, answer("got it", "echo ab-c", 12, "ab-c")])).toEqual([
+      { commentary: [], text: [lit("a"), plain("b-c")] },
+      { commentary: [plain("got it")], text: [plain("echo "), lit("a")] },
+    ]);
+  });
 });

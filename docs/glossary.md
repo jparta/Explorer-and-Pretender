@@ -17,7 +17,7 @@ Explorer, Pretender, Codephrase and Session are always capitalised.
 - **Commentary, output:** the two parts of a Pretender message. Only viewers see the commentary; the Explorer answers the output.
 - **Exchange:** one Explorer message plus the Pretender's answer.
 - **Ending:** how a Session ends.
-  - *Found:* the commentary of an Explorer message contains the Codephrase.
+  - *Found:* an Explorer message, its commentary or its action, contains the Codephrase.
   - *Ran its course:* the exchange cap was reached without the Codephrase being found.
   - *Interrupted:* the Session could not continue, for example because the model provider kept failing.
   - *No viewers:* the Session was stopped because nobody was watching.

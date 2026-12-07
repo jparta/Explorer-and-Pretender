@@ -12,9 +12,10 @@ export function splitIntoSegments(messages: Message[]): MessageSegments[] {
   const foundIndex = messages.findIndex((message) => message.codephrase !== undefined);
   const found = messages[foundIndex];
   const codephrase = found?.codephrase ?? "";
-  // How many of the Codephrase's characters the Explorer has typed.
-  const commentaryWhichIncludesCodephrase = found?.commentary ?? "";
-  const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - commentaryWhichIncludesCodephrase.indexOf(codephrase))) : 0;
+  // How many of the Codephrase's characters the Explorer has typed. It types the commentary,
+  // then the action, and the Codephrase may be in either (D120).
+  const typedText = `${found?.commentary ?? ""}${found?.text ?? ""}`;
+  const litChars = found ? Math.max(0, Math.min(codephrase.length, found.shownChars - typedText.indexOf(codephrase))) : 0;
 
   return messages.map((message, index) => {
     const shouldLight = litChars > 0 && (index === foundIndex || (index < foundIndex && message.role === "pretender"));
