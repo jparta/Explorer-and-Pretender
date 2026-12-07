@@ -13,3 +13,9 @@ node_modules/
 
 # Local builds
 dist/
+
+# OpenTofu: the author's own values (D116) and the downloaded providers. The encrypted
+# state is committed (D106); its backups are not.
+deploy/tofu/terraform.tfvars
+deploy/tofu/.terraform/
+deploy/tofu/*.tfstate.backup

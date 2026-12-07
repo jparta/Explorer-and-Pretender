@@ -1,0 +1,79 @@
+# The VM
+
+How Phase 2's cloud machine is made: OpenTofu creates a DigitalOcean droplet, its address, its firewall and the domain's record, and cloud-init installs k3s on its first boot. The files are in `deploy/tofu/`. Terms are in the [glossary](../glossary.md).
+
+*OpenTofu* is a tool that creates cloud resources from files describing them, and keeps a *state* file of what it created, so that a later run changes only what differs. *cloud-init* is the program on a new VM that runs the setup given to it at creation (the droplet's *user data*), once, on the first boot.
+
+| Decision | What it says |
+|---|---|
+| D105 | A DigitalOcean droplet, created with OpenTofu |
+| D106 | OpenTofu's state is committed, encrypted |
+| D108 | The author runs the deploy from their own machine |
+| D109, D111 | DNS records are OpenTofu resources at DigitalOcean |
+| D110 | Ubuntu LTS with automatic security updates and night reboots; a firewall opening 80 and 443, with SSH and the Kubernetes API only from the author |
+| D114 | IPv4 only |
+| D115 | A reserved IP |
+| D116, D117 | The author's address in `terraform.tfvars`; the token and passphrase in `deploy/tofu/.env`, both git-ignored |
+| D118 | `s-1vcpu-2gb` in `ams3` |
+
+The rest of this doc is my own choices, each with its reason, for you to read through and object to.
+
+## 1. What OpenTofu creates
+
+| Resource | What it is for |
+|---|---|
+| `digitalocean_droplet.vm` | The VM: Ubuntu 24.04, with DigitalOcean's monitoring agent, so its console shows memory and CPU graphs (to check D118's estimate) |
+| `digitalocean_reserved_ip.address` | The address the domain points to and SSH and kubectl connect to |
+| `digitalocean_reserved_ip_assignment.vm` | Puts the address on the droplet |
+| `digitalocean_firewall.vm` | Lets in 80 and 443 from anywhere, 22 (SSH) and 6443 (the Kubernetes API) only from the author; lets everything out |
+| `digitalocean_ssh_key.author` | The author's public key, the only way to log in |
+| `digitalocean_domain.site`, `digitalocean_record.site` | The domain's zone and its one A record, the bare domain pointing to the reserved IP |
+
+**Why the address is assigned by a resource of its own:** the provider can also assign it with `droplet_id` on the reserved IP itself, but the two ways can't be mixed. Kept apart, the reserved IP doesn't depend on the droplet, so recreating the droplet moves the same address to the new one. `prevent_destroy` makes OpenTofu refuse any plan that would delete the address, since a new one would mean a new DNS record and a new kubeconfig. So `tofu destroy` fails too, until that line is removed.
+
+**Why everything is allowed out:** the VM fetches packages and images, and the runner calls the model provider, at addresses that change. The NetworkPolicies limit what each pod may reach (D57).
+
+## 2. The state and the secrets
+
+The state, `deploy/tofu/terraform.tfstate`, is committed encrypted (D106): OpenTofu's own state encryption, with a key made from the passphrase (`pbkdf2`) and AES-GCM. `enforced = true` makes OpenTofu refuse to write the state or a saved plan unencrypted. Never rename the key provider or the method in `versions.tf`: OpenTofu finds them by name in the state, so renamed, it can no longer read it.
+
+What's not in the repository:
+
+- `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one.
+- `deploy/tofu/terraform.tfvars`, from `terraform.tfvars.example`: the domain, the author's IPv4 address, and the SSH key's path if it isn't `~/.ssh/id_ed25519.pub`.
+
+## 3. The first boot
+
+`cloud-init.yaml.tftpl` is the droplet's user data, with the reserved IP and k3s's version filled in by OpenTofu. It:
+
+- writes k3s's settings to `/etc/rancher/k3s/config.yaml`, which k3s reads however it was installed: the pod range, which must equal the web server's `TRUSTED_PROXY_CIDR` ([Gateway doc §3](gateway.md#3-the-visitors-address)), and the reserved IP in the API server's certificate (`tls-san`, D115). It leaves out `node-external-ip`, which would hide visitors' addresses from Traefik. `deploy/vm.test.ts` checks all three;
+- lets Ubuntu's automatic security updates reboot when an update needs it, at 03:00 UTC (D110); Ubuntu's images install security updates by themselves already;
+- installs k3s with its install script, pinned to one release, so that a rebuild gets the same k3s.
+
+**Any change to the user data recreates the droplet,** since a droplet's user data can't change once it's made. That includes a new k3s version. So the VM is rebuilt, not changed in place: the address stays, and Valkey's data is lost (D110 accepts that). The images and Secrets then have to be put on the new VM again.
+
+## 4. Commands
+
+From `deploy/tofu/`, in PowerShell. Load the secrets into the shell first:
+
+```powershell
+Get-Content .env | Where-Object { $_ -match '^\w+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item "env:$name" $value }
+```
+
+- `tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed.
+- `tofu plan` shows what would change; `tofu apply` makes it so (the author runs it, D108).
+- **If the domain was already added in DigitalOcean's console,** the apply fails on `digitalocean_domain.site`; `tofu import digitalocean_domain.site <domain>` takes it over first.
+
+k3s takes a minute or two after the droplet starts. Then the kubeconfig, in a file of its own, so that kubectl and Tilt never reach the VM by accident:
+
+```powershell
+$ip = tofu output -raw reserved_ip
+ssh root@$ip "sed 's/127.0.0.1/$ip/' /etc/rancher/k3s/k3s.yaml" > $HOME\.kube\exhibition-vm.yaml
+$env:KUBECONFIG = "$HOME\.kube\exhibition-vm.yaml"; kubectl get nodes
+```
+
+## 5. After the first apply
+
+- **The node is `Ready`:** `kubectl get nodes`.
+- **The memory:** `ssh root@<ip> free -m`, and the droplet's graphs. D118 estimates 1.4–1.5 GB in use once everything runs; less than about 200 MB available calls for the resize up.
+- **A visitor's own address** reaches the web server, from two networks, once the exhibition runs there ([Gateway doc §3](gateway.md#3-the-visitors-address)).

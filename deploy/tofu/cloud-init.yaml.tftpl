@@ -1,0 +1,21 @@
+#cloud-config
+# The VM's first boot (deployment doc §3). OpenTofu fills in ${reserved_ip} and ${k3s_version}.
+# Any change here makes OpenTofu recreate the droplet: user_data can't change on a running one.
+write_files:
+  # k3s reads this file however it's installed, so it's written before the install.
+  - path: /etc/rancher/k3s/config.yaml
+    content: |
+      # Must equal the web server's TRUSTED_PROXY_CIDR (Gateway doc §3); a test checks it.
+      cluster-cidr: 10.42.0.0/16
+      # The reserved IP isn't on the VM's own network interface, so the API server's
+      # certificate must name it for kubectl to connect through it (D115).
+      tls-san:
+        - ${reserved_ip}
+  # Ubuntu installs security updates by itself; this lets it reboot when one needs it,
+  # at night (D110). The time is the VM's, UTC.
+  - path: /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+runcmd:
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='${k3s_version}' sh -
