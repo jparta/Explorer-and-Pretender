@@ -1,6 +1,6 @@
 # The exhibition's Gateway, run by Traefik (D110). Each listener's port is a Traefik
 # entrypoint's port inside its pod: web is 8000, reached from outside on port 80.
-# The HTTPS listener is added in production, with its certificate.
+# On the VM, the cloud overlay adds the HTTPS listeners and their certificate (D124).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:

@@ -1,0 +1,36 @@
+# Plain HTTP goes to HTTPS, and www to the bare domain, with permanent redirects (D124).
+# The HTTP redirect names both hostnames, as cert-manager's check route does: between routes
+# for the same hostname, the check's exact path wins over this route's match of every path,
+# so Let's Encrypt still reaches its file over plain HTTP.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: http-to-https
+spec:
+  parentRefs:
+    - name: exhibition
+      sectionName: http
+  hostnames:
+    - jparta.dev
+    - www.jparta.dev
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: www-to-bare-domain
+spec:
+  parentRefs:
+    - name: exhibition
+      sectionName: https-www
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            hostname: jparta.dev
+            statusCode: 301

@@ -1,4 +1,6 @@
 // The kubeconfig k3s writes on the VM, made usable from the author's machine (VM doc §4).
+import { homedir } from "node:os";
+import { join } from "node:path";
 type Kubeconfig = {
   clusters: { name: string; cluster: { server: string } }[];
   contexts: { name: string; context: { cluster: string; user: string } }[];
@@ -7,6 +9,8 @@ type Kubeconfig = {
 };
 
 export const VM_CONTEXT = "exhibition-vm";
+// A file of its own, so that kubectl and Tilt never reach the VM by accident (D121).
+export const VM_KUBECONFIG_PATH = join(homedir(), ".kube", "exhibition-vm.yaml");
 
 // k3s's kubeconfig points at 127.0.0.1 and names everything "default". This one points at the
 // reserved IP and names everything exhibition-vm, so its context is unmistakable. It's written

@@ -1,0 +1,21 @@
+# cert-manager, installed by k3s's Helm controller from Jetstack's chart (D124). Its
+# values are in the chart's values.yaml in the cert-manager repository.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cert-manager
+  namespace: kube-system
+spec:
+  repo: https://charts.jetstack.io
+  chart: cert-manager
+  version: v1.21.3
+  targetNamespace: cert-manager
+  createNamespace: true
+  valuesContent: |-
+    crds:
+      enabled: true  # the chart installs cert-manager's resource types, such as ClusterIssuer
+    config:
+      apiVersion: controller.config.cert-manager.io/v1alpha1
+      kind: ControllerConfiguration
+      gatewayAPI:
+        enabled: true  # make certificates for Gateway listeners, and answer the check with an HTTPRoute

@@ -8,6 +8,7 @@ How visitors' requests reach the web server in Phase 2: through k3s's bundled Tr
 | D110 | Traefik keeps the visitor's address; the web server trusts `X-Forwarded-For` only from Traefik |
 | D112 | `localhost:8080` locally; trust the pod range and take the last entry; only Traefik may connect to web |
 | D114 | IPv4 only for now |
+| D124 | TLS on the VM from Let's Encrypt through cert-manager, checked over HTTP-01; plain HTTP and `www` redirect to the bare domain |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
 
@@ -19,6 +20,8 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | GatewayClass `traefik` | cluster-wide | Created by Traefik's chart once Gateway support is on; it names Traefik as the implementation |
 | Gateway `exhibition` | `exhibition`, from `deploy/base/gateway/` | One HTTP listener on Traefik's `web` entrypoint |
 | HTTPRoute `web` | `exhibition`, from `deploy/base/web/` | Sends every path to the `web` Service |
+
+On the VM, the cloud overlay and `deploy/platform/cloud/` add TLS ([§5](#5-tls-on-the-vm)).
 
 **Why `deploy/platform/` is its own folder:** the HelmChartConfig lives in `kube-system` and configures the cluster rather than the exhibition. The base and the overlays stay about the exhibition's own namespace. The Tiltfile applies `deploy/platform/` before the overlay.
 
@@ -62,3 +65,29 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 The last check uses up this machine's limit for one window, so a second run right after it fails its first check until the window has passed.
 
 The script doesn't look at the Gateway's status. If the settings don't answer, `kubectl get gateway,httproute -n exhibition` shows whether the Gateway is `Programmed` and the HTTPRoute `Accepted` with its references resolved.
+
+## 5. TLS on the VM
+
+On the VM the site is served over HTTPS at the bare domain, with a certificate from Let's Encrypt that cert-manager gets and renews ([D124](../decisions.md#d124--tls-from-lets-encrypt-through-cert-manager)). Locally nothing changes: plain HTTP on `localhost:8080`, no certificate.
+
+| Object | Where | What it is for |
+|---|---|---|
+| HelmChart `cert-manager` | `kube-system`, from `deploy/platform/cloud/` | k3s's Helm controller installs cert-manager into its own namespace, with its resource types and with Gateway support switched on |
+| ClusterIssuers `letsencrypt-staging`, `letsencrypt-production` | cluster-wide, from `deploy/platform/cloud/issuers/` | Let's Encrypt's two services; each answers the domain check through the Gateway's `http` listener |
+| Gateway `exhibition`, patched | `exhibition`, from `deploy/overlays/cloud/` | Adds the `https` and `https-www` listeners, one per name, both naming the Secret `site-certificate`; the annotation says which issuer to ask |
+| HTTPRoute `web`, patched | the same | Attaches only to the `https` listener |
+| HTTPRoutes `http-to-https`, `www-to-bare-domain` | the same | Permanent (301) redirects: plain HTTP to HTTPS, and `www` to the bare domain |
+
+**How the certificate is made:** cert-manager watches Gateways with its annotation. For the listeners that name the same Secret, it asks for one certificate covering all their hostnames, here the bare domain and `www`. Let's Encrypt then fetches a file at `/.well-known/acme-challenge/<token>` over plain HTTP on each name; cert-manager serves it with a short-lived HTTPRoute of its own on the `http` listener, with an exact path. Once issued, the certificate is stored in `site-certificate` and renewed about a month before it expires.
+
+**Why the check gets through the redirect:** the Gateway API ranks routes for the same hostname by how specific their match is, and an exact path beats a match of every path ([Gateway API spec: HTTPRouteRule](https://gateway-api.sigs.k8s.io/reference/api-spec/main/spec/)). That ranking applies between routes whose hostnames match, so `http-to-https` names both hostnames, as cert-manager's route does. A redirect with no hostnames would leave the ranking between the two routes up to Traefik.
+
+**Listener ports:** a Gateway listener must use a port Traefik's pod listens on, not the port visitors use: 8000 for `web` (port 80 outside) and 8443 for `websecure` (443). The VM's Traefik runs with those two entrypoints.
+
+**Staging first:** the annotation names `letsencrypt-staging` until a staging certificate has been issued. Its certificates aren't trusted by browsers, but a mistake there doesn't count against production's weekly limit. Then it's changed to `letsencrypt-production`, and cert-manager replaces the certificate.
+
+**Applying it:** `bun run vm:apply` (`deploy/scripts/apply-to-vm.ts`) applies, with the VM's own kubeconfig and context, `deploy/platform/`, then `deploy/platform/cloud/`, waits until cert-manager's resource types exist and its webhook answers, then applies the issuers and the cloud overlay. The issuers can't come in the same step: Kubernetes refuses a ClusterIssuer until cert-manager has installed the type.
+
+**Checking it:** `kubectl get certificate -n exhibition` shows `READY True` once issued. If it stays `False`, `kubectl describe challenge -n exhibition` says what Let's Encrypt saw. `curl -I http://<domain>` should answer 301 to `https://`, and `curl -I https://www.<domain>` 301 to the bare domain.
+
+**Consequences:** the domain is written in the cloud overlay as well as in `terraform.tfvars`; a new domain means changing both. Port 80 must stay open to everyone, for the renewals.

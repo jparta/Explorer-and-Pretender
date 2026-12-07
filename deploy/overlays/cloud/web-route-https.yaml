@@ -1,0 +1,10 @@
+# On the VM the site is served only over HTTPS on the bare domain; plain HTTP and www
+# redirect there (redirects.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web
+spec:
+  parentRefs:
+    - name: exhibition
+      sectionName: https

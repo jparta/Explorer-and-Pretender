@@ -16,6 +16,7 @@
     "check:gateway": "bun deploy/scripts/check-gateway.ts",
     "check:tofu": "tofu -chdir=deploy/tofu test",
     "tofu": "bun --env-file=deploy/tofu/.env deploy/scripts/tofu.ts",
+    "vm:apply": "bun deploy/scripts/apply-to-vm.ts",
     "vm:set-up-kubectl": "bun --env-file=deploy/tofu/.env deploy/scripts/set-up-kubectl-for-vm.ts"
   },
   "devDependencies": {

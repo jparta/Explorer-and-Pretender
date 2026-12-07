@@ -2,11 +2,10 @@
 // kubectl and Tilt never reach the VM by accident (D121), and checks that the node answers.
 // Run with `bun run vm:set-up-kubectl` once k3s has started on a new VM.
 import { mkdir } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname } from "node:path";
 import { $ } from "bun";
 import { exitUnlessDeploySecretsSet, TOFU_DIR } from "./tofu";
-import { kubeconfigForVm } from "./kubeconfig-for-vm";
+import { kubeconfigForVm, VM_KUBECONFIG_PATH } from "./kubeconfig-for-vm";
 
 exitUnlessDeploySecretsSet();
 const reservedIp = (await $`tofu -chdir=${TOFU_DIR} output -raw reserved_ip`.text()).trim();
@@ -22,9 +21,8 @@ ${hint}`);
   process.exit(1);
 }
 const k3sKubeconfig = ssh.stdout.toString();
-const kubeconfigPath = join(homedir(), ".kube", "exhibition-vm.yaml");
-await mkdir(join(homedir(), ".kube"), { recursive: true });
-await Bun.write(kubeconfigPath, kubeconfigForVm(k3sKubeconfig, reservedIp));
-console.log(`Wrote ${kubeconfigPath}`);
-await $`kubectl --kubeconfig ${kubeconfigPath} get nodes`;
-console.log(`For kubectl in this shell: $env:KUBECONFIG = "${kubeconfigPath}"`);
+await mkdir(dirname(VM_KUBECONFIG_PATH), { recursive: true });
+await Bun.write(VM_KUBECONFIG_PATH, kubeconfigForVm(k3sKubeconfig, reservedIp));
+console.log(`Wrote ${VM_KUBECONFIG_PATH}`);
+await $`kubectl --kubeconfig ${VM_KUBECONFIG_PATH} get nodes`;
+console.log(`For kubectl in this shell: $env:KUBECONFIG = "${VM_KUBECONFIG_PATH}"`);
