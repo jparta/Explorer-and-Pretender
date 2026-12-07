@@ -53,4 +53,5 @@ Ground rules for AI assistants working on Explorer & Pretender.
 - **Don't restate values** that can be read in code or config: copies go stale.
 - **Define a term in a doc before using it,** unless it's common or in the [glossary](docs/glossary.md); link to the glossary.
 - **Keep cross-references up to date.** A reference to a section of another file is a Markdown link, and the link check validates heading anchors, so a renamed section fails the check instead of silently breaking a link.
+- **A README in each top-level and deploy folder** (`apps/`, `packages/`, `deploy/`, `deploy/tofu/`, `deploy/platform/`): one to three lines on what the folder is for, and a link to its doc. Not in every folder: copies go stale. `folder-readmes.test.ts`, at the root, checks them. Added on 2026-12-07.
 - **Don't edit files the human author wrote,** such as `docs/description.md`. Their frontmatter says so: `written-by: the human author`.

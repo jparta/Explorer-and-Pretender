@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { kubeconfigForVm } from "./vm-kubeconfig-text";
+import { kubeconfigForVm } from "./kubeconfig-for-vm";
 
 // k3s's kubeconfig as it is on the VM, shortened.
 const k3sKubeconfig = `apiVersion: v1

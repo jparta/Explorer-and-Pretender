@@ -1,12 +1,12 @@
 // Fetches the VM's kubeconfig into ~/.kube/exhibition-vm.yaml, a file of its own, so that
 // kubectl and Tilt never reach the VM by accident (D121), and checks that the node answers.
-// Run with `bun run vm:kubeconfig` once k3s has started on a new VM.
+// Run with `bun run vm:set-up-kubectl` once k3s has started on a new VM.
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { exitUnlessDeploySecretsSet, TOFU_DIR } from "./tofu";
-import { kubeconfigForVm } from "./vm-kubeconfig-text";
+import { kubeconfigForVm } from "./kubeconfig-for-vm";
 
 exitUnlessDeploySecretsSet();
 const reservedIp = (await $`tofu -chdir=${TOFU_DIR} output -raw reserved_ip`.text()).trim();
