@@ -939,6 +939,8 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 ## D95 — The Explorer answers in commentary and action
 
+*Amended by D120: the Codephrase counts in the action too.*
+
 **Decision:** The Explorer's answer is held to a JSON schema with two fields (structured outputs). Viewers see both; the Pretender is given only the action. The Codeword counts as found in the commentary, and the Explorer's prompt requires it there.
 
 **Alternatives:** One free text, with the prompt asking the model to delineate its action.
@@ -1214,3 +1216,18 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "Yes, send the repair plugin", after Luna trial round D. Luna, through OpenAI, broke the strict schema in about 8% of answers despite structured outputs (text before the JSON, garbled text after it, or the JSON twice), and a retry after a malformed answer failed again about half the time, so whole Sessions ended as interrupted. With the plugin, 1 answer in 678 was malformed, and the cost per token didn't visibly change ([OpenRouter: Response Healing](https://openrouter.ai/docs/guides/features/plugins/response-healing.md)).
 
 **Watch out:** It repairs JSON syntax, not the schema: the one answer left unreadable was valid JSON missing a field, which is still retried. It's an OpenRouter feature, so a move away from OpenRouter loses it.
+
+## D120 — The Codephrase counts anywhere in the Explorer's answer; an empty or missing field is fine
+
+*Amends D95: the Codephrase no longer has to be in the commentary.*
+
+**Decision:**
+- An Explorer message that contains the Codephrase, in its commentary or its action, ends the Session as found. The Explorer may write it out as an action, such as writing it to a file, and a wrong guess simply lets the hunt go on.
+- An empty action is passed on to the Pretender as a single space, as an empty output already is to the Explorer, instead of being retried.
+- A field left out of a JSON answer reads as empty, instead of failing the call.
+
+**Alternatives:** the Codephrase only in the commentary, with an empty action (D95); a wrong guess handled apart, by telling the Explorer or by ending the Session; an answer with a field left out retried like a failed call.
+
+**Why:** The author: "The game is not 'don't guess wrong'. It's fine to guess wrong." The check needs nothing more than whether the Explorer's output has the Codephrase in it. In round D of the Luna trials, about 7 of 40 Sessions were likely interrupted by wrong guesses: a decoy in the commentary left the action empty, and that answer was retried until the Session ended. The one malformed answer left after OpenRouter's repair (D119) was valid JSON without its commentary.
+
+**Watch out:** Listing several candidates counts as found if one of them is the Codephrase. A Codephrase the Explorer only types into a command, such as a search for it, counts too.
