@@ -1260,3 +1260,32 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "Let's use localhost", in the Gateway review (I1), after it was explained that a router's firewall faces the internet but doesn't stop devices on the same network, which could otherwise reach the local exhibition at the machine's address, unless Windows' firewall blocked them.
 
 **Watch out:** k3d reads the ports only when it creates a cluster; an existing cluster is changed with `k3d cluster edit`. A phone on the same network can no longer open the local page.
+
+## D123 — The firewall lets the author in from a list of addresses
+
+*Amends D116: a list instead of one address.*
+
+**Decision:** `terraform.tfvars` holds a list of the author's IPv4 addresses (`admin_ipv4s`), such as home and a phone's hotspot. SSH and the Kubernetes API are open to each of them and nothing else. A new place means adding its address and running `tofu apply`; addresses no longer used are removed the same way.
+
+**Alternatives:** Tailscale on the VM, with SSH and the API reachable only over it and ports 22 and 6443 closed to the internet; SSH and the API open to everyone, protected by the key and the client certificate alone.
+
+**Why:** The author: "Simple, keeps security especially when old addresses are removed."
+
+**Watch out:** A phone hotspot's address usually changes with each connection, so working from one means an apply each time. That address is also shared with many of the carrier's other customers, who are then let through the firewall; the SSH key and the API's client certificate still keep them out.
+
+## D124 — TLS from Let's Encrypt through cert-manager
+
+**Decision:**
+- cert-manager gets the certificates, installed as a k3s HelmChart in `deploy/platform/`, pinned to a version, with its Gateway API support turned on.
+- Let's Encrypt checks the domain with HTTP-01, by fetching a file through the Gateway on port 80.
+- Let's Encrypt's staging service first, then production.
+- The ACME account has no email address.
+- Plain HTTP is redirected to HTTPS, except Let's Encrypt's check. No HSTS for now.
+- `www` redirects to the bare domain.
+
+**Alternatives:** Traefik's own ACME, which keeps certificates in a file in its pod and doesn't serve a Gateway listener's certificate; cert-manager from its static release file; DNS-01, which needs the DigitalOcean token in the cluster and allows wildcard certificates; production directly; the author's email on the account; HSTS, which browsers remember and which is hard to undo; both names serving the site.
+
+**Why:** The author accepted the defaults offered ("sounds good", "sure", "yes"). The author wants TLS before the site is shown: "I think it's more professional to have the TLS set up."
+
+**Watch out:** HTTP-01 needs port 80 open and the domain pointing at the VM before a certificate can be issued. Let's Encrypt's production service limits how many certificates a domain gets per week, which is why staging comes first.
+
