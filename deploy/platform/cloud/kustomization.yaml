@@ -1,6 +1,6 @@
 # The VM's own add-on, on top of the shared ones in deploy/platform: cert-manager, which
 # gets the site's certificate from Let's Encrypt (D124). The issuers come after it, from
-# issuers/, once cert-manager's resource types exist. deploy/scripts/apply-to-vm.ts
+# issuers/, once cert-manager's resource types exist. deploy/scripts/apply-kubernetes-objects-to-vm.ts
 # applies the three in that order.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization

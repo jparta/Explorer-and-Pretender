@@ -88,7 +88,7 @@ On the VM the site is served over HTTPS at the bare domain, with a certificate f
 
 **The OCI chart:** k3s's docs list only a chart repository or an HTTPS address to a chart archive, not `oci://`. Its Helm controller hands the address to `helm`, which reads OCI charts; tried on the local cluster before using it.
 
-**Applying it:** `bun run vm:apply` (`deploy/scripts/apply-to-vm.ts`) applies, with the VM's own kubeconfig and context, `deploy/platform/`, then `deploy/platform/cloud/`, waits until cert-manager's resource types exist and its webhook answers, then applies the issuers and the cloud overlay. The issuers can't come in the same step: Kubernetes refuses a ClusterIssuer until cert-manager has installed the type.
+**Applying it:** `bun run vm:apply-kubernetes-objects` (`deploy/scripts/apply-kubernetes-objects-to-vm.ts`) applies, with the VM's own kubeconfig and context, `deploy/platform/`, then `deploy/platform/cloud/`, waits until cert-manager's resource types exist and its webhook answers, then applies the issuers and the cloud overlay. The issuers can't come in the same step: Kubernetes refuses a ClusterIssuer until cert-manager has installed the type.
 
 **Checking it:** `kubectl get certificate -n exhibition` shows `READY True` once issued. If it stays `False`, `kubectl describe challenge -n exhibition` says what Let's Encrypt saw. `curl -I http://<domain>` should answer 301 to `https://`, and `curl -I https://www.<domain>` 301 to the bare domain.
 

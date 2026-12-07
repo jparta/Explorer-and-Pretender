@@ -1,7 +1,7 @@
 // Applies everything the VM runs, in the order it needs (D108, D124): the shared add-ons,
 // cert-manager, its issuers once cert-manager's resource types exist and its webhook
 // answers, then the exhibition. Always with the VM's own kubeconfig and context, so it
-// never reaches the local cluster. Run with `bun run vm:apply`.
+// never reaches the local cluster. Run with `bun run vm:apply-kubernetes-objects`.
 import { join } from "node:path";
 import { $ } from "bun";
 import { VM_CONTEXT, VM_KUBECONFIG_PATH } from "./kubeconfig-for-vm";
