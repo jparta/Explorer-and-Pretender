@@ -1150,3 +1150,43 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "Better to test it near to prod setup." A second way in that visitors never have has its own behaviour: one pod, no Traefik, every request from the same address.
 
 **Watch out:** Without the forward, a local page problem can't be told apart from a Gateway problem by trying the other way in; a `kubectl port-forward` by hand still goes to one pod.
+
+## D114 — The site is IPv4 only for now
+
+**Decision:** The domain has only an IPv4 (A) record, and k3s on the VM is installed with its IPv4-only defaults.
+
+**Alternatives:** dual-stack: k3s with IPv6 ranges for pods and Services next to the IPv4 ones, an IPv6 address on the droplet, IPv6 firewall rules and an AAAA record.
+
+**Why:** The author: less work right now than setting up dual-stack. Visitors on IPv6-only networks still reach the site, through their carrier's translation to IPv4 (NAT64).
+
+**Watch out:** Visitors who come through one carrier's NAT64 share one IPv4 address, and with it one visitor's limits (D81). k3s can only be made dual-stack when the cluster is first created ([k3s: Basic Network Options](https://docs.k3s.io/networking/basic-network-options)), so adding IPv6 later means recreating the cluster.
+
+## D115 — The VM's address is a reserved IP
+
+**Decision:** The droplet gets a DigitalOcean reserved IP, managed in OpenTofu, and the domain's A record points to it.
+
+**Alternatives:** the droplet's own address, which changes when the droplet is recreated.
+
+**Why:** The author: it's free, and it makes recreating the VM simpler. The address stays the same across a rebuild, so DNS caches, the kubeconfig and SSH keep working.
+
+**Watch out:** It's free only while assigned to a droplet; kept without one, it's charged by the hour ([DigitalOcean: Reserved IPs pricing](https://docs.digitalocean.com/products/networking/reserved-ips/details/pricing)). k3s doesn't see the reserved IP on its network interfaces, so the API server's certificate must name it (`--tls-san`) for kubectl to connect through it. Outgoing traffic still leaves from the droplet's own address.
+
+## D116 — The author's IP for the firewall is kept out of the repository
+
+**Decision:** The address allowed to reach SSH and the Kubernetes API (D110) is an OpenTofu variable, set in a git-ignored `terraform.tfvars`.
+
+**Alternatives:** written in the OpenTofu code.
+
+**Why:** The author: so that it is not made public; the repository is public.
+
+**Watch out:** When the internet provider changes the address, SSH and kubectl stop working until the file is updated and `tofu apply` is run. `tofu apply` itself still works, since it talks to DigitalOcean's API, not to the VM.
+
+## D117 — The deploy secrets are in a git-ignored env file
+
+**Decision:** The DigitalOcean token and the state passphrase (D106) are kept in a git-ignored `.env` file in the OpenTofu folder, loaded into the shell before running `tofu`.
+
+**Alternatives:** a password manager, read for each session; permanent user environment variables.
+
+**Why:** The author: easy to manage, and not tied to a particular password manager.
+
+**Watch out:** The file is plain text, readable by any program running as the author. Losing it loses the passphrase, and the committed state can't be decrypted without it, so a copy belongs somewhere else too. It sits apart from the root `.env`, which Bun loads into every script run there.
