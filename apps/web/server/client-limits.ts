@@ -20,14 +20,14 @@ export class ClientLimits {
   // Says whether the request is within the limit, and counts it if so: a sliding window,
   // so a refused request uses up nothing.
   countRequestIfWithinLimit(clientAddress: string): boolean {
-    const address = addressBlockOf(clientAddress);
+    const addressBlock = addressBlockOf(clientAddress);
     const nowMs = this.nowMs();
     const windowStartMs = nowMs - this.limits.requestWindowSeconds * 1000;
     this.forgetIdleAddresses(windowStartMs);
-    const recentTimesMs = (this.requestTimesMsByAddress.get(address) ?? []).filter((timeMs) => timeMs > windowStartMs);
+    const recentTimesMs = (this.requestTimesMsByAddress.get(addressBlock) ?? []).filter((timeMs) => timeMs > windowStartMs);
     const isWithinLimit = recentTimesMs.length < this.limits.requestsPerWindow;
     if (isWithinLimit) recentTimesMs.push(nowMs);
-    this.requestTimesMsByAddress.set(address, recentTimesMs);
+    this.requestTimesMsByAddress.set(addressBlock, recentTimesMs);
     return isWithinLimit;
   }
 
@@ -35,22 +35,22 @@ export class ClientLimits {
   private forgetIdleAddresses(windowStartMs: number): void {
     if (this.forgotIdleAddressesAtMs > windowStartMs) return;
     this.forgotIdleAddressesAtMs = this.nowMs();
-    for (const [address, timesMs] of this.requestTimesMsByAddress) {
-      if ((timesMs.at(-1) ?? 0) <= windowStartMs) this.requestTimesMsByAddress.delete(address);
+    for (const [addressBlock, timesMs] of this.requestTimesMsByAddress) {
+      if ((timesMs.at(-1) ?? 0) <= windowStartMs) this.requestTimesMsByAddress.delete(addressBlock);
     }
   }
 
   // Counts a new open connection and returns the call that releases it, or nothing if
   // the address already has as many as it may.
   countConnectionIfWithinLimit(clientAddress: string): (() => void) | undefined {
-    const address = addressBlockOf(clientAddress);
-    const open = this.openByAddress.get(address) ?? 0;
+    const addressBlock = addressBlockOf(clientAddress);
+    const open = this.openByAddress.get(addressBlock) ?? 0;
     if (open >= this.limits.openConnectionsPerAddress) return undefined;
-    this.openByAddress.set(address, open + 1);
+    this.openByAddress.set(addressBlock, open + 1);
     return () => {
-      const remainingOpenCount = (this.openByAddress.get(address) ?? 1) - 1;
-      if (remainingOpenCount === 0) this.openByAddress.delete(address);
-      else this.openByAddress.set(address, remainingOpenCount);
+      const remainingOpenCount = (this.openByAddress.get(addressBlock) ?? 1) - 1;
+      if (remainingOpenCount === 0) this.openByAddress.delete(addressBlock);
+      else this.openByAddress.set(addressBlock, remainingOpenCount);
     };
   }
 }

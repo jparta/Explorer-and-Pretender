@@ -227,11 +227,11 @@ describe("callModel", () => {
       });
     const result = await call({ answerFields: { commentaryField: "commentary", passedOnField: "output" } });
     expect(result).toMatchObject({ ok: false, refusalDetails: { generationId: "gen-7", nativeFinishReason: "refusal" } });
-    const providerFields = (!result.ok && result.refusalDetails?.providerFields) || "";
-    expect(providerFields).toContain("reasoning_extraction");
-    expect(providerFields).toContain("Looks like reasoning.");
-    expect(providerFields).not.toContain("half an answer");
-    expect(providerFields).not.toContain("some reasoning");
+    const providerFieldsJson = (!result.ok && result.refusalDetails?.providerFieldsJson) || "";
+    expect(providerFieldsJson).toContain("reasoning_extraction");
+    expect(providerFieldsJson).toContain("Looks like reasoning.");
+    expect(providerFieldsJson).not.toContain("half an answer");
+    expect(providerFieldsJson).not.toContain("some reasoning");
   });
 
   test("an answer that wasn't refused has no refusal details", async () => {

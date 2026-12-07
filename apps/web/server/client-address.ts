@@ -6,7 +6,7 @@
 export function visitorAddressOf(request: { peerAddress: string | undefined; forwardedFor: string | undefined; trustedProxyCidr: string }): string {
   const { peerAddress, forwardedFor, trustedProxyCidr } = request;
   if (peerAddress === undefined) return "unknown";
-  if (!isInIpv4Range(withoutIpv6Prefix(peerAddress), trustedProxyCidr)) return peerAddress;
+  if (!isInIpv4Range(withoutIpv4MappedPrefix(peerAddress), trustedProxyCidr)) return peerAddress;
   const addedByProxy = forwardedFor
     ?.split(",")
     .map((entry) => entry.trim())
@@ -16,7 +16,7 @@ export function visitorAddressOf(request: { peerAddress: string | undefined; for
 }
 
 // An IPv4 address as a dual-stack socket reports it, such as ::ffff:10.42.0.7.
-function withoutIpv6Prefix(address: string): string {
+function withoutIpv4MappedPrefix(address: string): string {
   return address.startsWith("::ffff:") ? address.slice("::ffff:".length) : address;
 }
 
