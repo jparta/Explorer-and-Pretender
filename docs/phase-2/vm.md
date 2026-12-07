@@ -13,7 +13,7 @@ How Phase 2's cloud machine is made: OpenTofu creates a DigitalOcean droplet, it
 | D110 | Ubuntu LTS with automatic security updates and night reboots; a firewall opening 80 and 443, with SSH and the Kubernetes API only from the author |
 | D114 | IPv4 only |
 | D115 | A reserved IP |
-| D116, D117, D123 | The author's addresses in `terraform.tfvars`; the token and passphrase in `deploy/tofu/.env`, both git-ignored |
+| D116, D117, D123, D126 | The author's addresses in `terraform.tfvars`; the token (custom scopes, D126) and passphrase in `deploy/tofu/.env`, both git-ignored |
 | D118 | `s-1vcpu-2gb` in `ams3` |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
@@ -39,7 +39,7 @@ The state, `deploy/tofu/terraform.tfstate`, is committed encrypted (D106): OpenT
 
 What's not in the repository:
 
-- `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one.
+- `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, a token with the scopes in [D126](../decisions.md#d126--the-digitalocean-token-has-custom-scopes-only-for-what-opentofu-manages), which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one.
 - `deploy/tofu/terraform.tfvars`, from `terraform.tfvars.example`: the domain, the author's IPv4 addresses (`admin_ipv4s`, D123), and the SSH key's path if it isn't `~/.ssh/id_ed25519.pub`.
 
 ## 3. The first boot
