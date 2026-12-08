@@ -18,8 +18,9 @@ images:
   - name: runner
     newName: ghcr.io/jparta/explorer-and-pretender/runner
     newTag: 1c67321
-# The domain, from domain.yaml, into every hostname. For www, the delimiter "www." splits
-# "www.from-domain-yaml" into "" and "from-domain-yaml", and the second part is replaced.
+# The domain, from domain.yaml, into every placeholder hostname. For www, the delimiter
+# "www." splits "www.<placeholder>" into "" and "<placeholder>", and only the second part
+# is replaced, so "www." stays in front of the domain.
 # Kustomize matches [name=...] as a pattern, so ^https$ keeps it from matching https-www too.
 replacements:
   - source: &domain

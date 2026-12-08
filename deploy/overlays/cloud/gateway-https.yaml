@@ -1,7 +1,9 @@
 # HTTPS for the bare domain and www, with one certificate for both: cert-manager makes it
 # for every listener that names the Secret, from the issuer in the annotation (D124).
-# 8443 is the port inside Traefik's pod that the VM reaches on 443. The hostnames are
-# filled in from domain.yaml.
+# 8443 is the port inside Traefik's pod that the VM reaches on 443.
+# The hostnames are placeholders: kustomize replaces them with the domain in domain.yaml.
+# The domain is needed in five places, the two listeners here and three hostnames in
+# redirects.yaml, so it is written once, in domain.yaml, and copied into each.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -17,7 +19,7 @@ spec:
     - name: https
       protocol: HTTPS
       port: 8443
-      hostname: from-domain-yaml
+      hostname: this-will-be-replaced-by-actual-domain-from-domain-dot-yaml
       tls:
         mode: Terminate
         certificateRefs:
@@ -25,7 +27,7 @@ spec:
     - name: https-www
       protocol: HTTPS
       port: 8443
-      hostname: www.from-domain-yaml
+      hostname: www.this-will-be-replaced-by-actual-domain-from-domain-dot-yaml
       tls:
         mode: Terminate
         certificateRefs:

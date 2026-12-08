@@ -1,8 +1,10 @@
 # Plain HTTP goes to HTTPS, and www to the bare domain, with permanent redirects (D124).
 # The HTTP redirect names both hostnames, as cert-manager's check route does: between routes
 # for the same hostname, the check's exact path wins over this route's match of every path,
-# so Let's Encrypt still reaches its file over plain HTTP. The hostnames are filled in from
-# domain.yaml.
+# so Let's Encrypt still reaches its file over plain HTTP.
+# The hostnames are placeholders: kustomize replaces them with the domain in domain.yaml.
+# The domain is needed in five places, three hostnames here and the two listeners in
+# gateway-https.yaml, so it is written once, in domain.yaml, and copied into each.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -12,8 +14,8 @@ spec:
     - name: exhibition
       sectionName: http
   hostnames:
-    - from-domain-yaml
-    - www.from-domain-yaml
+    - this-will-be-replaced-by-actual-domain-from-domain-dot-yaml
+    - www.this-will-be-replaced-by-actual-domain-from-domain-dot-yaml
   rules:
     - filters:
         - type: RequestRedirect
@@ -33,5 +35,5 @@ spec:
     - filters:
         - type: RequestRedirect
           requestRedirect:
-            hostname: from-domain-yaml
+            hostname: this-will-be-replaced-by-actual-domain-from-domain-dot-yaml
             statusCode: 301
