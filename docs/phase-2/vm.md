@@ -59,7 +59,8 @@ From the repository's root, in any shell:
 
 - `bun run tofu <command>` runs OpenTofu in `deploy/tofu/` with `deploy/tofu/.env` loaded, and stops if a secret is missing from it (`deploy/scripts/tofu.ts`). So `bun run tofu init` downloads the provider and writes `.terraform.lock.hcl`, its checksums, which is committed; `bun run tofu plan` shows what would change; `bun run tofu apply` makes it so (the author runs it, D108). In PowerShell, quote an argument that starts with `-` and has a dot in it, such as `bun run tofu plan "-out=initial.tfplan"`: unquoted, PowerShell splits it at the dot.
 - `bun run vm:set-up-kubectl`, once k3s has started, a minute or two after the droplet: it fetches k3s's kubeconfig over SSH, with the private key next to `ssh_public_key_path`, points it at the reserved IP, names its context `exhibition-vm`, writes it to `~/.kube/exhibition-vm.yaml`, a file of its own so that kubectl and Tilt never reach the VM by accident, and runs `kubectl get nodes` with it (`deploy/scripts/set-up-kubectl-for-vm.ts`). The first SSH connection trusts the VM's host key; after a rebuild the key changes and SSH refuses until the old one is removed with `ssh-keygen -R <reserved IP>`.
-- `bun run vm:build-and-push-images` builds the web and runner images, pushes them to GHCR and writes their tag into the cloud overlay ([§6](#6-the-images)). Then commit the overlay and apply.
+- `bun run vm:build-images` builds the web and runner images, without pushing them. A subagent then checks what would become public (D129).
+- `bun run vm:push-images` pushes them to GHCR and writes their tag into the cloud overlay ([§6](#6-the-images)). Then commit the overlay and apply.
 - `bun run vm:apply-kubernetes-objects` applies everything the VM's cluster runs: the Kubernetes objects in `deploy/platform/`, `deploy/platform/cloud/` and `deploy/overlays/cloud/`, in order, with its own kubeconfig and context ([Gateway doc §5](gateway.md#5-tls-on-the-vm)). The author runs it (D108).
 - **Working from a new network,** such as a phone's hotspot: add its address to `admin_ipv4s` and run `bun run tofu apply`. Only the firewall changes, in place, in seconds; remove addresses you no longer use the same way. A hotspot's address often changes with each connection.
 - `bun run check:tofu` runs OpenTofu's own tests, in `deploy/tofu/tests/`, against a mocked provider, so nothing is created and no secrets are needed; it's part of `check:all` and needs `tofu init` to have run once.
@@ -74,7 +75,7 @@ To use kubectl on the VM in a PowerShell window: `$env:KUBECONFIG = "$HOME\.kube
 
 ## 6. The images
 
-The VM runs the web and runner images from GHCR (D107), at `ghcr.io/jparta/explorer-and-pretender/web` and `.../runner`. They're public, so the VM pulls them without a token (D125). `deploy/scripts/build-and-push-images.ts`:
+The VM runs the web and runner images from GHCR (D107), at `ghcr.io/jparta/explorer-and-pretender/web` and `.../runner`. They're public, so the VM pulls them without a token (D125). Building and pushing are two commands, `build-images.ts` and `push-images.ts` in `deploy/scripts/`, so that between them a subagent checks what is about to become public (D129): the commits since the tag the overlay names, and the built images' environment, build history and files. Together they:
 
 - refuses to run with uncommitted changes, since the tag would claim code that isn't in the image;
 - tags both images with the commit's short hash;

@@ -5,10 +5,11 @@ import { fileURLToPath } from "node:url";
 import { $ } from "bun";
 import {
   IMAGES,
+  publishedImageTag,
   REGISTRY_REPOSITORY,
   refusalForUncommittedChanges,
   withImageTag,
-} from "./scripts/build-and-push-images.ts";
+} from "./scripts/images.ts";
 
 type Resource = {
   kind: string;
@@ -55,4 +56,12 @@ test("images aren't built from a working tree with uncommitted changes", () => {
   const refusal = refusalForUncommittedChanges(" M apps/web/server/main.ts\n?? notes.txt\n");
   expect(refusal).toContain("apps/web/server/main.ts");
   expect(refusal).toContain("notes.txt");
+});
+
+// D129: the check before an image push covers the commits since the images last published,
+// whose commit the overlay names.
+test("the images last published are the ones the cloud overlay names", async () => {
+  const overlay = await Bun.file(cloudKustomizationPath).text();
+  expect(publishedImageTag(withImageTag(overlay, "0123abc"))).toBe("0123abc");
+  expect(publishedImageTag("resources:\n  - ../../base\n")).toBeUndefined();
 });
