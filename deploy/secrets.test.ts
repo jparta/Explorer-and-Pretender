@@ -23,6 +23,12 @@ test("the key's Secret is llm-api, with the key from the env file", () => {
   expect(decoded(secret.data)).toEqual({ LLM_API_KEY: "sk-or-v1-abc123" });
 });
 
+test("quotes around the key in the env file aren't part of the key", () => {
+  for (const line of ['LLM_API_KEY="sk-or-v1-abc123"', "LLM_API_KEY='sk-or-v1-abc123'"]) {
+    expect(decoded(llmApiSecretFromEnvFile(`${line}\n`).data)).toEqual({ LLM_API_KEY: "sk-or-v1-abc123" });
+  }
+});
+
 test("an env file without a real key is refused", () => {
   expect(() => llmApiSecretFromEnvFile("# nothing yet\n")).toThrow("LLM_API_KEY");
   expect(() => llmApiSecretFromEnvFile("LLM_API_KEY=\n")).toThrow("LLM_API_KEY");

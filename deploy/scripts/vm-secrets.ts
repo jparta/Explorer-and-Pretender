@@ -26,7 +26,8 @@ const secret = (name: string, values: Record<string, string>): Secret => ({
 
 // From deploy/.env.vm. Refuses an empty key or the example file's "...".
 export function llmApiSecretFromEnvFile(envFileText: string): Secret {
-  const key = envFileText.match(/^\s*LLM_API_KEY\s*=\s*(.*?)\s*$/m)?.[1] ?? "";
+  // One pair of matching quotes around the value, as many env files write it, is left out.
+  const key = (envFileText.match(/^\s*LLM_API_KEY\s*=\s*(.*?)\s*$/m)?.[1] ?? "").replace(/^(["'])(.*)\1$/, "$2");
   if (key === "" || key === "...") {
     throw new Error("deploy/.env.vm has no LLM_API_KEY. Put the VM's OpenRouter key in it: LLM_API_KEY=<key>");
   }

@@ -93,7 +93,7 @@ The VM runs the web and runner images from GHCR (D107), at `ghcr.io/jparta/explo
 
 The pods need two Secrets that aren't in the repository: `llm-api`, the runner's OpenRouter key, and `valkey-passwords`, a password for each Valkey user. `bun run vm:create-secrets` (`deploy/scripts/create-secrets-on-vm.ts`) makes them with the VM's kubeconfig (D130):
 
-- **The key** comes from `deploy/.env.vm`, one line `LLM_API_KEY=<key>`, on the author's machine. The file is git-ignored, as is every file ending in `.env`. It's the VM's own key (D127), not the local one.
+- **The key** comes from `deploy/.env.vm`, one line `LLM_API_KEY=<key>` (quotes around the key are left out), on the author's machine. The file is git-ignored, as is every file ending in `.env`. It's the VM's own key (D127), not the local one.
 - **Valkey's passwords** are generated, 32 random bytes each, written as hex, and go straight into the Secret, never into a file. They're made only when the Secret doesn't exist, so running the command again keeps them. A rebuilt VM gets new ones; its Valkey data is lost anyway.
 - **A new key:** put it in `deploy/.env.vm` and run the command again. The Secret is replaced and the runner restarted, so it reads the new key; an unchanged key changes nothing.
 - The Secrets go to kubectl on its standard input, so no key or password appears in a command line, where other programs on the machine could see it.
