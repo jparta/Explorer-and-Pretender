@@ -31,6 +31,8 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] How it was built: the working method, and how it changed along the way (the methods tried, what was kept and why)
 - [ ] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
 - [ ] Leftovers removed: code, config and notes from finished work that nothing uses any more
+- [ ] What I learned: the Kubernetes and infrastructure lessons, and the mistakes that taught them
+- [ ] A licence file
 
 ## Phase 3 — Robust
 
