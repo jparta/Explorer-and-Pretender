@@ -24,6 +24,13 @@ Phases are cut by what is essential for the next step: first a public exhibition
 ## Phase 2.5 — Portfolio, the finishing touch of Phase 2 (D128)
 
 - [ ] Ready to show in a portfolio, with the main README written clean
+- [ ] AGENTS.md reviewed: rules merged, dated amendments folded in, what's out of date dropped
+- [ ] A screenshot or short recording of the exhibition in the README
+- [ ] One architecture picture: the components and how they connect, linking into the docs
+- [ ] A way into decisions.md: an index by topic, or the decisions that matter most
+- [ ] How it was built: the working method, and how it changed along the way (the methods tried, what was kept and why)
+- [ ] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
+- [ ] Leftovers removed: code, config and notes from finished work that nothing uses any more
 
 ## Phase 3 — Robust
 
