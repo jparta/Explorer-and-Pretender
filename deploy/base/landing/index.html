@@ -1,40 +1,36 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Joonatan Partanen</title>
-  <style>
-    :root { color-scheme: light dark; --text: #1d1d1b; --muted: #6b6a66; --background: #fbfaf7; }
-    @media (prefers-color-scheme: dark) { :root { --text: #ecebe6; --muted: #a3a29c; --background: #161615; } }
-    body {
-      margin: 0;
-      background: var(--background);
-      color: var(--text);
-      font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    main { max-width: 34rem; padding: 18vh max(1.5rem, 8vw) 6rem; }
-    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 1.5rem; }
-    h2 { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 3.5rem 0 1rem; }
-    ul { list-style: none; padding: 0; margin: 0; }
-    li + li { margin-top: 1rem; }
-    a { color: inherit; text-underline-offset: 0.2em; }
-    .description { color: var(--muted); }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jparta.dev</title>
+<style>
+  :root { color-scheme: light dark; --text: #2b2e33; --muted: #7c8089; --background: #f2f0ea; --slot: #e6ecf5; --slot-edge: #c9d3e3; }
+  @media (prefers-color-scheme: dark) { :root { --text: #e3e5e8; --muted: #8b9099; --background: #17181a; --slot: #1f2632; --slot-edge: #33405a; } }
+  body { margin: 0; background: var(--background); color: var(--text); font: 1rem/1.6 system-ui, "Segoe UI", sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem; padding: 12vh max(1.25rem, 7vw) 6rem; max-width: 46rem; }
+  @media (min-width: 760px) { main { grid-template-columns: 13rem minmax(0, 1fr); padding-left: 12vw; } }
+  .who { font-size: 0.95rem; }
+  .who h1 { font: 500 0.95rem/1.6 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; margin: 0 0 0.75rem; }
+  .who p { margin: 0 0 1.25rem; color: var(--muted); }
+  .who a { color: var(--text); display: block; text-underline-offset: 0.2em; }
+  .project { display: block; text-decoration: none; color: inherit; background: var(--slot); border: 1px solid var(--slot-edge); border-radius: 10px; padding: 1.25rem 1.4rem 1.4rem; }
+  .project strong { font-weight: 600; }
+  .project p { margin: 0.4rem 0 0; font: 0.95rem/1.6 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; color: var(--muted); }
+  .project:hover { border-color: var(--text); }
+</style>
 </head>
 <body>
-  <main>
-    <h1>Joonatan Partanen</h1>
-    <!-- TODO(author): the short bio. -->
-    <p>A short bio goes here.</p>
-
-    <h2>Projects</h2>
-    <ul>
-      <li>
-        <a href="/explorer-and-pretender/">Explorer &amp; Pretender</a>
-        <div class="description">Two language models play a game of hide and seek, live.</div>
-      </li>
-    </ul>
-  </main>
+<main>
+  <div class="who">
+    <h1>jparta</h1>
+    <p>Hi! I'm Joonatan, a software development generalist.</p>
+    <a href="https://github.com/jparta">GitHub</a>
+    <a href="https://www.linkedin.com/in/joonatan-partanen/">LinkedIn</a>
+  </div>
+  <div>
+    <a class="project" href="/explorer-and-pretender/"><strong>Explorer &amp; Pretender</strong><p>Two language models play a game of Capture the Flag.</p></a>
+  </div>
+</main>
 </body>
 </html>
