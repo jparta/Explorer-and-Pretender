@@ -1,6 +1,7 @@
 {
   "name": "explorer-and-pretender",
   "private": true,
+  "license": "MIT",
   "packageManager": "bun@1.4.4",
   "workspaces": [
     "packages/*",

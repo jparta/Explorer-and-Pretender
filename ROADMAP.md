@@ -32,7 +32,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
 - [ ] Leftovers removed: code, config and notes from finished work that nothing uses any more
 - [ ] What I learned: the Kubernetes and infrastructure lessons, and the mistakes that taught them
-- [ ] A licence file
+- [x] A licence file: MIT (D131)
 
 ## Phase 3 — Robust
 
