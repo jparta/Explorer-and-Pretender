@@ -5,6 +5,7 @@ namespace: exhibition
 resources:
   - ../../base
   - valkey-passwords.yaml
+  - web-development-assets.yaml
 # Locally, a stopping runner ends its Sessions at once, so a code change doesn't wait
 # for them (D104).
 configMapGenerator:

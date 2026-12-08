@@ -9,6 +9,7 @@ resources:
 patches:
   - path: gateway-https.yaml
   - path: web-route-https.yaml
+  - path: landing-route-https.yaml
 # The images, from GHCR (D107, D125). bun run vm:push-images writes the tag: the
 # short hash of the commit they were built from.
 images:

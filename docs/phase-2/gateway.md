@@ -9,6 +9,7 @@ How visitors' requests reach the web server in Phase 2: through k3s's bundled Tr
 | D112 | `localhost:8080` locally; trust the pod range and take the last entry; only Traefik may connect to web |
 | D114 | IPv4 only for now |
 | D124 | TLS on the VM from Let's Encrypt through cert-manager, checked over HTTP-01; plain HTTP and `www` redirect to the bare domain |
+| D133 | The exhibition under `/explorer-and-pretender/`, the Gateway stripping that path; a landing page at the root, served by nginx |
 
 The rest of this doc is my own choices, each with its reason, for you to read through and object to.
 
@@ -19,7 +20,9 @@ The rest of this doc is my own choices, each with its reason, for you to read th
 | HelmChartConfig `traefik` | `kube-system`, from `deploy/platform/` | Changes the values k3s installs Traefik with: switches on its Gateway API support, leaves out the chart's own default Gateway, and keeps the visitor's address ([§3](#3-the-visitors-address)) |
 | GatewayClass `traefik` | cluster-wide | Created by Traefik's chart once Gateway support is on; it names Traefik as the implementation |
 | Gateway `exhibition` | `exhibition`, from `deploy/base/gateway/` | One HTTP listener on Traefik's `web` entrypoint |
-| HTTPRoute `web` | `exhibition`, from `deploy/base/web/` | Sends every path to the `web` Service |
+| HTTPRoute `web` | `exhibition`, from `deploy/base/web/` | Sends `/explorer-and-pretender/…` to the `web` Service with that path stripped, and redirects `/explorer-and-pretender` to the address with the slash ([§6](#6-the-exhibitions-path)) |
+| Deployment, Service and HTTPRoute `landing` | `exhibition`, from `deploy/base/landing/` | One nginx pod serving the landing page from a ConfigMap; its route takes every path the exhibition's doesn't |
+| HTTPRoute `web-development-assets` | `exhibition`, from `deploy/overlays/local/` only | Sends Bun's development addresses, `/_bun/…`, to the web server as they are ([§6](#6-the-exhibitions-path)) |
 
 On the VM, the cloud overlay and `deploy/platform/cloud/` add TLS ([§5](#5-tls-on-the-vm)).
 
@@ -58,7 +61,10 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 
 `bun run check:gateway` checks the running local cluster's way in. It always uses the `k3d-exhibition` context, whatever kubectl's current one is, so it never runs against the VM. It checks, in this order:
 
-- `http://localhost:8080/settings` answers through Traefik.
+- `http://localhost:8080/explorer-and-pretender/settings` answers through Traefik.
+- `/explorer-and-pretender` redirects (301) to `/explorer-and-pretender/`.
+- The landing page answers at `/`, with a link to the exhibition.
+- `/settings` at the root doesn't reach the web server (404 from the landing page's nginx).
 - A throwaway pod in the `exhibition` namespace can't connect to `web:3000`.
 - Made-up `X-Forwarded-For` entries don't get around the limits: it reads the per-window limit and the web replica count from the cluster and sends (replicas + 1) × the limit requests at once, each with its own made-up entries. If the made-up entries counted, none would be refused; some are, so the limits count Traefik's entry.
 
@@ -101,3 +107,18 @@ On the VM the site is served over HTTPS at the bare domain, with a certificate f
 **The domain** is written once in the overlay, in `deploy/overlays/cloud/domain.yaml`; the overlay's `replacements` copy it into the listeners and the redirect routes, which hold a placeholder until then. Kustomize leaves that ConfigMap out of what it outputs, since it's marked `local-config`.
 
 **Consequences:** DNS takes the domain from `terraform.tfvars`, so a new domain means changing it there and in `domain.yaml`. Port 80 must stay open to everyone, for the renewals.
+
+## 6. The exhibition's path
+
+The exhibition is at `/explorer-and-pretender/`, and the domain's root shows a landing page ([D133](../decisions.md#d133--the-exhibition-is-served-under-explorer-and-pretender-with-a-landing-page-at-the-domains-root)). Locally the same: `http://localhost:8080/explorer-and-pretender/`.
+
+**The Gateway strips the path.** The `web` route's `URLRewrite` filter replaces the matched prefix with `/`, so `/explorer-and-pretender/events` reaches the web server as `/events`. The web server and its tests don't know where they're mounted; its logs show the stripped path.
+
+**The page's addresses are relative.** An address with a leading `/` counts from the domain's root, whatever page asks for it, so the page asks for `events`, `settings` and `presence`, which resolve under its own path. The built page's script and styles are relative too: the Dockerfile builds with `--public-path=./`. That's also why the address without the slash redirects: relative addresses resolve against the last `/`, and `/explorer-and-pretender` would put them at the root.
+
+**Locally, Bun's development server** serves the script, the styles and its hot reload at absolute `/_bun/…` addresses, which `--public-path` doesn't change. The local overlay's `web-development-assets` route sends those to the web server unchanged. The VM runs the built page, so it has no such route.
+
+**Which route wins:** the Gateway API picks the most specific match across routes: an exact path beats a prefix, and a longer prefix beats a shorter one. So `/explorer-and-pretender` (exact) redirects, `/explorer-and-pretender/…` goes to the web server, and everything else, the landing route's match of every path, goes to nginx. A prefix matches whole path segments, so `/explorer-and-pretender-x` goes to the landing page ([Gateway API: HTTPRouteMatch](https://gateway-api.sigs.k8s.io/reference/spec/#httppathmatch)).
+
+**The landing page** is `deploy/base/landing/index.html`, put into a ConfigMap by kustomize and served by `nginxinc/nginx-unprivileged`, which runs as a non-root user on port 8080. No image of our own: a change to the page is an apply, not a build. The ConfigMap's name carries a hash of the page, so a change restarts the pod. Its NetworkPolicy lets only Traefik in and nothing out.
+

@@ -1,0 +1,18 @@
+# Locally, Bun's development server serves the page's script and styles, and its hot reload,
+# at absolute /_bun/ addresses, which miss /explorer-and-pretender/ (D133). This route sends
+# them to the web server as they are. The VM serves the built page, whose addresses are relative.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: web-development-assets
+spec:
+  parentRefs:
+    - name: exhibition
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /_bun/
+      backendRefs:
+        - name: web
+          port: 3000

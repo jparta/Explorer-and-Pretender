@@ -1,0 +1,9 @@
+# Like the exhibition's route, the landing page is served only over HTTPS on the VM.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: landing
+spec:
+  parentRefs:
+    - name: exhibition
+      sectionName: https

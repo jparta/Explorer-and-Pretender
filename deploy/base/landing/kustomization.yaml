@@ -1,0 +1,14 @@
+# The landing page at the domain's root (D133): a short bio and a list of projects, served
+# by nginx on its own, so it doesn't depend on the exhibition.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - httproute.yaml
+# The page itself. A hash of its contents is added to the name, so a change restarts the pod.
+configMapGenerator:
+  - name: landing-page
+    files:
+      - index.html

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joonatan Partanen</title>
+  <style>
+    :root { color-scheme: light dark; --text: #1d1d1b; --muted: #6b6a66; --background: #fbfaf7; }
+    @media (prefers-color-scheme: dark) { :root { --text: #ecebe6; --muted: #a3a29c; --background: #161615; } }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--text);
+      font: 1.0625rem/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    main { max-width: 34rem; padding: 18vh max(1.5rem, 8vw) 6rem; }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 1.5rem; }
+    h2 { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 3.5rem 0 1rem; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li + li { margin-top: 1rem; }
+    a { color: inherit; text-underline-offset: 0.2em; }
+    .description { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Joonatan Partanen</h1>
+    <!-- TODO(author): the short bio. -->
+    <p>A short bio goes here.</p>
+
+    <h2>Projects</h2>
+    <ul>
+      <li>
+        <a href="/explorer-and-pretender/">Explorer &amp; Pretender</a>
+        <div class="description">Two language models play a game of hide and seek, live.</div>
+      </li>
+    </ul>
+  </main>
+</body>
+</html>

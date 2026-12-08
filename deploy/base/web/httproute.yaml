@@ -1,4 +1,9 @@
-# Every request through the exhibition's Gateway goes to the web server.
+# The exhibition is served under /explorer-and-pretender/ (D133). The Gateway strips that
+# path, so the web server still serves from /; the page asks for its addresses relative to
+# its own. Without the slash, the address redirects to the one with it: relative addresses
+# resolve against the last slash, so they'd miss the path otherwise.
+# A PathPrefix matches whole path segments, so /explorer-and-pretender-x doesn't match, and
+# the Exact match beats the PathPrefix for the address without the slash.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -7,6 +12,27 @@ spec:
   parentRefs:
     - name: exhibition
   rules:
-    - backendRefs:
+    - matches:
+        - path:
+            type: Exact
+            value: /explorer-and-pretender
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /explorer-and-pretender/
+            statusCode: 301
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /explorer-and-pretender/
+      filters:
+        - type: URLRewrite
+          urlRewrite:
+            path:
+              type: ReplacePrefixMatch
+              replacePrefixMatch: /
+      backendRefs:
         - name: web
           port: 3000

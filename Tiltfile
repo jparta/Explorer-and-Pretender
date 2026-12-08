@@ -60,7 +60,7 @@ docker_build_with_restart(
         sync('apps/web', '/app/apps/web'),
     ],
 )
-# No port forward: the page is at http://localhost:8080, through the Gateway as visitors
+# No port forward: the page is at http://localhost:8080/explorer-and-pretender/, through the Gateway as visitors
 # reach it (D113).
 k8s_resource('web', resource_deps=['valkey'])
 

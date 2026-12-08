@@ -14,8 +14,9 @@ COPY packages/shared/src packages/shared/src
 COPY apps/web apps/web
 
 # The server and the page, built ahead (D88). The built server finds the page's files
-# relative to its working directory.
-RUN bun build --target=bun --production --outdir=apps/web/dist apps/web/server/main.ts
+# relative to its working directory. --public-path=./ makes the page ask for its script and
+# styles relative to its own address, so they're found under /explorer-and-pretender/ (D133).
+RUN bun build --target=bun --production --public-path=./ --outdir=apps/web/dist apps/web/server/main.ts
 ENV NODE_ENV=production
 WORKDIR /app/apps/web/dist
 CMD ["bun", "main.js"]
