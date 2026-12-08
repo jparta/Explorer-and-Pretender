@@ -64,3 +64,8 @@ test("the pre-push hook lets a checked push through and stops an unchecked one",
 test("deleting a branch on the remote needs no check", async () => {
   expect((await runHook(`(delete) ${NO_COMMIT} refs/heads/old ${B}\n`)).exitCode).toBe(0);
 });
+
+test("a push of commits the remote already has needs no check", async () => {
+  const alreadyPublic = (await $`git rev-parse origin/main`.text()).trim();
+  expect((await runHook(`refs/heads/reviewed ${alreadyPublic} refs/heads/reviewed ${B}\n`)).exitCode).toBe(0);
+});
