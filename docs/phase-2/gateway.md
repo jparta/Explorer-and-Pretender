@@ -88,6 +88,12 @@ On the VM the site is served over HTTPS at the bare domain, with a certificate f
 
 **The OCI chart:** k3s's docs list only a chart repository or an HTTPS address to a chart archive, not `oci://`. Its Helm controller hands the address to `helm`, which reads OCI charts; tried on the local cluster before using it.
 
+**When the certificate isn't Ready,** follow it down the chain cert-manager builds, with the VM's kubeconfig (`--kubeconfig ~/.kube/exhibition-vm.yaml --context exhibition-vm`) and `-n exhibition`:
+
+1. `kubectl get certificate,certificaterequest,order,challenge`: which step is stuck. A Challenge exists only while Let's Encrypt is checking the domain; it's gone once the Order is `valid`.
+2. `kubectl describe certificate site-certificate` shows `Renewal Time` and the latest events; `kubectl describe challenge <name>` gives Let's Encrypt's reason when the domain check fails, such as an unreachable `/.well-known/acme-challenge/` address.
+3. `kubectl logs -n cert-manager deploy/cert-manager` for anything the objects don't say.
+
 **Applying it:** `bun run vm:apply-kubernetes-objects` (`deploy/scripts/apply-kubernetes-objects-to-vm.ts`) applies, with the VM's own kubeconfig and context, `deploy/platform/`, then `deploy/platform/cloud/`, waits until cert-manager's resource types exist and its webhook answers, then applies the issuers and the cloud overlay. The issuers can't come in the same step: Kubernetes refuses a ClusterIssuer until cert-manager has installed the type.
 
 **Checking it:** `kubectl get certificate -n exhibition` shows `READY True` once issued. If it stays `False`, `kubectl describe challenge -n exhibition` says what Let's Encrypt saw. `curl -I http://<domain>` should answer 301 to `https://`, and `curl -I https://www.<domain>` 301 to the bare domain.
