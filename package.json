@@ -8,6 +8,7 @@
     "apps/*"
   ],
   "scripts": {
+    "setup": "git config core.hooksPath .githooks",
     "check": "tsc --noEmit",
     "check:links": "docker run --rm -v \"$PWD:/input\" -w /input lycheeverse/lychee:0.24.2-alpine --offline --include-fragments --no-progress --exclude-path node_modules --exclude-path .claude \"**/*.md\"",
     "lint": "biome lint .",

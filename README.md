@@ -65,7 +65,10 @@ From the repository root, once:
 
 ```
 bun install
+bun run setup
 ```
+
+`bun run setup` turns on the repository's git hooks, in `.githooks/`: the `pre-push` hook refuses a push that the check before publishing hasn't covered (D132, [AGENTS.md](AGENTS.md#review)).
 
 Then, before handing over a change:
 
