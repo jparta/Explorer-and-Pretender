@@ -17,7 +17,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Self-managed k3s on a cloud VM
 - [ ] Public website with a domain and TLS
 - [ ] Images built and pushed to a registry; Secrets on the VM, never in the repository
-- [ ] Rebuildable from scratch with documented commands
+- [x] Rebuildable from scratch with documented commands ([Deploying, step by step](docs/phase-2/vm.md#8-deploying-step-by-step)); the rebuild that proves them is in Phase 3
 - [ ] Basic operations: OS updates (automatic security updates; no Valkey backup for now, D110)
 - [ ] A stopping runner lets its running Sessions finish (D104)
 
