@@ -12,7 +12,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 
 ## Phase 2 — Public
 
-- [ ] Traffic enters through the Gateway API, with the per-address limits reading the visitor's own address (done locally; the visitor's own address is checked on the VM)
+- [x] Traffic enters through the Gateway API, with the per-address limits reading the visitor's own address (checked on the VM on 2026-12-08: with this machine's address over its limit, the page loaded on a phone on mobile data)
 - [ ] Infrastructure defined with OpenTofu
 - [ ] Self-managed k3s on a cloud VM
 - [ ] Public website with a domain and TLS
