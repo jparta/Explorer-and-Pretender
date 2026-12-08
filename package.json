@@ -18,6 +18,7 @@
     "tofu": "bun --env-file=deploy/tofu/.env deploy/scripts/tofu.ts",
     "vm:build-images": "bun deploy/scripts/build-images.ts",
     "vm:push-images": "bun deploy/scripts/push-images.ts",
+    "vm:create-secrets": "bun deploy/scripts/create-secrets-on-vm.ts",
     "vm:apply-kubernetes-objects": "bun deploy/scripts/apply-kubernetes-objects-to-vm.ts",
     "vm:set-up-kubectl": "bun --env-file=deploy/tofu/.env deploy/scripts/set-up-kubectl-for-vm.ts"
   },

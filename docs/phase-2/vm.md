@@ -62,6 +62,7 @@ From the repository's root, in any shell:
 - `bun run vm:build-images` builds the web and runner images, without pushing them. A subagent then checks what would become public (D129).
 - `bun run vm:push-images` pushes them to GHCR and writes their tag into the cloud overlay ([§6](#6-the-images)). Then commit the overlay and apply.
 - `bun run vm:apply-kubernetes-objects` applies everything the VM's cluster runs: the Kubernetes objects in `deploy/platform/`, `deploy/platform/cloud/` and `deploy/overlays/cloud/`, in order, with its own kubeconfig and context ([Gateway doc §5](gateway.md#5-tls-on-the-vm)). The author runs it (D108).
+- `bun run vm:create-secrets`, after the first apply, creates the Secrets the pods wait for ([§7](#7-the-secrets)). Run it again after a new OpenRouter key.
 - **Working from a new network,** such as a phone's hotspot: add its address to `admin_ipv4s` and run `bun run tofu apply`. Only the firewall changes, in place, in seconds; remove addresses you no longer use the same way. A hotspot's address often changes with each connection.
 - `bun run check:tofu` runs OpenTofu's own tests, in `deploy/tofu/tests/`, against a mocked provider, so nothing is created and no secrets are needed; it's part of `check:all` and needs `tofu init` to have run once.
 
@@ -87,3 +88,15 @@ The VM runs the web and runner images from GHCR (D107), at `ghcr.io/jparta/explo
 **Why the tag is written into the overlay:** the repository then says which images the VM runs, and an apply never needs to work out a tag. The cost is a small commit after each build, made by the author.
 
 **Before the first push:** log in to GHCR with a token that has `write:packages` (`docker login ghcr.io`). After it, make each of the two packages public, once, on GitHub: new packages start private, and the VM can't pull a private one.
+
+## 7. The Secrets
+
+The pods need two Secrets that aren't in the repository: `llm-api`, the runner's OpenRouter key, and `valkey-passwords`, a password for each Valkey user. `bun run vm:create-secrets` (`deploy/scripts/create-secrets-on-vm.ts`) makes them with the VM's kubeconfig (D130):
+
+- **The key** comes from `deploy/.env.vm`, one line `LLM_API_KEY=<key>`, on the author's machine. The file is git-ignored, as is every file ending in `.env`. It's the VM's own key (D127), not the local one.
+- **Valkey's passwords** are generated, 32 random bytes each, written as hex, and go straight into the Secret, never into a file. They're made only when the Secret doesn't exist, so running the command again keeps them. A rebuilt VM gets new ones; its Valkey data is lost anyway.
+- **A new key:** put it in `deploy/.env.vm` and run the command again. The Secret is replaced and the runner restarted, so it reads the new key; an unchanged key changes nothing.
+- The Secrets go to kubectl on its standard input, so no key or password appears in a command line, where other programs on the machine could see it.
+
+It needs the `exhibition` namespace, which the apply creates, and stops if the cluster can't be reached rather than taking that as "missing". It was tried on a throwaway local cluster on 2026-12-08: first run, a run with the same key, and one with a new key.
+
