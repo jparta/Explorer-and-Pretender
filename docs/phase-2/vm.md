@@ -101,3 +101,30 @@ The pods need two Secrets that aren't in the repository: `llm-api`, the runner's
 
 It needs the `exhibition` namespace, which the apply creates, and stops if the cluster can't be reached rather than taking that as "missing". It was tried on a throwaway local cluster on 2026-12-08: first run, a run with the same key, and one with a new key.
 
+
+## 8. Deploying, step by step
+
+The sections above say what each command does; this is the order to run them in. Each step is a command from [§4](#4-commands), run from the repository's root.
+
+**From nothing,** or after a rebuild:
+
+1. Once per clone: `bun install`, then `bun run setup`, which turns on the `pre-push` hook (D132).
+2. Fill in `deploy/tofu/.env` and `deploy/tofu/terraform.tfvars` ([§2](#2-the-state-and-the-secrets)).
+3. `bun run tofu plan`, read the plan, then `bun run tofu apply`.
+4. A minute or two later: `bun run vm:set-up-kubectl`. It shows the node once k3s has started.
+5. The images, if the overlay's tag has none yet ([§6](#6-the-images)): `bun run vm:build-images`, the check before publishing, `bun run vm:push-images`, then commit the overlay.
+6. `bun run vm:apply-kubernetes-objects`.
+7. Fill in `deploy/.env.vm`, then `bun run vm:create-secrets` ([§7](#7-the-secrets)).
+8. The checks after the first apply ([§5](#5-after-the-first-apply)).
+
+**A new version of the web server or the runner:**
+
+1. Commit the change.
+2. `bun run vm:build-images`, the check before publishing, then `bun run vm:push-images`.
+3. Commit the overlay's new tag, then `bun run vm:apply-kubernetes-objects`.
+
+**A change to the Kubernetes objects only,** such as a limit or a route: commit it, then `bun run vm:apply-kubernetes-objects`.
+
+**A new OpenRouter key:** put it in `deploy/.env.vm`, then `bun run vm:create-secrets`.
+
+**A change to the VM itself,** in `deploy/tofu/`: `bun run tofu plan`, then `bun run tofu apply`. A change to the user data rebuilds the VM ([§3](#3-the-first-boot)): after it, go on from step 4 of "From nothing"; the images are already in GHCR.

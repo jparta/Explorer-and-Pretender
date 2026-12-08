@@ -17,7 +17,7 @@ The documents, and comments in the code and manifests, refer to decisions by num
 
 ## Running it in the cloud
 
-The VM is made with OpenTofu, and k3s is installed on it on its first boot: `bun run tofu apply`, then `bun run vm:set-up-kubectl`. The steps and what they need are in the [VM doc](docs/phase-2/vm.md#4-commands).
+The VM is made with OpenTofu, and k3s is installed on it on its first boot: `bun run tofu apply`, then `bun run vm:set-up-kubectl`. The commands are in the [VM doc](docs/phase-2/vm.md#4-commands), and the order to run them in, for a first deploy and for each kind of change, in [Deploying, step by step](docs/phase-2/vm.md#8-deploying-step-by-step).
 
 ## Running it locally
 
