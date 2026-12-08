@@ -1387,3 +1387,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Amended on 2026-12-08:** a commit earlier in the checked commit's history counts as covered too, since the check's range already read it; commits a remote branch already has need no check. The author: "this seems obvious".
 
 **Watch out:** `git push --no-verify` skips the hook, and a clone where the setup script hasn't run has no hook at all.
+
+## D133 — The exhibition is served under `/explorer-and-pretender/`, with a landing page at the domain's root
+
+**Decision:** The exhibition moves from the domain's root to `/explorer-and-pretender/`, on the VM and locally alike. The Gateway strips the prefix (an HTTPRoute `URLRewrite` filter, `ReplacePrefixMatch`), so the web server still serves from `/`; the page asks for its addresses relative to its own. `/explorer-and-pretender` without the slash redirects (301) to the address with it. The domain's root shows a very simple landing page: big margins, a simple layout, a short bio and a list of projects.
+
+**Alternatives:** the web server knowing its prefix (a `BASE_PATH` setting), with the paths in the browser and in its logs the same, but every route and test changing; locally at the root, simpler but leaving the prefix tested only on the VM; a redirect or nothing at the root instead of a landing page.
+
+**Why:** The author: "so that it is clear this is not all the site is for". The domain is the author's own, and the exhibition is one project on it; the landing page says so and lists the others. Stripping at the Gateway keeps the web server unaware of where it's mounted. The same path locally means the rewrite is exercised on every change, not first on the VM.
+
+**Watch out:** an address in the page that starts with `/` points at the domain's root and misses the prefix; the page's own requests must stay relative, and the page's address must end with a slash for them to resolve under the prefix.
