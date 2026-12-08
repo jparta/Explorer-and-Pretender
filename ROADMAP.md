@@ -50,7 +50,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] More kinds of Pretender alongside the terminal, each quite different from the others: one is an open world (a single one), others still to be found. Each Session gets a kind at random, independently per slot, so all three slots may show the same kind
 - [ ] Narrow screens and resizing (D85)
 - [ ] Polish: Sessions vary more. With the decoys, the Explorer often finds both before the real file, so many Sessions run alike
-- [ ] The Explorer's prompt says where to write a guess in words that fit every kind, not only the terminal's `~/codephrase.txt`
+- [x] The Explorer's prompt says where to write a guess in words that fit every kind, not only the terminal's `~/codephrase.txt`: "write it down where it can be found", changed on 2026-12-08 without trial Sessions, by the author's choice
 
 ## Phase 5 — Operations
 
