@@ -1373,3 +1373,15 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author: "this is a resource and not property". MIT lets anyone use, change and share the code, prompts included, asking only that the notice is kept, and it's short and widely known.
 
 **Watch out:** Anyone may also run their own copy, a changed one included, without sharing their changes, and the licence comes with no warranty. Code from others brought into the repository must have a licence compatible with MIT.
+
+## D132 — A git hook stops a push that D129's check hasn't covered
+
+*Amends D129: how the check is kept.*
+
+**Decision:** Each check before publishing writes its result to a git-ignored file, `.review/publish-check.json`, naming the exact commit it checked and whether it passed and covered the images. A committed `pre-push` git hook, in `.githooks/`, refuses a push unless that file names, as passed, every commit being pushed. `vm:push-images` uses the same code and refuses unless the file says the images of that commit were checked and passed. A setup script sets `core.hooksPath` to `.githooks/` once per clone.
+
+**Alternatives:** a Claude Code hook, which would only stop pushes made through Claude Code, not the author's own from a terminal; both kinds of hook; a file deleted after each push instead of one naming the commit; no hook, relying on the rule in AGENTS.md.
+
+**Why:** The author chose the git hook ("Sure git hook, if vm:push-images can reuse code"): it stops every push from the clone, the author's included. The file names the commit, so a check left over from an earlier commit can't let a later one through, and a push that fails for another reason can be retried without a new check. The file proves only that a check was recorded, not that it was done well; the author: "I think cheating is unlikely", so it guards against forgetting, which is the realistic risk.
+
+**Watch out:** `git push --no-verify` skips the hook, and a clone where the setup script hasn't run has no hook at all.
