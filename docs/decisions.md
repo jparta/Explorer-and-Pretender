@@ -1363,3 +1363,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 **Why:** The author accepted the five defaults offered ("default good" to each). A file keeps the key at hand for a rebuild or a rotation, as `deploy/tofu/.env` does for OpenTofu (D117). Nobody ever types Valkey's passwords, so nothing is gained by the author keeping them. A separate command keeps an apply from changing Secrets. The restart is the step that's easy to forget by hand. The `*.env` rule closes the gap found while preparing this: `vm-secrets.env` wasn't ignored.
 
 **Watch out:** Valkey's passwords exist only in the cluster: a rebuilt VM gets new ones, which is fine, since its Valkey data is lost anyway (D110). The key in `deploy/.env.vm` is a plain-text file on the author's machine, like `.env` and `deploy/tofu/.env`.
+
+## D131 — The project is under the MIT licence
+
+**Decision:** The repository is licensed under the MIT licence, in `LICENSE` at its root.
+
+**Alternatives:** Apache-2.0 (the same freedoms plus an explicit patent grant, longer); AGPL-3.0 (anyone running a changed version as a website must publish their changes); no licence (all rights reserved: others may read the code but not reuse it).
+
+**Why:** The author: "this is a resource and not property". MIT lets anyone use, change and share the code, prompts included, asking only that the notice is kept, and it's short and widely known.
+
+**Watch out:** Anyone may also run their own copy, a changed one included, without sharing their changes, and the licence comes with no warranty. Code from others brought into the repository must have a licence compatible with MIT.
