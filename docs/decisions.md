@@ -1305,15 +1305,13 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 ## D126 — The DigitalOcean token has custom scopes, only for what OpenTofu manages
 
-**Decision:** The token in `deploy/tofu/.env` is a custom-scoped token, not a Full Access one:
-- create, read, update and delete for `droplet`, `reserved_ip`, `firewall`, `domain` and `ssh_key`;
-- the reads that DigitalOcean requires for creating droplets and reserved IPs: `regions:read`, `sizes:read`, `actions:read`, `image:read`, `snapshot:read`, `vpc:read`, `project:read`.
+**Decision:** The token in `deploy/tofu/.env` is a custom-scoped token, not a Full Access one: it can create, read, update and delete only the kinds of resource OpenTofu manages, plus the reads DigitalOcean requires for creating them. The scopes themselves are listed in the [VM doc](phase-2/vm.md#2-the-state-and-the-secrets).
 
 **Alternatives:** Full Access; create and read only, the least that the first apply needs.
 
-**Why:** The author accepted the default offered ("ok"). The token sits in a file on the author's machine; with these scopes, a leaked token reaches only these five kinds of resource. Update and delete are needed after the first apply: a new admin address changes the firewall in place, and a rebuild (D121) replaces the droplet. The required reads are listed on each scope's page ([DigitalOcean: Scopes for API Tokens](https://docs.digitalocean.com/reference/api/scopes/)).
+**Why:** The author accepted the default offered ("ok"). The token sits in a file on the author's machine; with these scopes, a leaked token reaches only the kinds of resource OpenTofu manages. Update and delete are needed after the first apply: a new admin address changes the firewall in place, and a rebuild (D121) replaces the droplet.
 
-**Watch out:** DigitalOcean's docs don't name the scope for assigning a reserved IP or for DNS records; the first full apply, with this token, showed that `reserved_ip:update` and the `domain` scopes cover them. A missing scope shows as a 403 partway through an apply; add the scope and apply again, and the resources already made are kept.
+**Watch out:** A missing scope shows as a 403 partway through an apply; add the scope and apply again, and the resources already made are kept.
 
 ## D127 — The VM has its own OpenRouter key
 

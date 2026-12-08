@@ -39,7 +39,11 @@ The state, `deploy/tofu/terraform.tfstate`, is committed encrypted (D106): OpenT
 
 What's not in the repository:
 
-- `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, a token with the scopes in [D126](../decisions.md#d126--the-digitalocean-token-has-custom-scopes-only-for-what-opentofu-manages), which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one.
+- `deploy/tofu/.env`, from `.env.example`: `DIGITALOCEAN_TOKEN`, which the provider reads by itself, and `TF_VAR_state_passphrase`, which OpenTofu reads as the variable `state_passphrase`. OpenTofu needs at least 16 characters; D106 asks for a long random one. The token has custom scopes (D126):
+  - create, read, update and delete for `droplet`, `reserved_ip`, `firewall`, `domain` and `ssh_key`;
+  - the reads DigitalOcean requires for creating droplets and reserved IPs, listed on each scope's page ([DigitalOcean: Scopes for API Tokens](https://docs.digitalocean.com/reference/api/scopes/)): `regions:read`, `sizes:read`, `actions:read`, `image:read`, `snapshot:read`, `vpc:read`, `project:read`.
+
+  DigitalOcean's docs don't name the scope for assigning a reserved IP or for DNS records; the first full apply showed that `reserved_ip:update` and the `domain` scopes cover them.
 - `deploy/tofu/terraform.tfvars`, from `terraform.tfvars.example`: the domain, the author's IPv4 addresses (`admin_ipv4s`, D123), and the SSH key's path if it isn't `~/.ssh/id_ed25519.pub`.
 
 ## 3. The first boot
