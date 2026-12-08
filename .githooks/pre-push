@@ -1,0 +1,4 @@
+#!/bin/sh
+# Refuses a push that the check before publishing hasn't covered (D129, D132).
+# Set up once per clone with: bun run setup
+exec bun deploy/scripts/check-before-push.ts

@@ -31,4 +31,4 @@ await waitUntilExistsOrExit(["deployment", "cert-manager-webhook", "-n", "cert-m
 await kubectl(["rollout", "status", "deployment/cert-manager-webhook", "-n", "cert-manager", `--timeout=${WAIT_SECONDS}s`]);
 await kubectl(["apply", "-k", join(DEPLOY_DIR, "platform", "cloud", "issuers")]);
 await kubectl(["apply", "-k", join(DEPLOY_DIR, "overlays", "cloud")]);
-console.log("Applied. The certificate's state: kubectl get certificate -n exhibition");
+console.log(`Applied. The certificate's state: kubectl --kubeconfig ${VM_KUBECONFIG_PATH} --context ${VM_CONTEXT} get certificate -n exhibition`);
