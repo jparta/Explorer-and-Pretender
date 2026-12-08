@@ -63,7 +63,7 @@ From the repository's root, in any shell:
 - `bun run vm:push-images` refuses unless that record says the images of the current commit passed. It pushes them to GHCR and writes their tag into the cloud overlay ([§6](#6-the-images)). Then commit the overlay and apply.
 - `bun run vm:apply-kubernetes-objects` applies everything the VM's cluster runs: the Kubernetes objects in `deploy/platform/`, `deploy/platform/cloud/` and `deploy/overlays/cloud/`, in order, with its own kubeconfig and context ([Gateway doc §5](gateway.md#5-tls-on-the-vm)). The author runs it (D108).
 - `bun run vm:create-secrets`, after the first apply, creates the Secrets the pods wait for ([§7](#7-the-secrets)). Run it again after a new OpenRouter key.
-- **Working from a new network,** such as a phone's hotspot: add its address to `admin_ipv4s` and run `bun run tofu apply`. Only the firewall changes, in place, in seconds; remove addresses you no longer use the same way. A hotspot's address often changes with each connection.
+- **Working from a new network,** such as a phone's hotspot: add its address to `admin_ipv4s`, run `bun run tofu apply` and commit the state file. Only the firewall changes, in place, in seconds; remove addresses you no longer use the same way. A hotspot's address often changes with each connection.
 - `bun run check:tofu` runs OpenTofu's own tests, in `deploy/tofu/tests/`, against a mocked provider, so nothing is created and no secrets are needed; it's part of `check:all` and needs `tofu init` to have run once.
 
 To use kubectl on the VM in a PowerShell window: `$env:KUBECONFIG = "$HOME\.kube\exhibition-vm.yaml"`. A new window is back on the local cluster.
@@ -110,7 +110,7 @@ The sections above say what each command does; this is the order to run them in.
 
 1. Once per clone: `bun install`, then `bun run setup`, which turns on the `pre-push` hook (D132).
 2. Fill in `deploy/tofu/.env` and `deploy/tofu/terraform.tfvars` ([§2](#2-the-state-and-the-secrets)).
-3. `bun run tofu plan`, read the plan, then `bun run tofu apply`.
+3. `bun run tofu plan`, read the plan, then `bun run tofu apply`. Commit `deploy/tofu/terraform.tfstate` after every apply: it's encrypted, and the repository keeps it (D106).
 4. A minute or two later: `bun run vm:set-up-kubectl`. It shows the node once k3s has started.
 5. The images, if the overlay's tag has none yet ([§6](#6-the-images)): `bun run vm:build-images`, the check before publishing, `bun run vm:push-images`, then commit the overlay.
 6. `bun run vm:apply-kubernetes-objects`.
@@ -127,4 +127,4 @@ The sections above say what each command does; this is the order to run them in.
 
 **A new OpenRouter key:** put it in `deploy/.env.vm`, then `bun run vm:create-secrets`.
 
-**A change to the VM itself,** in `deploy/tofu/`: `bun run tofu plan`, then `bun run tofu apply`. A change to the user data rebuilds the VM ([§3](#3-the-first-boot)): after it, go on from step 4 of "From nothing"; the images are already in GHCR.
+**A change to the VM itself,** in `deploy/tofu/`: `bun run tofu plan`, then `bun run tofu apply`, then commit the state file. A change to the user data rebuilds the VM ([§3](#3-the-first-boot)): after it, go on from step 4 of "From nothing"; the images are already in GHCR.
