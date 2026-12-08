@@ -15,10 +15,10 @@ patches:
 images:
   - name: web
     newName: ghcr.io/jparta/explorer-and-pretender/web
-    newTag: 1c67321
+    newTag: bc1621a
   - name: runner
     newName: ghcr.io/jparta/explorer-and-pretender/runner
-    newTag: 1c67321
+    newTag: bc1621a
 # The domain, from domain.yaml, into every placeholder hostname. For www, the delimiter
 # "www." splits "www.<placeholder>" into "" and "<placeholder>", and only the second part
 # is replaced, so "www." stays in front of the domain.
