@@ -43,6 +43,8 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [ ] Writes that belong together go to Valkey as one transaction (`MULTI`/`EXEC`), such as `session-start` with its expiry, so a crash between them can't leave half of it
 - [ ] Deploys run from a GitHub Actions pipeline instead of the author's machine, so the cluster's admin credentials don't live there (D108)
 - [ ] A rebuild of the VM from scratch, following [Deploying, step by step](docs/phase-2/vm.md#8-deploying-step-by-step), proves the guide (moved from Phase 2 by the author)
+- [ ] check:gateway also runs against the VM after each deploy, so the built page under its path is checked the way a visitor sees it (the author, end of Phase 2)
+- [ ] Pods hardened: a securityContext (non-root, read-only root filesystem, no privilege escalation, capabilities dropped) and no Kubernetes API token where unused, starting with the landing pod; a namespace-wide default-deny NetworkPolicy (the author, end of Phase 2)
 - [ ] The restructurings deferred from Phase 1's simplify pass ([docs/deferred.md](docs/deferred.md))
 
 ## Phase 4 — More worlds
@@ -55,7 +57,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 ## Phase 5 — Operations
 
 - [ ] Deployed with GitOps (Flux or Argo CD): the cluster follows the repository by itself, and removes what is no longer in it, such as old hash-named ConfigMaps and the old values they held
-- [ ] Images pinned by digest, kept up to date by a bot that opens pull requests (D39)
+- [ ] Images pinned by digest, kept up to date by a bot that opens pull requests (D39; the publish check (D129) names the image digests it checked, and vm:push-images compares them)
 - [ ] Metrics and dashboards, sized against the VM's memory (D47)
 - [ ] Keys rotated on a schedule, with a written procedure per key and their expiry dates tracked; automated wherever it can be, in preference to steps done by hand. Keys that expire today: the DigitalOcean token, the GHCR write token and the OpenRouter keys
 
