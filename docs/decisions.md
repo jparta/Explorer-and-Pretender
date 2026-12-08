@@ -1396,4 +1396,6 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Why:** The author: "so that it is clear this is not all the site is for". The domain is the author's own, and the exhibition is one project on it; the landing page says so and lists the others. Stripping at the Gateway keeps the web server unaware of where it's mounted. The same path locally means the rewrite is exercised on every change, not first on the VM.
 
+**Amended on 2026-12-08:** the landing page is served by its own small nginx pod, with the page in a ConfigMap, rather than by the exhibition's web server. The author: "so that the frontpage is independent of the app".
+
 **Watch out:** an address in the page that starts with `/` points at the domain's root and misses the prefix; the page's own requests must stay relative, and the page's address must end with a slash for them to resolve under the prefix.
