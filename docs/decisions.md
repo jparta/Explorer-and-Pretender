@@ -1384,4 +1384,6 @@ Amended by D101: the new connection now names the Sessions it was showing and ke
 
 **Why:** The author chose the git hook ("Sure git hook, if vm:push-images can reuse code"): it stops every push from the clone, the author's included. The file names the commit, so a check left over from an earlier commit can't let a later one through, and a push that fails for another reason can be retried without a new check. The file proves only that a check was recorded, not that it was done well; the author: "I think cheating is unlikely", so it guards against forgetting, which is the realistic risk.
 
+**Amended on 2026-12-08:** a commit earlier in the checked commit's history counts as covered too, since the check's range already read it; commits a remote branch already has need no check. The author: "this seems obvious".
+
 **Watch out:** `git push --no-verify` skips the hook, and a clone where the setup script hasn't run has no hook at all.
