@@ -23,7 +23,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 
 ## Phase 2.5 — Portfolio, the finishing touch of Phase 2 (D128)
 
-- [ ] Ready to show in a portfolio, with the main README written clean
+- [x] Ready to show in a portfolio, with the main README written clean
 - [x] AGENTS.md reviewed: rules merged, dated amendments folded in, what's out of date dropped
 - [x] A screenshot or short recording of the exhibition in the README
 - [x] One architecture picture: the components and how they connect, linking into the docs

@@ -6,7 +6,7 @@ Two LLMs across the table from each other: the Explorer searches for the Codephr
 
 This is a learning project by Joonatan Partanen.
 
-**Status:** Phases 1 and 2 are done and the exhibition is live at [jparta.dev](https://jparta.dev); Phase 2.5, getting it ready for a portfolio, is in progress.
+**Status:** Phases 1, 2 and 2.5 are done and the exhibition is live at [jparta.dev](https://jparta.dev); Phase 3, making it robust, is next.
 
 ## How it works
 
