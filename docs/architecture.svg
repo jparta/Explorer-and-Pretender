@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1155 720" width="1155" height="720">
+<title>How the site fits together</title>
+<defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6770"/></marker></defs>
+<rect width="1155" height="720" fill="white"/>
+<rect x="5" y="85" width="885" height="625" rx="14" fill="#f6f8fa" stroke="#8b98a5" stroke-width="1.5"/>
+<text x="876" y="107" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" text-anchor="end" fill="#1f2a33" xml:space="preserve">DigitalOcean droplet</text>
+<text x="876" y="125" font-family="Arial, Helvetica, sans-serif" font-size="16" text-anchor="end" fill="#1f2a33" xml:space="preserve">  (made with OpenTofu)</text>
+<rect x="20" y="215" width="850" height="475" rx="14" fill="#e8f1fb" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="34" y="237" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#1f2a33" xml:space="preserve">k3s</text>
+<rect x="915" y="270" width="230" height="415" rx="14" fill="#ffffff" stroke="#8b98a5" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="929" y="292" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#1f2a33" xml:space="preserve">Outside services</text>
+<path d="M120,68 L120,111" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M430,68 L430,148 L210,148" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M120,185 L120,260" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M185,288 L225,288 L225,255 L400,255" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M185,288 L225,288 L225,345 L400,345" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M470,373 L470,452" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M470,587 L470,508" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M540,615 L930,615" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M730,480 L930,480" fill="none" stroke="#5b6770" stroke-width="1.6" marker-end="url(#arrowhead)"/>
+<path d="M730,345 L930,345" fill="none" stroke="#5b6770" stroke-width="1.6" stroke-dasharray="7 5" marker-end="url(#arrowhead)"/>
+<rect x="45" y="12" width="150" height="56" rx="12" fill="#eef1f4" stroke="#5b6770" stroke-width="1.5"/>
+<text x="120" y="45" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Visitor's browser</text>
+<rect x="390" y="12" width="80" height="56" rx="12" fill="#eef1f4" stroke="#5b6770" stroke-width="1.5"/>
+<text x="430" y="45" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Admin</text>
+<rect x="30" y="111" width="180" height="74" rx="12" fill="#fff3d6" stroke="#c99a2e" stroke-width="1.5"/>
+<text x="120" y="135" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">reserved IP</text>
+<text x="120" y="153" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">firewall: 80, 443 open</text>
+<text x="120" y="171" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">22, 6443: admin only</text>
+<rect x="55" y="260" width="130" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="120" y="284" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Traefik</text>
+<text x="120" y="302" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Gateway API</text>
+<rect x="400" y="227" width="140" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="470" y="251" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">landing</text>
+<text x="470" y="269" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">nginx</text>
+<rect x="400" y="317" width="140" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="470" y="341" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">web ×2</text>
+<text x="470" y="359" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Bun + Hono</text>
+<rect x="400" y="452" width="140" height="56" rx="12" fill="#e3f4e6" stroke="#4c9a5b" stroke-width="1.5"/>
+<text x="470" y="485" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">valkey</text>
+<rect x="400" y="587" width="140" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="470" y="611" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">runner</text>
+<text x="470" y="629" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Bun</text>
+<rect x="590" y="317" width="140" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="660" y="350" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">containerd</text>
+<rect x="590" y="452" width="140" height="56" rx="12" fill="#ffffff" stroke="#4a86c5" stroke-width="1.5"/>
+<text x="660" y="485" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">cert-manager</text>
+<rect x="930" y="317" width="200" height="56" rx="12" fill="#f1e8fb" stroke="#8a5cc5" stroke-width="1.5"/>
+<text x="1030" y="341" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">GHCR</text>
+<text x="1030" y="359" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">web and runner images</text>
+<rect x="930" y="452" width="200" height="56" rx="12" fill="#f1e8fb" stroke="#8a5cc5" stroke-width="1.5"/>
+<text x="1030" y="485" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Let's Encrypt</text>
+<rect x="930" y="578" width="200" height="74" rx="12" fill="#f1e8fb" stroke="#8a5cc5" stroke-width="1.5"/>
+<text x="1030" y="602" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2a33" xml:space="preserve">OpenRouter</text>
+<text x="1030" y="620" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Explorer and</text>
+<text x="1030" y="638" font-family="Arial, Helvetica, sans-serif" font-size="15" text-anchor="middle" fill="#1f2a33" xml:space="preserve">Pretender models</text>
+<text x="330" y="133" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">SSH 22, Kubernetes API 6443</text>
+<text x="276" y="240" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">/</text>
+<text x="264" y="370" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">/explorer-and-pretender/</text>
+<text x="264" y="386" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">page, SSE, presence</text>
+<text x="381.9" y="417.4" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">reads Sessions and slots,</text>
+<text x="381.9" y="433.4" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">writes presence</text>
+<text x="381.2" y="544.5" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">writes Sessions and slots,</text>
+<text x="381.2" y="560.5" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">reads presence</text>
+<text x="735" y="600" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">chat completions</text>
+<text x="810" y="449" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">certificate,</text>
+<text x="810" y="465" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">port 80 check</text>
+<text x="810" y="330" font-family="Arial, Helvetica, sans-serif" font-size="13" text-anchor="middle" fill="#33414a" xml:space="preserve">pulls images</text>
+</svg>

@@ -15,6 +15,7 @@
     "check:all": "bun test && bun run check && bun run lint && bun run check:links && bun run check:tofu",
     "test:live": "bun apps/runner/scripts/live-session.ts",
     "trial:report": "bun apps/runner/scripts/trial-report.ts",
+    "draw:architecture": "bun docs/architecture-picture/architecture-picture.ts",
     "check:gateway": "bun deploy/scripts/check-gateway.ts",
     "check:tofu": "tofu -chdir=deploy/tofu test",
     "tofu": "bun --env-file=deploy/tofu/.env deploy/scripts/tofu.ts",

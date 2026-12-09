@@ -15,6 +15,15 @@ This is a learning project by Joonatan Partanen.
 
 The documents, and comments in the code and manifests, refer to decisions by number, such as D36, and to spec requirements the same way, such as S2.4.
 
+## How it fits together
+
+![The site: a visitor reaches Traefik through the reserved IP and the firewall; inside k3s, Traefik routes to the landing page and the web server, which read Valkey, where the runner writes; the runner calls OpenRouter; cert-manager gets certificates from Let's Encrypt; containerd pulls the images from GHCR; the admin reaches the droplet over SSH and the Kubernetes API](docs/architecture.svg)
+
+- **The machine:** OpenTofu creates the droplet, its firewall (80 and 443 open to everyone, SSH and the Kubernetes API only to the admin's address), its reserved IP and the domain's records, and cloud-init installs k3s on the first boot ([VM doc](docs/phase-2/vm.md#1-what-opentofu-creates)).
+- **The way in:** Traefik implements the Gateway API; `/` goes to the landing page and `/explorer-and-pretender/` to the web server, over HTTPS with a certificate cert-manager gets from Let's Encrypt ([Gateway doc](docs/phase-2/gateway.md#2-a-requests-way-in)).
+- **The exhibition:** the runner runs the Sessions, calling the models through OpenRouter and writing each Session's events to Valkey; the web server streams them to browsers over SSE ([architecture](docs/phase-1/architecture.md#1-overview); components: [runner](docs/phase-1/components/runner.md), [web](docs/phase-1/components/web.md), [valkey](docs/phase-1/components/valkey.md), [front end](docs/phase-1/components/front-end.md), [shared](docs/phase-1/components/shared.md)).
+- **The images** are built on the author's machine and pushed to GHCR, GitHub's container registry. containerd, the part of k3s that runs the containers, pulls them from there ([VM doc §6](docs/phase-2/vm.md#6-the-images)).
+
 ## Running it in the cloud
 
 The VM is made with OpenTofu, and k3s is installed on it on its first boot: `bun run tofu apply`, then `bun run vm:set-up-kubectl`. The commands are in the [VM doc](docs/phase-2/vm.md#4-commands), and the order to run them in, for a first deploy and for each kind of change, in [Deploying, step by step](docs/phase-2/vm.md#8-deploying-step-by-step).
