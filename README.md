@@ -1,19 +1,19 @@
 # Explorer & Pretender
 
-Two LLMs in a closed room: the Explorer searches for the Codephrase, the Pretender hides the Codephrase within. Visitors watch, live.
+Two LLMs across the table from each other: the Explorer searches for the Codephrase, the Pretender hides the Codephrase within. Live at [jparta.dev/explorer-and-pretender](https://jparta.dev/explorer-and-pretender/).
+
+![A Session from its start to the Explorer finding the Codephrase, then the intermission](docs/media/session.gif)
 
 This is a learning project by Joonatan Partanen.
 
-**Status:** Phases 1 and 2 are done and the exhibition is live at [jparta.dev](https://jparta.dev); Phase 2.5, getting it ready for a portfolio, is in progress — see the [roadmap](ROADMAP.md).
+**Status:** Phases 1 and 2 are done and the exhibition is live at [jparta.dev](https://jparta.dev); Phase 2.5, getting it ready for a portfolio, is in progress.
 
-- [Description](docs/description.md)
-- [Glossary](docs/glossary.md)
-- [Decisions](docs/decisions.md)
-- [Changes guidance](docs/changes.md)
-- [Phase 1 spec](docs/phase-1/spec.md) and [architecture](docs/phase-1/architecture.md)
-- [Trial runs](docs/phase-1/trial-runs.md): what to measure and watch before settling the open values
+## How it works
 
-The documents, and comments in the code and manifests, refer to decisions by number, such as D36, and to spec requirements the same way, such as S2.4.
+- The **Explorer** is an LLM told only to find the Codephrase. The **Pretender** is an LLM that plays a terminal, with the Codephrase hidden in a file somewhere in a made-up filesystem.
+- They take turns: the Explorer's action goes to the Pretender, and the Pretender's output goes back. That exchange is a **Session**. It ends when the Explorer writes the Codephrase, or the Session runs its course.
+- Visitors watch several Sessions at once, live, in the page's slots; they can't interact, which keeps the model costs down. After a Session ends, an intermission shows before the next one starts.
+- The exhibition counts its own spend and stops at a daily cap ([D98](docs/decisions.md)).
 
 ## How it fits together
 
@@ -23,6 +23,46 @@ The documents, and comments in the code and manifests, refer to decisions by num
 - **The way in:** Traefik implements the Gateway API; `/` goes to the landing page and `/explorer-and-pretender/` to the web server, over HTTPS with a certificate cert-manager gets from Let's Encrypt ([Gateway doc](docs/phase-2/gateway.md#2-a-requests-way-in)).
 - **The exhibition:** the runner runs the Sessions, calling the models through OpenRouter and writing each Session's events to Valkey; the web server streams them to browsers over SSE ([architecture](docs/phase-1/architecture.md#1-overview); components: [runner](docs/phase-1/components/runner.md), [web](docs/phase-1/components/web.md), [valkey](docs/phase-1/components/valkey.md), [front end](docs/phase-1/components/front-end.md), [shared](docs/phase-1/components/shared.md)).
 - **The images** are built on the author's machine and pushed to GHCR, GitHub's container registry. containerd, the part of k3s that runs the containers, pulls them from there ([VM doc §6](docs/phase-2/vm.md#6-the-images)).
+
+## How the project is organised
+
+- **Phases.** The [roadmap](ROADMAP.md) cuts the work into phases by what is essential for the next step: Phase 1, the exhibition running on a local cluster; Phase 2, public on a cloud VM; Phase 3, robust; Phase 4, more worlds to explore; Phase 5, operations.
+- **Documents.** Each phase has a spec (what must be true when it is done), an architecture (the components and how they connect) and a doc per component. The [description](docs/description.md) of the whole project comes first, and the [glossary](docs/glossary.md) defines the project's terms.
+- **Numbers.** Every decision is logged under a number, such as D36, and every spec requirement has one too, such as S2.4. The documents, and comments in the code and manifests, refer to them by number.
+
+## The decisions that matter most
+
+The [decision log](docs/decisions.md) has one entry per decision, with the alternatives and the reasons. These ten tell the story best; the [index](docs/decisions-index.md) groups all of them by topic.
+
+- [D1](docs/decisions.md#d1--kubernetes-from-the-start-no-docker-compose) Kubernetes from the start, not Docker Compose first. The project exists to learn Kubernetes, so a later first demo was an accepted cost.
+- [D3](docs/decisions.md#d3--runner-web-and-redis-as-separate-components) Runner, web server and store as separate components, not one app. The split is what lets a website deploy leave live Sessions alone.
+- [D6](docs/decisions.md#d6--self-managed-k3s-in-the-cloud) Self-managed k3s on one VM, not a managed cluster. The author chose to operate the cluster to learn it; price was not the main reason, and the cost is stated.
+- [D18](docs/decisions.md#d18--valkey-as-the-data-store) Valkey, not Redis. Valkey sits under the Linux Foundation, so no single company can change the licence, as Redis Ltd. did in 2024; the commands used are the same, so switching back is an image change.
+- [D19](docs/decisions.md#d19--valkey-streams-for-session-events-one-stream-per-session) One Valkey Stream per Session, not pub/sub. A stream keeps events, so a dropped viewer connection or a web pod restart loses nothing and the browser resumes from the last event it saw; the cost is more code and concepts.
+- [D11](docs/decisions.md#d11--the-exhibition-counts-spend-the-provider-limit-backs-it-up) Spend counted by the exhibition and also capped by the provider key, not either alone. Either still holds if the other fails (D98 later raised the cap).
+- [D46](docs/decisions.md#d46--each-component-has-its-own-valkey-user) A Valkey user per component, not one shared password. A taken-over web pod can read Session streams but cannot write fake events or change the spend count; tests keep the permissions in step with the code.
+- [D15](docs/decisions.md#d15--bun-as-the-runtime) Bun, not Node.js or Deno. One tool installs, runs and tests; Deno was ruled out because independent development is set to end; the weaker support model is accepted, with leaving Bun estimated at about a day.
+- [D119](docs/decisions.md#d119--the-runner-asks-openrouter-to-repair-malformed-json-answers) OpenRouter's repair plugin for malformed JSON, not lenient parsing or accepting retries. A trial run showed 8% of one model's answers malformed; with the plugin it was 1 in 678. A design change driven by measured runs.
+- [D129](docs/decisions.md#d129--before-anything-is-published-a-subagent-checks-it-for-what-mustnt-be-public) A fresh subagent checks every push for secrets and personal data, not review alone. Its limits are stated, and a git hook (D132) enforces it.
+
+## What I learned
+
+I have tried different ways to review plans and changes. Diff tours can make review more effective and speedy. Another method I used was to make technical choices identified by LLM in the planning phase and review choices made within-implementation post-factum, and found this to be an effective planning and review method. The methods chosen for planning and review should be chosen based on the error budgets applicable to the system.
+
+I've learned how Kubernetes objects such as Gateway, Service, and NetworkPolicy work together and how to run a cluster in production (using k3s in this case). I've found that k8s Jobs are useful when running tasks, such as Session here.
+
+I built custom tools such as a diff review tool and skill, choices review tool and skill, and an architecture diagram generator, and they have been helpful in the course of development.
+
+## Read more
+
+- [Description](docs/description.md) and [glossary](docs/glossary.md)
+- [Decisions](docs/decisions.md)
+- [Decisions index](docs/decisions-index.md): every decision by topic
+- [Changes guidance](docs/changes.md): how to change a model or a prompt
+- [Phase 1 spec](docs/phase-1/spec.md) and [architecture](docs/phase-1/architecture.md)
+- [Trial runs](docs/phase-1/trial-runs.md): how the trial Sessions were run and read to set the runner's message length, timeouts and cost figures, and to iterate on the prompts
+- [How it is being built](docs/how-it-is-being-built.md): how the work is done with an AI assistant, how the method changes, and what the reviews found
+- [AGENTS.md](AGENTS.md): the working rules the AI assistants follow
 
 ## Running it in the cloud
 

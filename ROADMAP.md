@@ -24,14 +24,14 @@ Phases are cut by what is essential for the next step: first a public exhibition
 ## Phase 2.5 — Portfolio, the finishing touch of Phase 2 (D128)
 
 - [ ] Ready to show in a portfolio, with the main README written clean
-- [ ] AGENTS.md reviewed: rules merged, dated amendments folded in, what's out of date dropped
-- [ ] A screenshot or short recording of the exhibition in the README
-- [ ] One architecture picture: the components and how they connect, linking into the docs
-- [ ] A way into decisions.md: an index by topic, or the decisions that matter most
-- [ ] How it was built: the working method, and how it changed along the way (the methods tried, what was kept and why)
-- [ ] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
-- [ ] Leftovers removed: code, config and notes from finished work that nothing uses any more
-- [ ] What I learned: the Kubernetes and infrastructure lessons, and the mistakes that taught them
+- [x] AGENTS.md reviewed: rules merged, dated amendments folded in, what's out of date dropped
+- [x] A screenshot or short recording of the exhibition in the README
+- [x] One architecture picture: the components and how they connect, linking into the docs
+- [x] A way into decisions.md: an index by topic, or the decisions that matter most
+- [ ] How it is being built (draft in docs/how-it-is-being-built.md): the working method, and how it changed along the way (the methods tried, what was kept and why)
+- [x] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
+- [x] Leftovers removed: code, config and notes from finished work that nothing uses any more
+- [x] What I learned (in the README): the Kubernetes and infrastructure lessons, and the mistakes that taught them
 - [x] A licence file: MIT (D131)
 
 ## Phase 3 — Robust
