@@ -57,7 +57,7 @@ export class ClientLimits {
 
 // What the limits count as one client: an IPv6 address's /64 block, written as its first
 // four groups, or any other address as it is.
-export function addressBlockOf(address: string): string {
+function addressBlockOf(address: string): string {
   if (!address.includes(":") || address.startsWith("::ffff:")) return address;
   const [head = "", tail] = address.split("::");
   const headGroups = head === "" ? [] : head.split(":");

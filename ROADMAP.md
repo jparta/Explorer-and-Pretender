@@ -13,13 +13,13 @@ Phases are cut by what is essential for the next step: first a public exhibition
 ## Phase 2 — Public
 
 - [x] Traffic enters through the Gateway API, with the per-address limits reading the visitor's own address (checked on the VM on 2026-12-08: with this machine's address over its limit, the page loaded on a phone on mobile data)
-- [ ] Infrastructure defined with OpenTofu
-- [ ] Self-managed k3s on a cloud VM
-- [ ] Public website with a domain and TLS
-- [ ] Images built and pushed to a registry; Secrets on the VM, never in the repository
+- [x] Infrastructure defined with OpenTofu
+- [x] Self-managed k3s on a cloud VM
+- [x] Public website with a domain and TLS
+- [x] Images built and pushed to a registry; Secrets on the VM, never in the repository
 - [x] Rebuildable from scratch with documented commands ([Deploying, step by step](docs/phase-2/vm.md#8-deploying-step-by-step)); the rebuild that proves them is in Phase 3
-- [ ] Basic operations: OS updates (automatic security updates; no Valkey backup for now, D110)
-- [ ] A stopping runner lets its running Sessions finish (D104)
+- [x] Basic operations: OS updates (automatic security updates; no Valkey backup for now, D110) (checked on the VM on 2026-12-08: unattended-upgrades active, the first updates installed and a reboot queued for 03:00 UTC)
+- [x] A stopping runner lets its running Sessions finish (D104)
 
 ## Phase 2.5 — Portfolio, the finishing touch of Phase 2 (D128)
 

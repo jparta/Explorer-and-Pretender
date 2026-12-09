@@ -17,8 +17,6 @@ const WebEnvironment = SharedEnvironment.extend({
   TRUSTED_PROXY_CIDR: z.string().refine(isIpv4Range, "an IPv4 range such as 10.42.0.0/16"),
 });
 
-export type WebConfig = ReturnType<typeof loadWebConfig>;
-
 export function loadWebConfig(env: Record<string, string | undefined> = process.env) {
   const parsedEnv = parseEnvironment(WebEnvironment, env);
   return {

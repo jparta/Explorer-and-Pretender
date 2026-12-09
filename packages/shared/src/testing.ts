@@ -6,7 +6,7 @@ import { RedisClient } from "bun";
 const repoRoot = new URL("../../../", import.meta.url);
 
 // The password every user gets in the test container.
-export const TEST_PASSWORD = "test-password";
+const TEST_PASSWORD = "test-password";
 
 export type TestValkey = {
   // host:port on 127.0.0.1

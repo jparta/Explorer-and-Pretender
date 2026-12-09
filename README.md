@@ -4,7 +4,7 @@ Two LLMs in a closed room: the Explorer searches for the Codephrase, the Pretend
 
 This is a learning project by Joonatan Partanen.
 
-**Status:** Phase 1 in progress — see the [roadmap](ROADMAP.md).
+**Status:** Phases 1 and 2 are done and the exhibition is live at [jparta.dev](https://jparta.dev); Phase 2.5, getting it ready for a portfolio, is in progress — see the [roadmap](ROADMAP.md).
 
 - [Description](docs/description.md)
 - [Glossary](docs/glossary.md)

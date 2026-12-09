@@ -76,7 +76,7 @@ export type SseEvent = z.infer<typeof SseEvent>;
 export const StreamEvent = z.union([SessionEvent, SlotStatesEvent]);
 export type StreamEvent = z.infer<typeof StreamEvent>;
 
-export const EVENT_FIELD = "event";
+const EVENT_FIELD = "event";
 
 export type Decoded<T> = { ok: true; value: T } | { ok: false; error: string };
 

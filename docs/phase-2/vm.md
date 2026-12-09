@@ -1,8 +1,8 @@
 # The VM
 
-How Phase 2's cloud machine is made: OpenTofu creates a DigitalOcean droplet, its address, its firewall and the domain's record, and cloud-init installs k3s on its first boot. The files are in `deploy/tofu/`. Terms are in the [glossary](../glossary.md).
+How Phase 2's cloud machine is made: OpenTofu creates a DigitalOcean droplet, its address, its firewall and the domain's record, and cloud-init installs k3s on its first boot. The files are in `deploy/tofu/`. The project's own terms are in the [glossary](../glossary.md).
 
-*OpenTofu* is a tool that creates cloud resources from files describing them, and keeps a *state* file of what it created, so that a later run changes only what differs. *cloud-init* is the program on a new VM that runs the setup given to it at creation (the droplet's *user data*), once, on the first boot.
+*OpenTofu* is a tool that creates cloud resources from files describing them, and keeps a *state* file of what it created, so that a later run changes only what differs. *cloud-init* is the program on a new VM that runs the setup given to it at creation (the droplet's *user data*), once, on the first boot. A *droplet* is DigitalOcean's name for a VM; a *reserved IP* is a public address that belongs to the account rather than to one droplet, so it can move to a rebuilt one.
 
 | Decision | What it says |
 |---|---|
@@ -80,7 +80,7 @@ To use kubectl on the VM in a PowerShell window: `$env:KUBECONFIG = "$HOME\.kube
 
 ## 6. The images
 
-The VM runs the web and runner images from GHCR (D107), at `ghcr.io/jparta/explorer-and-pretender/web` and `.../runner`. They're public, so the VM pulls them without a token (D125). Building and pushing are two commands, `build-images.ts` and `push-images.ts` in `deploy/scripts/`, so that between them a subagent checks what is about to become public (D129): the commits since the tag the overlay names, and the built images' environment, build history and files. Together they:
+The VM runs the web and runner images from GHCR, GitHub's container registry (D107), at `ghcr.io/jparta/explorer-and-pretender/web` and `.../runner`. They're public, so the VM pulls them without a token (D125). Building and pushing are two commands, `build-images.ts` and `push-images.ts` in `deploy/scripts/`, so that between them a subagent checks what is about to become public (D129): the commits since the tag the overlay names, and the built images' environment, build history and files. Together they:
 
 - refuses to run with uncommitted changes, since the tag would claim code that isn't in the image;
 - refuses to push unless the check's record, `.review/publish-check.json`, says the images of that commit passed (D132);

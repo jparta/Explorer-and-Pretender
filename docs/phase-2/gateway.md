@@ -1,6 +1,6 @@
 # Gateway
 
-How visitors' requests reach the web server in Phase 2: through k3s's bundled Traefik, which implements the Gateway API. The Gateway API is Kubernetes' standard set of objects for routing traffic from outside the cluster to Services: a *Gateway* is an entry point with its listeners, and an *HTTPRoute* says which requests go to which Service. Terms are in the [glossary](../glossary.md).
+How visitors' requests reach the web server in Phase 2: through k3s's bundled Traefik, which implements the Gateway API. The Gateway API is Kubernetes' standard set of objects for routing traffic from outside the cluster to Services: a *Gateway* is an entry point with its listeners, and an *HTTPRoute* says which requests go to which Service. *Traefik* is the reverse proxy k3s installs by default: the program that receives the requests and passes them on. The project's own terms are in the [glossary](../glossary.md).
 
 | Decision | What it says |
 |---|---|
@@ -49,7 +49,7 @@ The web server's per-address limits (D81) need each visitor's own address. Two t
 
 **Why the pod range, not Traefik's pod address:** a pod's address changes when it's recreated. The NetworkPolicy closes the gap: only Traefik's pods may connect to the web pods (D112), so within the pod range only Traefik can reach the web server at all. Without that policy, any pod in the cluster could claim to be the proxy and choose the address the limits count.
 
-**Not yet checked:** that Traefik really sees the visitor's address. Locally, k3d's own load balancer container stands in front, so every request reaches Traefik from that container; the check in [§4](#4-checking-it) shows only that made-up headers don't count. k3s's docs add a condition: source addresses are kept only if no node sets `node-external-ip` ([k3s: Service Load Balancer](https://docs.k3s.io/networking/networking-services)). So the VM's k3s install must leave that setting out, and round 2 checks on the VM that the web server counts a real visitor's address.
+**Traefik sees the visitor's address on the VM, not locally.** Locally, k3d's own load balancer container stands in front, so every request reaches Traefik from that container; the check in [§4](#4-checking-it) shows only that made-up headers don't count. k3s's docs add a condition: source addresses are kept only if no node sets `node-external-ip` ([k3s: Service Load Balancer](https://docs.k3s.io/networking/networking-services)), so the VM's k3s install leaves that setting out. Checked on the VM on 2026-12-08: with the author's machine's address over its limit, the page still loaded on a phone on mobile data.
 
 **IPv6 visitors count per /64 block:** an IPv6 visitor usually holds a whole block of addresses (a /64) and could switch between them to get around the limits, so the limits count each /64 block as one client, and each IPv4 address on its own. For now the site is IPv4 only ([D114](../decisions.md#d114--the-site-is-ipv4-only-for-now)), so this matters only once k3s runs dual-stack, which can only be set when the cluster is first created.
 
@@ -74,7 +74,7 @@ The script doesn't look at the Gateway's status. If the settings don't answer, `
 
 ## 5. TLS on the VM
 
-On the VM the site is served over HTTPS at the bare domain, with a certificate from Let's Encrypt that cert-manager gets and renews ([D124](../decisions.md#d124--tls-from-lets-encrypt-through-cert-manager)). Locally nothing changes: plain HTTP on `localhost:8080`, no certificate.
+On the VM the site is served over HTTPS at the bare domain, with a certificate from Let's Encrypt, a free certificate authority, that cert-manager, a controller running in the cluster, gets and renews. Let's Encrypt checks that we control the domain over HTTP-01: it fetches a token from the site over plain HTTP before it issues the certificate ([D124](../decisions.md#d124--tls-from-lets-encrypt-through-cert-manager)). Locally nothing changes: plain HTTP on `localhost:8080`, no certificate.
 
 | Object | Where | What it is for |
 |---|---|---|
