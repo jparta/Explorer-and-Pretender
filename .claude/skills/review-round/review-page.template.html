@@ -35,6 +35,8 @@
   nav a:hover, nav a:focus-visible { background: var(--surface); outline: none; }
   nav .count { color: var(--read); font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: .8rem; }
   main { display: grid; gap: 40px; min-width: 0; }
+  /* A grid column with no width set grows to its widest content (a code table with no wrapping), so every grid gets one shrinkable column. */
+  main, section.block, .layer, .layer-head, .items, .proof, .spec ul, .quiz ol, header { grid-template-columns: minmax(0, 1fr); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .chip { font: 500 .85rem var(--sans); border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
   .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--surface); }
@@ -58,7 +60,7 @@
   .item p { margin: 0; }
   .field { font-size: .9rem; }
   .field b { font-weight: 600; }
-  .where a { color: var(--accent); font-family: var(--mono); font-size: .82rem; margin-right: 10px; }
+  .where span { color: var(--muted); font-family: var(--mono); font-size: .82rem; margin-right: 10px; overflow-wrap: anywhere; }
   .review-row { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; margin-top: 4px; }
   .review-row label { font-size: .85rem; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
   textarea { width: 100%; box-sizing: border-box; min-height: 2.4em; resize: vertical; font: .9rem var(--sans); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; }
@@ -68,12 +70,11 @@
   .spec .untested { color: var(--read); }
   details.hunks > summary { cursor: pointer; font-weight: 500; color: var(--accent); }
   .hunk { margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); scroll-margin-top: 16px; }
-  .hunk.flash { box-shadow: 0 0 0 3px var(--accent); }
   .hunk-file { font: 500 .82rem var(--mono); padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; }
   .code { overflow-x: auto; }
   table.diff { border-collapse: collapse; font: .8rem/1.5 var(--mono); width: 100%; }
-  table.diff td { padding: 0 8px; white-space: pre; vertical-align: top; }
-  table.diff td.no { color: var(--muted); text-align: right; user-select: none; width: 1%; font-variant-numeric: tabular-nums; }
+  table.diff td { padding: 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+  table.diff td.no { color: var(--muted); text-align: right; user-select: none; width: 1%; white-space: nowrap; font-variant-numeric: tabular-nums; }
   tr.add td.text { background: var(--ins); } tr.rem td.text { background: var(--del); }
   ins { background: var(--ins-strong); text-decoration: none; } del { background: var(--del-strong); text-decoration: none; }
   .proof { display: grid; gap: 8px; }
@@ -82,6 +83,17 @@
   .pass { color: var(--accent); font-weight: 600; } .fail { color: var(--read); font-weight: 600; }
   .quiz ol { display: grid; gap: 12px; padding-left: 20px; margin: 0; }
   .empty { color: var(--muted); font-style: italic; }
+  .open-detail { margin-left: auto; font: inherit; font-size: .8rem; padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); cursor: pointer; }
+  .open-detail:hover { border-color: var(--accent); color: var(--accent); }
+  dialog#detail { width: min(1000px, 94vw); height: min(92vh, 920px); padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); overflow: hidden; }
+  dialog#detail[open] { display: flex; flex-direction: column; }
+  dialog#detail::backdrop { background: rgba(0, 0, 0, .45); }
+  #detail-bar { flex: none; display: flex; justify-content: flex-end; padding: 8px 14px 0; }
+  #detail-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 8px 20px 16px; }
+  #detail-body > .item { flex: none; max-height: 40%; overflow: auto; margin: 0; }
+  .diff-box { flex: 1 1 auto; min-height: 120px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  .diff-box .hunk { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+  #detail-body > .review-row { flex: none; }
   @media (max-width: 760px) { .wrap { grid-template-columns: minmax(0, 1fr); } nav { position: static; } }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 </style>
@@ -109,6 +121,11 @@
   </main>
 </div>
 
+<dialog id="detail" aria-label="Item with its diff">
+  <div id="detail-bar"><button class="open-detail" id="detail-close" type="button" style="margin-left:0">Close</button></div>
+  <div id="detail-body"></div>
+</dialog>
+
 <script>
   const { review, hunks } = __DATA__;
   const $ = (tag, props = {}, ...children) => {
@@ -123,30 +140,48 @@
   document.getElementById("summary").textContent = review.summary;
   document.getElementById("range").textContent = `Commits ${review.range}`;
 
-  // A link from an item's "where" to the hunk that holds the line.
   function hunkFor(file, line) { return hunks.find((h) => h.file === file && h.start <= line && line <= h.end); }
+  // Where the item is, as plain text; the diff itself is in the item's window.
   function whereLinks(where) {
     const p = $("p", { class: "where" });
-    for (const w of where || []) {
-      const h = hunkFor(w.file, w.line);
-      const label = `${w.file}:${w.line}`;
-      if (h) {
-        const a = $("a", { href: `#${h.id}`, text: label });
-        a.addEventListener("click", (e) => { e.preventDefault(); showHunk(h.id); });
-        p.append(a);
-      } else p.append($("span", { class: "mono muted", text: label + "  " }));
-    }
+    for (const w of where || []) p.append($("span", { text: `${w.file}:${w.line}` }));
     return p;
   }
-  function showHunk(id) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const details = el.closest("details");
-    if (details) details.open = true;
-    el.scrollIntoView({ block: "start" });
-    el.classList.add("flash");
-    setTimeout(() => el.classList.remove("flash"), 1600);
+
+  // The window that shows one item with the diff it points at, and its tick and note, so what belongs together is together.
+  const dialog = document.getElementById("detail");
+  const dialogBody = document.getElementById("detail-body");
+  let borrowedControls = null;
+  function openDetail(card, wheres) {
+    dialogBody.replaceChildren();
+    const copy = card.cloneNode(true);
+    copy.removeAttribute("id");
+    copy.removeAttribute("hidden");
+    copy.querySelectorAll(".review-row, .open-detail").forEach((el) => el.remove());
+    const box = $("div", { class: "diff-box", tabindex: "0", "aria-label": "The diff" });
+    const seen = new Set();
+    for (const w of wheres || []) {
+      const h = hunkFor(w.file, w.line);
+      if (!h || seen.has(h.id)) continue;
+      seen.add(h.id);
+      const view = hunkView(h);
+      view.removeAttribute("id");
+      box.append(view);
+    }
+    if (!seen.size) box.append($("p", { class: "empty", style: "padding:10px", text: "No changed lines are linked to this item." }));
+    dialogBody.append(copy, box);
+    const row = card.querySelector(".review-row");
+    if (row) { borrowedControls = { row, card }; dialogBody.append(row); }
+    dialog.showModal();
   }
+  function openButton(card, wheres) {
+    const button = $("button", { class: "open-detail", type: "button", "aria-label": "Open this item with its diff in a window", text: "Open ⧉" });
+    button.addEventListener("click", () => openDetail(card, wheres));
+    return button;
+  }
+  dialog.addEventListener("close", () => { if (borrowedControls) { borrowedControls.card.append(borrowedControls.row); borrowedControls = null; } });
+  dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });
+  document.getElementById("detail-close").addEventListener("click", () => dialog.close());
 
   const noteInputs = new Map(); // doc id -> {checkbox?, textarea}
   function reviewControls(docId) {
@@ -163,12 +198,13 @@
       $("span", { class: "item-id", text: item.id }),
       $("span", { class: `badge ${item.tier}`, text: item.tier }),
       $("span", { class: "badge", text: item.kind }),
-      oneSide ? $("span", { class: "badge one-side", text: `only ${item.foundBy}` }) : null,
+      oneSide ? $("span", { class: "badge one-side", title: item.foundBy === "reviewer" ? "Only the fresh reviewer subagent listed this. The session that wrote the code did not have it on its own list, so it may be something that session never noticed it had assumed." : "Only the session that wrote the code listed this. The fresh reviewer subagent did not find it from the code alone.", text: `only ${item.foundBy}` }) : null,
       $("span", { class: "muted", text: item.source }));
+    top.append(openButton(card, item.where));
     card.append(top, $("p", { text: item.text }));
-    if (item.ifWrong) card.append($("p", { class: "field" }, $("b", { text: "If wrong: " }), document.createTextNode(item.ifWrong)));
-    if (item.checked) card.append($("p", { class: "field" }, $("b", { text: "Checked: " }), document.createTextNode(item.checked)));
-    if (item.tierWhy) card.append($("p", { class: "field muted", text: `Tier: ${item.tierWhy}` }));
+    if (item.ifWrong) card.append($("p", { class: "field" }, $("b", { text: "What breaks if this is wrong: " }), document.createTextNode(item.ifWrong)));
+    if (item.checked) card.append($("p", { class: "field" }, $("b", { text: "What the reviewer checked: " }), document.createTextNode(item.checked)));
+    if (item.tierWhy) card.append($("p", { class: "field muted", text: `Review depth (${item.tier}): ${item.tierWhy}` }));
     card.append(whereLinks(item.where), reviewControls(item.id));
     return card;
   }
@@ -195,11 +231,13 @@
     const card = $("article", { class: "item" }, $("p", { class: "where" }), $("p", { class: "field" }, $("b", { text: "Chosen because: " }), document.createTextNode(s.chosenBecause)),
       $("p", { class: "field" }, $("b", { text: "Found: " }), document.createTextNode(s.found)));
     card.firstChild.replaceWith(whereLinks([{ file: s.file, line: s.start }]));
+    card.prepend($("div", { class: "item-top" }, openButton(card, [{ file: s.file, line: s.start }])));
     if (!h) card.firstChild.append($("span", { class: "muted", text: `(to line ${s.end})` }));
     spots.append(card);
   }
 
-  // The tour.
+  // The tour. Hunks that an item or spot check points at are shown in that item's window; the rest get a button here.
+  const linkedHunkIds = new Set([...review.items.flatMap((i) => i.where || []), ...(review.spotChecks || []).map((c) => ({ file: c.file, line: c.start }))].map((w) => hunkFor(w.file, w.line)?.id).filter(Boolean));
   const layersEl = document.getElementById("layers");
   const nav = document.getElementById("nav");
   const layers = [...review.tour, { id: "none", title: "Not in the tour", summary: "Changes no layer covers. A reviewer that left these out may have missed something in them.", ranges: [] }];
@@ -225,10 +263,15 @@
       if (untested.length) spec.append($("h3", { text: "No test checks" }), $("ul", {}, ...untested.map((t) => $("li", { class: "untested" }, document.createTextNode(`${t.behaviour} `), $("span", { class: "muted", text: `(${t.matters})` })))));
       section.append(spec);
     }
-    if (layerHunks.length) {
-      const details = $("details", { class: "hunks" }, $("summary", { text: `The diff: ${layerHunks.length} hunk${layerHunks.length > 1 ? "s" : ""}` }), ...layerHunks.map(hunkView));
-      if (readCount) details.open = true;
-      section.append(details);
+    const loose = layerHunks.filter((h) => !linkedHunkIds.has(h.id));
+    if (loose.length) {
+      const row = $("div", { class: "spec" }, $("h3", { text: "Other changes in this layer" }));
+      for (const h of loose) {
+        const open = $("button", { class: "open-detail", type: "button", style: "margin: 4px 8px 0 0", text: `${h.file} ${h.start}–${h.end} ⧉` });
+        open.addEventListener("click", () => openDetail($("article", { class: "item" }, $("p", { text: `Changes in ${layer.id === "none" ? "no layer" : layer.id + " " + layer.title} that no item points at.` })), [{ file: h.file, line: h.start }]));
+        row.append(open);
+      }
+      section.append(row);
     }
     layersEl.append(section);
   }
