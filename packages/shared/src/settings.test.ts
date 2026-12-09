@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
-import { loadSharedSettings } from "./settings.ts";
+import { parseEnvironment, SharedEnvironment, toSettings } from "./settings.ts";
+
+const loadSharedSettings = (env: Record<string, string | undefined>) => toSettings(parseEnvironment(SharedEnvironment, env));
 
 const sharedEnv = {
   REVEAL_RATE_EXPLORER_CHARS_PER_SECOND: "20",

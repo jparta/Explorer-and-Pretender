@@ -6,16 +6,9 @@ The other workspaces import it as `@exhibition/shared`. Bun runs TypeScript dire
 
 ## 1. What's in it
 
-| File | Holds | Used by |
-|---|---|---|
-| `src/events.ts` | The event types of architecture §4, as schemas, and the functions that turn an event into a stream entry and back | runner (writes), web (reads), front end (reads the SSE data) |
-| `src/keys.ts` | The key names, expiry times and stream lengths of architecture §3, and the UTC date used in `spend:{date}` and `sleeping:{date}` | runner, web; front end (the heartbeat interval) |
-| `src/testing.ts` | For tests only: a throwaway Valkey container with the cluster's image and user list (§5). Needs Docker | the runner's and web server's tests, and `keys.test.ts` |
-| `src/settings.ts` | The settings of spec §7 that more than one component reads, loaded from environment variables | runner, web; front end (`PageSettings` only) |
-| `src/log.ts` | The structured JSON logger (D47), tagged with the component's name, and the helpers that turn an error into log fields | runner, web |
-| `src/valkey.ts` | `connectValkey`: a Valkey client that keeps reconnecting for as long as Valkey is away ([runner component doc §2.5 When Valkey is away](runner.md#25-when-valkey-is-away)) | runner, web |
+The files are in `packages/shared/src/`; the comment at the top of each says what it holds. (A table of them was dropped: it kept going stale.)
 
-What the front end needs at run time it imports from `./events`, `./keys` and `./settings` (type-only imports may use the package's index): the package's index also pulls in code that only runs on Bun, which a browser can't load. `src/settings.ts` also has `PageSettings`, the answer of the web server's `GET /settings` (D87).
+What the front end needs at run time it imports from `./cursor`, `./events`, `./keys` and `./settings` (type-only imports may use the package's index): the package's index also pulls in code that only runs on Bun, which a browser can't load. `src/settings.ts` also has `PageSettings`, the answer of the web server's `GET /settings` (D87).
 
 ## 2. Events
 

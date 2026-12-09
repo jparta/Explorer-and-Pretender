@@ -9,7 +9,7 @@ Each document answers one question, and each is written before the next:
 3. **Architecture** (`docs/phase-N/architecture.md`, per phase): the components, the contracts between them, the lifecycle of one Session, and the layout of the Kubernetes manifests.
 4. **Component docs** (`docs/phase-N/components/<name>.md`, per component): internals, configuration, failure behaviour, and how to run and test the component alone. Written just before the component's code.
 
-Decisions are recorded project-wide in `docs/decisions.md`.
+Decisions are recorded project-wide in `docs/decisions.md`. Phase 2 has no spec or architecture of its own: its docs are `docs/phase-2/gateway.md` and `docs/phase-2/vm.md`.
 
 ## Phase 1 commit order
 

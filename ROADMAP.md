@@ -28,7 +28,7 @@ Phases are cut by what is essential for the next step: first a public exhibition
 - [x] A screenshot or short recording of the exhibition in the README
 - [x] One architecture picture: the components and how they connect, linking into the docs
 - [x] A way into decisions.md: an index by topic, or the decisions that matter most
-- [ ] How it is being built (draft in docs/how-it-is-being-built.md): the working method, and how it changed along the way (the methods tried, what was kept and why)
+- [x] How it is being built (docs/how-it-is-being-built.md): the working method, and how it changed along the way (the methods tried, what was kept and why)
 - [x] Everything up to date: docs, cross-references, glossary, and phase docs that still say "will" about what's done
 - [x] Leftovers removed: code, config and notes from finished work that nothing uses any more
 - [x] What I learned (in the README): the Kubernetes and infrastructure lessons, and the mistakes that taught them

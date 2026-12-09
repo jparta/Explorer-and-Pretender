@@ -166,7 +166,7 @@ Passwords must be letters, digits and hyphens only, since the script substitutes
 
 The runner and the web server each mount only their own entry of `valkey-passwords`, as a file (D37). The `admin` entry is mounted nowhere but Valkey.
 
-**In development** the Secret is a plain manifest with fixed values, committed in `deploy/overlays/local/` (D49, D51), with a comment saying they're for the local cluster only. Tilt deploys them with everything else, so there's nothing to set up. **In production** only the source of `valkey-passwords` changes; the template, the script and the mounts stay the same.
+**In development** the Secret is a plain manifest with fixed values, committed in `deploy/overlays/local/` (D49, D51), with a comment saying they're for the local cluster only. Tilt deploys them with everything else, so there's nothing to set up. **In production** only the source of `valkey-passwords` changes; the template, the script and the mounts stay the same. On the VM, `bun run vm:create-secrets` makes the Secrets: the API key from `deploy/.env.vm`, and random Valkey passwords, generated and never committed ([VM doc §7](../../phase-2/vm.md#7-the-secrets)).
 
 ## 7. Security settings
 

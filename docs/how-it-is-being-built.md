@@ -1,10 +1,10 @@
 # How it is being built
 
-> **Draft: facts only, collected by the assistant from `git log` and `docs/decisions.md`, for the human author to turn into their own account.** The facts are as of 2026-12-09, when the project is ready to be presented but not finished: the work continues, so this page describes the method as it is now and how it got here. The lists are examples that show the pattern, not everything that happens. See the [roadmap](../ROADMAP.md) item "How it is being built".
+> **Facts collected by the assistant from `git log` and `docs/decisions.md`, reviewed by the human author.** The facts are as of 2026-12-09, when the project is ready to be presented but not finished: the work continues, so this page describes the method as it is now and how it got here. The lists are examples that show the pattern, not everything that happens. See the [roadmap](../ROADMAP.md) item "How it is being built".
 
 ## Facts
 
-- **Size and pace:** 307 commits between 2026-10-13 and 2026-12-09, in 24 working days. Busiest days: 12-04 (52 commits), 12-07 (40), 12-08 (37), 12-02 (34). 133 decisions are recorded in [decisions.md](decisions.md); some amend or replace an earlier one.
+- **Size and pace:** More than 300 commits between 2026-10-13 and 2026-12-09, in 24 working days. Busiest days: 12-04 (52 commits), 12-07 (40), 12-08 (37), 12-02 (34). 133 decisions are recorded in [decisions.md](decisions.md); some amend or replace an earlier one.
 - **Who does what:** the human author writes the description, then decides the architecture, the stack, the prompts and the Kubernetes and infrastructure choices, from options and material the AI assistant prepares for each choice. The assistant drafts the specs, architecture, component docs and code, decides the smaller app details itself and writes down why, so the human author can object. The human author reviews every stage: the documents first, then the code, and now the choices made during implementation. Automated checks run before any review ([AGENTS.md](../AGENTS.md)).
 - **Order of documents:** description, then spec, then architecture, then a doc per component, then its code ([process.md](process.md)).
 - **Test first:** the project follows test-driven development: before behaviour changes, the behaviour it must have is written down as tests, and the tests are run to see them fail; then the change is made so they pass.

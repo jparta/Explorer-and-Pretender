@@ -44,6 +44,7 @@ Ground rules for AI assistants working on Explorer & Pretender. "The author" in 
 ## Docs
 
 - **Docs describe this project.** A component doc records our setup, choices and their consequences, and why. Explain how a tool works inside only where a choice depends on it.
+- **No lists or tables that copy what the repository already shows,** such as a file tree, a table of a package's files or a list of scripts: they go stale, and nothing can check them. Link to the folder, or say where to look.
 - **Don't restate values** that can be read in code or config: copies go stale.
 - **Define a term in a doc before using it,** unless it's common or in the [glossary](docs/glossary.md); link to the glossary.
 - **Keep cross-references up to date.** A reference to a section of another file is a Markdown link, and the link check validates heading anchors, so a renamed section fails the check instead of silently breaking a link.

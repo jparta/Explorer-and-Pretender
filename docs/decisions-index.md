@@ -4,8 +4,6 @@ A guide to [the decision log](decisions.md): the log has one entry per decision,
 
 ## Start here
 
-*Draft: this shortlist is a proposal. The author chooses which decisions tell the project's story best and trims or reorders it.*
-
 Ten decisions that together show the project's choices and how they were weighed:
 
 - [D1](decisions.md#d1--kubernetes-from-the-start-no-docker-compose) Kubernetes from the start, not Docker Compose first. The project exists to learn Kubernetes, so a later first demo was an accepted cost.

@@ -12,8 +12,6 @@ export const SharedEnvironment = z.object({
   REVEAL_RATE_PRETENDER_CHARS_PER_SECOND: positiveWholeNumber,
 });
 
-export type SharedSettings = ReturnType<typeof toSettings>;
-
 // What GET /settings gives the page (D87).
 export const PageSettings = z.object({
   revealRateCharsPerSecond: z.object({ explorer: z.number().positive(), pretender: z.number().positive() }),
@@ -37,8 +35,4 @@ export function parseEnvironment<Schema extends z.ZodType>(
   if (!result.success) throw new Error(`Invalid settings:
 ${z.prettifyError(result.error)}`);
   return result.data;
-}
-
-export function loadSharedSettings(env: Record<string, string | undefined> = process.env): SharedSettings {
-  return toSettings(parseEnvironment(SharedEnvironment, env));
 }
